@@ -18,7 +18,7 @@ Each entry in either list is called a **rug slot**. There is a **saved rug** ass
 
 The rug previews will have a togglable (naturally small because they exist in a preview list) viewing area to display the rugs in, with an option to zoom in to the rug. They show the drafts if there are any. The list highlights the currently selected slot with a box outline, and notes which slots have unsaved changes. Switching between rug slots preserves the unsaved changes made on top of each saved rug.
 
-The built-in rugs are always shown in the order provided by the app. The user can reorder the rug slots in the user-saved list using drag handles that work with both mouse and touch. Reordering doesn't change which slot is selected. User-saved rugs can also be renamed and deleted.
+The built-in rugs are always shown in the order provided by the app. The user can reorder the rug slots in the user-saved list using drag handles that work with both mouse and touch. There are also up and down buttons in a fixed toolbar outside the scrollable list for moving the selected user-saved rug up or down one position at a time. Keep these buttons stationary relative to the viewport as the rug moves so that the user can repeatedly click or tap in the same place, and scroll the list as needed to keep the selected rug visible. It might also be useful to support pressing and holding one of these buttons to move the rug repeatedly. Reordering doesn't change which slot is selected. User-saved rugs can also be renamed and deleted.
 
 There is a "Save rug" button and a "Save as new rug" button to save the current rug and style settings; overall UI options of the app are not saved as part of a rug. "Save rug" is disabled when the currently selected slot is one of the built-in ones. "Save as new rug" creates a prompt to enter a name for the saved rug and selects the newly created slot in the user-saved list, leaving the old slot and its draft as they were. There is also a "Revert changes" action to discard the draft of a slot and go back to its saved rug.
 
@@ -205,7 +205,7 @@ Going back or forward for a rug editing action selects the affected rug slot and
 
 Deleting, renaming and reordering user-saved rug slots are also editing actions that can be undone and redone. In particular, undoing a deletion should restore the entire slot, with the same identity, name, saved rug, draft and position in the list, so we can still undo the editing actions that came before the deletion. Importing additional rugs is also a single undoable action, even when importing several rugs from multiple files.
 
-"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history, resetting settings or reverting changes is a rug editing action. Undoing a generation does not remove it from the generation history. Group continuous slider changes and the like into a single editing action rather than putting every intermediate value into the stack.
+"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history, resetting settings or reverting changes is a rug editing action. Undoing a generation does not remove it from the generation history. Group continuous slider changes and consecutive presses of the rug reordering buttons into a single editing action rather than putting every intermediate value or position into the stack.
 
 ### Persistence
 
