@@ -177,7 +177,7 @@ Copying both the pattern and color style is a single undoable editing action.
 
 There is a "New rug" button always visible at the bottom. This button generates new seeds for each component from a master seed, letting each component be redrawn with a pattern derived from the seed, but preserving the non-seed-derived pattern style settings and color styles. It makes the seed changes on top of the current rug slot as unsaved changes.
 
-I want to be able to lock individual component patterns using a toggle in their section headers, with both a lock icon and a text label that makes it clear what the lock does, so that if I particularly like the field and inner guard, I can keep pressing "New rug" to experiment with the other components. Save the lock setting as part of the rug configuration. The lock only affects generation through "New rug"; the user can still use "New pattern" for a locked component. Mirrored components follow the component they're mirroring.
+I want to be able to lock individual component patterns using a clearly labelled toggle in their section headers so that if I particularly like the field and inner guard, I can keep pressing "New rug" to experiment with the other components. Save the lock setting as part of the rug configuration. The lock only affects generation through "New rug"; the user can still use "New pattern" for a locked component. Mirrored components follow the component they're mirroring.
 
 ### Rug view
 
@@ -248,8 +248,6 @@ When importing rugs, if the name and saved rug of an incoming slot are identical
 There is an "Export PNG" button to save the entire current rug as a PNG file, keeping the current portrait or landscape view orientation, at the usual 2× cell size. The size of the PNG isn't affected by preview zoom, the screen size, or the device pixel ratio.
 
 ### UI layout
-
-Throughout the app, I'd err on the side of using both text labels and icons for controls wherever there's room. Icon-only controls are fine when space is limited and their meaning is readily apparent. In particular, make sure less familiar controls have descriptive labels.
 
 #### Landscape layout
 
