@@ -225,32 +225,41 @@ A **generation history** tracks the previously generated patterns or rugs along 
 
 ##### New pattern history
 
-"New pattern history" tracks the patterns actually generated for each component when the generation button was pressed. Show a combined chronological history for the currently selected components, grouping entries by the generation action that produced them. Each group shows the previews and identifiers of the selected components generated in that action, and the whole-rug identifier when the action is also in "New rug history". Omit groups with no matching components.
+"New pattern history" tracks the patterns actually generated for each independently editable component or mirrored group when the generation button was pressed. Record which granular components each entry represents at the time of generation. Show a combined chronological history for the currently selected components, grouping entries by the generation action that produced them. Each group shows the previews and identifiers of the entries representing any of the selected granular components, and the whole-rug identifier when the action is also in "New rug history". Show each matching entry only once, regardless of how many of its constituent components are selected. Omit groups with no matching components.
 
-Let the user restore a group of patterns to the corresponding selected components, leaving the other components unchanged. For a currently mirrored group, restore the matching historical pattern of its source component to the entire group. Let the user choose whether to restore just the patterns (default) or also the color styles as they were at the time of generation. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". Restoring a group is one undoable editing action.
+Let the user restore a group of patterns to the corresponding selected components, leaving the other components unchanged. Match historical entries to components by their granular identities, irrespective of the mirroring relationships at the time of generation. E.g. an "IG3IO-42" entry remains available in the history of either constituent band after disabling mirroring, and can be restored to either or both bands according to the selection. For a currently mirrored group, restore the matching historical pattern of its source component to the entire group if the generation action includes that source. If only other members of the group have matching historical entries, let the user choose which matching pattern to restore to the group when there is more than one. Let the user choose whether to restore just the patterns (default) or also the color styles as they were at the time of generation. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". Restoring a group is one undoable editing action.
 
-These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name followed by a hyphen, e.g. "F-42" for the field. The counters are independent for each prefix and count generations across all rug slots. Associate entries with their originating generation action for grouping.
+These past patterns are labelled by a generation counter separately for each component or mirrored group, prefixed by an abbreviation of its name followed by a hyphen, e.g. "F-42" for the field or "G3IO-42" for the four mirrored inner and outer bands of the two triple guards. The counters are independent for each prefix and count generations across all rug slots. Associate entries with their originating generation action for grouping.
 
 Use the following prefixes:
 
-| Component                         | Prefix |
-| --------------------------------- | ------ |
-| Field                             | F      |
-| Main border                       | B      |
-| Inner guard (Single)              | IG     |
-| Inner guard (Double), inner band  | IG2I   |
-| Inner guard (Double), outer band  | IG2O   |
-| Inner guard (Triple), inner band  | IG3I   |
-| Inner guard (Triple), middle band | IG3M   |
-| Inner guard (Triple), outer band  | IG3O   |
-| Outer guard (Single)              | OG     |
-| Outer guard (Double), inner band  | OG2I   |
-| Outer guard (Double), outer band  | OG2O   |
-| Outer guard (Triple), inner band  | OG3I   |
-| Outer guard (Triple), middle band | OG3M   |
-| Outer guard (Triple), outer band  | OG3O   |
+| Component or mirrored group                            | Prefix |
+| ------------------------------------------------------ | ------ |
+| Field                                                  | F      |
+| Main border                                            | B      |
+| Inner guard (Single)                                   | IG     |
+| Inner guard (Double), inner band                       | IG2I   |
+| Inner guard (Double), outer band                       | IG2O   |
+| Inner guard (Triple), inner band                       | IG3I   |
+| Inner guard (Triple), middle band                      | IG3M   |
+| Inner guard (Triple), outer band                       | IG3O   |
+| Outer guard (Single)                                   | OG     |
+| Outer guard (Double), inner band                       | OG2I   |
+| Outer guard (Double), outer band                       | OG2O   |
+| Outer guard (Triple), inner band                       | OG3I   |
+| Outer guard (Triple), middle band                      | OG3M   |
+| Outer guard (Triple), outer band                       | OG3O   |
+| Inner guard (Triple), mirrored inner and outer bands   | IG3IO  |
+| Outer guard (Triple), mirrored inner and outer bands   | OG3IO  |
+| Mirrored single guards                                 | G      |
+| Mirrored double guards, inner–outer band pair          | G2I    |
+| Mirrored double guards, outer–inner band pair          | G2O    |
+| Mirrored triple guards, inner–outer band pair          | G3I    |
+| Mirrored triple guards, middle band pair               | G3M    |
+| Mirrored triple guards, outer–inner band pair          | G3O    |
+| Mirrored triple guards, all four inner and outer bands | G3IO   |
 
-Changing which band is wider doesn't change its prefix. Retain the histories and counters for inactive bands when switching guard constructions. Mirrored components don't get separate entries when their source patterns are generated. Restoring, copying or adjusting existing patterns doesn't advance the generation counters.
+For the G2 and G3 prefixes, the final I or O refers to the position within the inner guard; the corresponding band of the outer guard is reversed. Changing which band is wider doesn't change its prefix. Retain the histories and counters when switching guard constructions or changing mirroring. Each generation of a mirrored group creates one entry under its mirrored prefix and increments only that prefix's counter. Restoring, copying, adjusting existing patterns or enabling mirroring doesn't advance the generation counters.
 
 #### Edit history
 
