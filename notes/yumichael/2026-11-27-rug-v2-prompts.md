@@ -286,3 +286,21 @@ Remove the TODO. I will manually set built-in rugs using the app itself after it
 ---
 
 "Mirrored components don't get separate entries when their source patterns are generated" Instead of this, why don't we have altogether different tags for when components are mirrored? E.g. Drop the "I" or "O" prefix to mean inner and outer guards are mirrored, and have e.g. "G3IO" for when the inner and outer bands are mirrored.
+
+---
+
+Easy fix for "Mirroring versus relative tile size — important": Only allow mirroring bands if the wider band is the middle band.
+
+Everything else looks good. You think you can make the new PR now?
+
+---
+
+"the source component governs geometry-dependent pattern settings throughout a mirrored group" Aren't all mirrored components that actually get the same pattern going to be identical in geometry now?
+
+---
+
+"When the rug construction or selected rug slot changes, preserve the selected component identities wherever they remain selectable." What's a selectable entity?
+
+---
+
+"When components become mirrored, selecting any member selects the whole group" Didn't we already say combine the components into one item when mirrored?
