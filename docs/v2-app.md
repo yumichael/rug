@@ -26,13 +26,9 @@ There is a "Save rug" button and a "Save as new rug" button to save the current 
 
 ### Customization
 
-Now for the rug customization workbench. There is one section for global rug settings, then collapsible separate sections for further customizing each component of the rug.
+Now for the rug customization workbench. There is a "Rug construction" section, then one shared workbench with collapsible sections for customizing the selected components of the rug.
 
-#### Global rug settings
-
-Under the global rug settings (not titled as a whole), there are the "Rug construction" and "Rug color style" sections.
-
-##### Rug construction
+#### Rug construction
 
 Rug construction has the following options:
 
@@ -58,23 +54,59 @@ Rug construction has the following options:
 
 The guards can still be enabled when the main border is disabled, with their sizes based on the retained main border size setting. Only allow guard sizes that can be subdivided into whole cells as dictated by the construction (e.g. multiples of four for "Triple"). I want the intended size ratios to be remembered, so rounding of the dimensions when resizing the field doesn't cause the ratios to drift as the user changes the field size back and forth.
 
-When the user disables a component, changes a guard's construction, or enables mirroring, retain the settings of the components that are no longer independently visible so that they can be brought back when the user switches back. Keep the band configurations for each guard construction separately, including the inner and outer bands of "Double" and "Triple". Initialize newly available bands to their default settings if they haven't been configured before. The user can copy from an existing band explicitly using the copying UI. TODO: Work out the default settings for newly available guard bands in a separate design pass.
+Every rug has settings for all components, including the separate band configurations for each guard construction. Retain these settings when a component is disabled or its guard construction changes, so that they are available when the user switches back. The user can copy from an existing band explicitly using the copying UI.
 
-##### Rug color style
+Enabling mirroring copies the source's settings to the corresponding mirrored components, overwriting their settings. Keep the entire component configurations synchronized while mirroring is enabled, including the pattern styles, seeds, realizations, remembered overrides and color styles. For "Mirror inner guard", also synchronize the guard size and construction settings, reversing the band order and wider band position as appropriate. Apply this to the corresponding band configurations for all guard constructions, including inactive ones. Treat changes to a mirrored group, including copying, generation and restoration, as changes to the whole group. Disabling mirroring leaves each component with its current synchronized settings so the user can edit them independently again. Enabling or disabling mirroring is an undoable editing action, including all the resulting changes to the configurations.
 
-This section allows the user to set a **global color style** for the rug, which each component inherits unless it has its own color style.
+#### Component selection
 
-Just use the same settings as the legacy app's color settings. However, only keep RGB, HSV, HSL, OKLCH, and lose the "original" and "independent channels" tags. Also remove "Square RGB" (it's covered by gamma; extend the lower end of the gamma range to 0.1) and all of the hue offsets.
+I want to be able to customize one component or any combination of components through the same workbench. Each component has its own stored pattern style, pattern seed and color style, with the configurations of mirrored components kept synchronized. There is a dropdown to select the components to work on, using a collapsible tree of checkboxes. This selector stays visible at the bottom of the app alongside the generation button and the generation histories. Initially select all active components.
 
-Remember the settings for each color space separately, so that when switching to a different color space and back, the previous settings for that color space come back. This applies to the global color style and the individual component color styles.
+Here's the full hierarchy of the selection tree:
 
-There is also a "Copy color style from…" button. This opens up a UI to copy a color style from a component of any rug in the workspace, including the current rug. The source rug's global color style counts as a source of color style as well.
+- "All components"
+  - "Field"
+  - "Border and guards"
+    - "Main border"
+    - "Guards"
+      - "Inner guard"
+        - "Inner single guard"
+        - "Inner double guard bands"
+          - "Inner double guard - inner band"
+          - "Inner double guard - outer band"
+        - "Inner triple guard bands"
+          - "Inner triple guard - inner band"
+          - "Inner triple guard - middle band"
+          - "Inner triple guard - outer band"
+      - "Outer guard"
+        - "Outer single guard"
+        - "Outer double guard bands"
+          - "Outer double guard - inner band"
+          - "Outer double guard - outer band"
+        - "Outer triple guard bands"
+          - "Outer triple guard - inner band"
+          - "Outer triple guard - middle band"
+          - "Outer triple guard - outer band"
+
+By default, only show the active components, with an "Include inactive components" checkbox to also show components that aren't currently part of the rug. Make it clear which are inactive. The parent checkboxes select or deselect all their selectable descendants and have an indeterminate state when only some are selected. Let the user also select a component by clicking on it in the rug view.
+
+When some components mirror others, combine the mirrored components into a single selectable entry representing their synchronized configurations, and adapt the hierarchy and labels accordingly. E.g. if the outer guard mirrors a single inner guard, show "Inner and outer single guard". If the outer guard mirrors a triple inner guard and its inner and outer bands are also mirrored, combine the four bands sharing a configuration into one entry, with the two middle bands in another. Make it clear which components each combined entry represents. Treat the selection as a set of independently editable components and mirrored groups, so an adjustment is calculated once for each group and applied to all its members.
+
+The selector should summarize the current selection using the group name where possible, otherwise the selected component name or number of components. Show the number of selected components alongside the selector, e.g. "4 components selected". Use granular component counts throughout the UI, including selection counts, applicability counts, generation button counts and popover counts. Count each member of a mirrored group separately. E.g. selecting a mirrored pair counts as two selected components. Let the user hover over or press the count to see a popover listing the selected components. The selection is app UI state, not a rug setting. Changing the selection doesn't edit the rug. Keep it valid when the rug construction or selected rug slot changes.
+
+In the component count popovers, use the same grouping hierarchy as the component selector, including the combined entries for mirrored components. Whenever all members of a group are included in the list, show the group name in place of its members, using the highest fully included groups where possible. Don't collapse a partially included group into a single entry. Use the full hierarchy including inactive components to determine whether a group is fully included. After each grouped entry show the number of granular components it represents in parentheses, counting each constituent band of a mirrored group separately. E.g. "Inner triple guard bands (3)". Indicate for each individual or grouped entry whether it is currently visible in the rug. A group is "Visible" if all its members are visible and "Not visible" if none are visible. If a group contains both visible and inactive components, indicate both granular counts, e.g. "1 visible, 1 not visible" for a mirrored pair with only one visible member. When both members become visible, the pair still has a granular count of two.
 
 #### Component settings
 
-Each of "Field", "Main border", and the various guard bands gets its own section if it's enabled. The bands for a subdivided guard are grouped under "Inner guard" or "Outer guard" so that they can simply be titled "Inner band", "Middle band" or "Outer band" in their respective groups. For a single-band guard the guard itself is the component. If a component is set to mirror another component, it still gets its own section, but with a placeholder explaining that it's locked and which component it's mirroring, like in the legacy app.
+The shared workbench has a "Pattern style" section, a "Color style" section and a "Copy from…" button. Any change to a setting applies to the selected components, keeping their individual seeds and all unrelated settings. If nothing is selected, disable the component editing actions and the generation button.
 
-Each independently configurable component has a "Pattern style" section and a "Color style" section. These section UIs are shared between the components. There is also a "Copy from…" button at the component level (see copying below).
+When showing a setting, show the common value if it is the same across all applicable selected components, and otherwise show "Mixed" in italics where a textual value is shown. Use an indeterminate state for mixed checkboxes (including each combiner checkbox), and make the mixed state apparent for sliders, numbers and range endpoints. Choosing a value sets it for the applicable selected components. Increment and decrement controls adjust each component relative to its own current value, rather than making different values equal.
+
+Compare and edit the logical setting rather than its derived values. In particular, compare relative tile sizes when adjusting tiles relative to the component dimensions, and use each component's own dimensions to calculate its actual tile size. Preserve the absolute tile size for components with "Lock tile size" checked when the construction changes. Similarly, compare the stretch multipliers relative to the native stretch when the orientations differ. Show the actual dimensions and other derived values where useful, indicating differences when they aren't the same.
+
+Show a setting if it applies to at least one selected component, indicating which components it applies to when it doesn't apply to all of them. Hide settings that don't apply to any. Compare values only among the applicable components, and apply changes only to them. E.g. "Pattern orientation" only applies to the checkerboard families. Treat the combiner selections for the two pre-power families as separate settings, each applicable only to components using its respective family. For a setting shared between components whose available options differ, such as symmetry center, show the union of available options and apply an option only to the components that support it. For settings and individual options that apply to only a subset of the selection, show the applicable count, e.g. "2 of 4 components". Let the user hover over or press the count to see a popover listing the applicable components, using the same grouping and visibility indications as for the selected component count. Omit the applicability count when the setting or option applies to the entire selection.
+
+Treat each simultaneous adjustment as one editing action. The pattern realization is drawn or retrieved separately for each affected component as dictated by its own seed and settings.
 
 ##### Pattern style
 
@@ -93,9 +125,9 @@ Let's walk through the option selections.
    - Regenerates the pattern from the seed or loads the saved pattern-style-specific advanced-customized pattern if switched.
    - Include a short explanation of the visual characteristics of each family and a representative example preview of each.
    - Remember the family-specific settings such as the combiner selection and pattern orientation when switching to a different family and back.
-2. "Combiners". Only shows up for the even pre-powers families.
+2. "Combiners". There is a separate combiner selection setting for each of the two even pre-powers families. If both families are represented in the component selection, show two separate controls labelled "Combiners (checkerboard)" and "Combiners (odd-odd)". If only one family is represented, just show its control labelled "Combiners".
    - Normal options are "OR" "XOR" "ADD" "ABSDIFF" for the checkerboard one and "AND" "OR" "XOR" "ADD" "ABSDIFF" "MUL" "CLMUL" for the odd-odd one.
-   - Make this list a multi-select list instead of a single-select list, and add a "Select all" checkbox that deselects all when pressed again. A selection with no combiners isn't a valid pattern style.
+   - Make each list a multi-select list instead of a single-select list, and add a "Select all" checkbox that deselects all when pressed again. Each list, including its individual combiner checkboxes and "Select all", applies only to the selected components using that list's pattern family. A selection with no combiners isn't a valid pattern style.
    - Each different multi-selection draws differently using the random seed, as each channel is allowed to draw from the entire multi-selected set of combiners independently. Sample uniformly over the deduplicated union of raw equality partitions for the selected combiners, as in the pooled combiner research.
    - Regenerates the pattern from the seed or loads the saved pattern-style-specific advanced-customized pattern if the multi-selection is changed.
 3. "Pattern orientation". Only shows up for the checkerboard families.
@@ -130,8 +162,6 @@ Let's walk through the option selections.
 
 Prevent invalid settings wherever possible. If the pattern style is invalid due to out of range values or an empty combiner selection, show a placeholder error notice for the affected component without unnecessarily hiding the rest of the rug.
 
-Then there is a "New pattern" button. This will generate a random seed and then create the pattern associated with that seed in the pattern style.
-
 There is a further collapsible "Advanced pattern settings" section.
 
 1. "Channel phase". For each randomly sampled channel, let the user adjust the circular phase of the values in the channel using a number in [0, 1).
@@ -141,43 +171,41 @@ The advanced customization options remain in place if the pattern style is chang
 
 ##### Color style
 
-This has the same UI as the "Rug color style" section, but with a "Use rug color style" checkbox that determines whether the component inherits the global color style. If the component has never had its own color style, unchecking it initializes its own style to the current rug's global color style. Remember the component's own style when the checkbox is checked again, so that the user can switch back and forth.
+Just use the same settings as the legacy app's color settings. However, only keep RGB, HSV, HSL, OKLCH, and lose the "original" and "independent channels" tags. Also remove "Square RGB" (it's covered by gamma; extend the lower end of the gamma range to 0.1) and all of the hue offsets.
 
-##### Resetting settings and restoring saved sections
+Remember the settings for each color space separately for each component, so that when switching to a different color space and back, the previous settings for that color space come back. When the selected components use different color spaces, share controls for settings with the same meaning and group the color-space-specific settings separately, indicating which components they apply to. Don't combine different color channels just because they occupy the same position in their respective color spaces.
 
-I want the user to be able to reset settings or restore individual sections from the saved rug without having to revert the whole rug. Put these actions in a little action menu in the section headers for "Rug construction", "Rug color style", and each independently configurable component's "Pattern style" and "Color style".
+##### Restoring saved sections
 
-- "Reset pattern settings" restores the default pattern style settings for that component, keeping its seed and its remembered pattern overrides and advanced settings.
-- "Restore saved pattern" restores the component's pattern and its style as it was in the saved rug, including the seed, actual pattern and remembered overrides.
-- "Reset color settings" restores the default color settings for the currently selected color space, keeping the color space selection. For a component, this resets its own color style without changing whether it inherits the global color style.
-- "Restore saved color style" restores the color style as it was in the saved rug, including whether the component inherits the global color style.
-- "Reset construction settings" and "Restore saved construction" similarly restore the default and saved rug construction settings, respectively.
+I want the user to be able to restore individual sections from the saved rug without having to revert the whole rug. Put the restore actions in the respective section headers.
 
-TODO: Work out the actual default settings for the reset actions in a separate design pass.
+- "Restore saved construction" restores the saved rug construction settings.
+- "Restore saved pattern" restores the pattern and its style for each selected component as it was in the saved rug, including its seed, actual pattern and remembered overrides.
+- "Restore saved color style" restores each selected component's color style as it was in the saved rug.
 
-There is also a "Reset advanced pattern settings" action in the "Advanced pattern settings" section. This resets the channel phases to zero and the channel assignment to the default for the current pattern realization. It doesn't change the underlying mathematical mappings or the remembered advanced settings for other realizations.
-
-If there's no corresponding component in the saved rug, don't offer the corresponding restore action. All of these reset and restore actions are undoable through edit history, so there's no need for confirmation dialogs.
+Each component restore action restores the corresponding stored settings from the saved rug for all selected components or mirrored groups, including settings for components that aren't visible in the saved rug. For a currently mirrored group, restore the saved settings of its source component to the entire group. Each restore is a single undoable editing action, so there's no need for confirmation dialogs.
 
 ##### Copying patterns and color styles
 
-The "Copy from…" button for a component opens up a UI to pick a rug and one of its components. For a rug with unsaved changes, default to the draft but include a toggle to copy from the saved rug instead.
+The "Copy from…" button opens up a UI to pick a rug and one of its components as the source to copy to all the selected components. For a rug with unsaved changes, default to the draft but include a toggle to copy from the saved rug instead.
 
 The user should also be able to pick guard components whose settings have been retained from other guard constructions, even if they're not currently part of the rug being copied from. E.g. after switching a guard from "Single" to "Triple", the user might want to copy the single band's pattern and color style to the middle band of that same rug slot. Make it clear in the selection UI which components are inactive and which guard construction they belong to. Also let the user pick a visible component by clicking on it in a preview of the rug.
 
-Let the user choose what to copy: "Pattern and color style", "Pattern only", or "Color style only", defaulting to copying both the first time. Remember the last choice for the next time the user opens this UI. The source rug's global color style is also selectable as a source for copying color style only. The global "Rug color style" section has its own "Copy color style from…" button that uses the same source selection UI but only copies the color style.
+Let the user choose what to copy: "Pattern and color style", "Pattern only", or "Color style only", defaulting to copying both the first time. Remember the last choice for the next time the user opens this UI.
 
 When copying a pattern, copy the pattern seed and all of the pattern style settings, including the mathematical realization and any remembered overrides. Preserve the absolute tile size and stretch even if the destination component is a different size, enabling "Lock tile size" in the destination.
 
-When copying a color style, copy the source's effective color style, making it an independent color style if copying to a component. When copying from a component that mirrors another component or inherits its rug's global color style, copy the effective settings. These are copies, so subsequent changes to the source don't change what was copied.
+These are copies, so subsequent changes to the source don't change what was copied unless the components are in the same mirrored group.
 
-Copying both the pattern and color style is a single undoable editing action.
+Copy to all the selected components as a single undoable editing action, even when copying both pattern and color style.
 
-### New rug
+### Pattern generation
 
-There is a "New rug" button always visible at the bottom. This button generates new seeds for each component from a master seed, letting each component be redrawn with a pattern derived from the seed, but preserving the non-seed-derived pattern style settings and color styles. It makes the seed changes on top of the current rug slot as unsaved changes.
+There is one generation button always visible at the bottom of the app, alongside the component selector. When all active components are selected, the button reads "New rug". For a subset of components, let the label reflect the selection, e.g. "New field pattern", "New border and guard patterns", or "New patterns (4)" when there isn't a concise group name.
 
-I want to be able to lock individual component patterns using a clearly labelled toggle in their section headers so that if I particularly like the field and inner guard, I can keep pressing "New rug" to experiment with the other components. Save the lock setting as part of the rug configuration. The lock only affects generation through "New rug"; the user can still use "New pattern" for a locked component. Mirrored components follow the component they're mirroring.
+Each press generates a fresh master seed and derives new independent pattern seeds for the selected components and mirrored groups, preserving their non-seed-derived pattern style settings and color styles. Generate one pattern for each selected mirrored group using its source component and synchronize the result to all its members. The seed changes are made on top of the current rug slot as unsaved changes. Generating patterns for several selected components is one editing action.
+
+There is also a "History" control alongside the generation button that opens a menu with "New rug history" and "New pattern history".
 
 ### Rug view
 
@@ -189,56 +217,69 @@ There are two types of histories.
 
 #### Generation histories
 
-A **generation history** tracks the previously generated patterns or rugs along with their settings at the time of generation. There are two places for these histories.
+A **generation history** tracks the previously generated patterns or rugs along with their settings at the time of generation. Both histories are accessible from the "History" menu.
 
 ##### New rug history
 
-"New rug history" brings up a view similar to the saved rugs view but it has the rugs as they were right after the "New rug" button was clicked, across any slot in the workspace. Selecting one of these past rugs will put the rug and style selections exactly as they were at that point, on top of the current rug slot. These past rugs are labelled by the count of the number of times the user has pressed "New rug", prefixed by "R-", e.g. "R-42".
+"New rug history" brings up a view similar to the saved rugs view but it has the rugs as they were right after a generation action that regenerated all active components, across any slot in the workspace. Selecting one of these past rugs will put the rug and style selections exactly as they were at that point, on top of the current rug slot. These past rugs are labelled by a counter of these whole-rug generations, prefixed by "R-", e.g. "R-42".
 
 ##### New pattern history
 
-"New pattern history" acts similarly to "New rug history", except it tracks the patterns actually generated for a component when either the "New rug" button or the "New pattern" button was pressed. These UI elements go under each component's customization section. Let the user choose whether to restore just the pattern (default) or also the color style as it was at the time the pattern was generated. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name followed by a hyphen, e.g. "F-42" for the field. The counters are independent for each prefix and count generations across all rug slots.
+"New pattern history" tracks the patterns actually generated for each independently editable component or mirrored group when the generation button was pressed. Record which granular components each entry represents at the time of generation. Show a combined chronological history for the currently selected components, grouping entries by the generation action that produced them. Each group shows the previews and identifiers of the entries representing any of the selected granular components, and the whole-rug identifier when the action is also in "New rug history". Show each matching entry only once, regardless of how many of its constituent components are selected. Omit groups with no matching components.
+
+Let the user restore a group of patterns to the corresponding selected components, leaving the other components unchanged. Match historical entries to components by their granular identities, irrespective of the mirroring relationships at the time of generation. E.g. an "IG3IO-42" entry remains available in the history of either constituent band after disabling mirroring, and can be restored to either or both bands according to the selection. For a currently mirrored group, a matching historical pattern is restored to the entire group. When multiple historical entries within a generation action match members of the same currently mirrored group, let the user choose between their individual pattern previews directly in the history view before restoring. Default to the entry matching the group's source component if there is one. Make it clear which preview is selected for the group, and allow only one of the conflicting entries to be selected for that group. If there is only one matching entry, use it without requiring a choice. Let the user choose whether to restore just the patterns (default) or also the color styles as they were at the time of generation. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". Restoring a group is one undoable editing action.
+
+These past patterns are labelled by a generation counter separately for each component or mirrored group, prefixed by an abbreviation of its name followed by a hyphen, e.g. "F-42" for the field or "G3IO-42" for the four mirrored inner and outer bands of the two triple guards. The counters are independent for each prefix and count generations across all rug slots. Associate entries with their originating generation action for grouping.
 
 Use the following prefixes:
 
-| Component                         | Prefix |
-| --------------------------------- | ------ |
-| Field                             | F      |
-| Main border                       | B      |
-| Inner guard (Single)              | IG     |
-| Inner guard (Double), inner band  | IG2I   |
-| Inner guard (Double), outer band  | IG2O   |
-| Inner guard (Triple), inner band  | IG3I   |
-| Inner guard (Triple), middle band | IG3M   |
-| Inner guard (Triple), outer band  | IG3O   |
-| Outer guard (Single)              | OG     |
-| Outer guard (Double), inner band  | OG2I   |
-| Outer guard (Double), outer band  | OG2O   |
-| Outer guard (Triple), inner band  | OG3I   |
-| Outer guard (Triple), middle band | OG3M   |
-| Outer guard (Triple), outer band  | OG3O   |
+| Component or mirrored group                            | Prefix |
+| ------------------------------------------------------ | ------ |
+| Field                                                  | F      |
+| Main border                                            | B      |
+| Inner guard (Single)                                   | IG     |
+| Inner guard (Double), inner band                       | IG2I   |
+| Inner guard (Double), outer band                       | IG2O   |
+| Inner guard (Triple), inner band                       | IG3I   |
+| Inner guard (Triple), middle band                      | IG3M   |
+| Inner guard (Triple), outer band                       | IG3O   |
+| Outer guard (Single)                                   | OG     |
+| Outer guard (Double), inner band                       | OG2I   |
+| Outer guard (Double), outer band                       | OG2O   |
+| Outer guard (Triple), inner band                       | OG3I   |
+| Outer guard (Triple), middle band                      | OG3M   |
+| Outer guard (Triple), outer band                       | OG3O   |
+| Inner guard (Triple), mirrored inner and outer bands   | IG3IO  |
+| Outer guard (Triple), mirrored inner and outer bands   | OG3IO  |
+| Mirrored single guards                                 | G      |
+| Mirrored double guards, inner–outer band pair          | G2I    |
+| Mirrored double guards, outer–inner band pair          | G2O    |
+| Mirrored triple guards, inner–outer band pair          | G3I    |
+| Mirrored triple guards, middle band pair               | G3M    |
+| Mirrored triple guards, outer–inner band pair          | G3O    |
+| Mirrored triple guards, all four inner and outer bands | G3IO   |
 
-Changing which band is wider doesn't change its prefix. Retain the histories and counters for inactive bands when switching guard constructions. Mirrored components don't get separate entries when their source patterns are generated, and components locked during "New rug" don't get new entries either. Restoring, copying or adjusting existing patterns doesn't advance the generation counters.
+For the G2 and G3 prefixes, the final I or O refers to the position within the inner guard; the corresponding band of the outer guard is reversed. Changing which band is wider doesn't change its prefix. Retain the histories and counters when switching guard constructions or changing mirroring. Each generation of a mirrored group creates one entry under its mirrored prefix and increments only that prefix's counter. Restoring, copying, adjusting existing patterns or enabling mirroring doesn't advance the generation counters.
 
 #### Edit history
 
-This saves a stack of editing actions. For each rug editing action there is one affected rug slot; store its rug and style settings before and after the action, along with the relevant overall app UI state. Switching rug slots or changing the rug view does not itself create a return point, but the app UI state is remembered at the return points. Like the browser, upon going back in history, the user can return forward still, but if they perform a new editing action, the forward part of the stack gets lost.
+This saves a stack of editing actions. For each rug editing action there is one affected rug slot; store its rug and style settings before and after the action, along with the relevant overall app UI state. Switching rug slots, changing the component selection or changing the rug view does not itself create a return point, but the app UI state, including the component selection, is remembered at the return points. Like the browser, upon going back in history, the user can return forward still, but if they perform a new editing action, the forward part of the stack gets lost.
 
 Going back or forward for a rug editing action selects the affected rug slot and restores its draft and the remembered UI state. The other rug slots' drafts are unaffected. Returning to a previous point does not undo rug saving; it restores the working settings on top of whatever is currently saved in that slot.
 
 Deleting, renaming and reordering user-saved rug slots are also editing actions that can be undone and redone. In particular, undoing a deletion should restore the entire slot, with the same identity, name, saved rug, draft and position in the list, so we can still undo the editing actions that came before the deletion. Importing additional rugs is also a single undoable action, even when importing several rugs from multiple files.
 
-"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history, resetting settings or reverting changes is a rug editing action. Undoing a generation does not remove it from the generation history.
+"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history or from the saved rug, or reverting changes, is a rug editing action. Undoing a generation does not remove it from the generation history.
 
 ##### Edit coalescing
 
-I want consecutive adjustments to the same logical setting to be grouped into a single editing action, regardless of the type of UI control used, including sliders, dropdowns, groups of buttons, and checkboxes. In particular, buttons that adjust the same setting in different directions belong to the same editing group. So do the individual combiner checkboxes and the "Select all" checkbox, and the two endpoints of a range setting (e.g. minimum and maximum lightness). For rug slot reordering, the up and down buttons and drag handles belong to the same group for the rug slot being moved. Renaming a rug is one editing action per committed name change, not per keystroke.
+I want consecutive adjustments to the same logical setting to be grouped into a single editing action, regardless of the type of UI control used, including sliders, dropdowns, groups of buttons, and checkboxes. In particular, buttons that adjust the same setting in different directions belong to the same editing group. So do the individual combiner checkboxes and the "Select all" checkbox within a single family's combiner selection, and the two endpoints of a range setting (e.g. minimum and maximum lightness). For rug slot reordering, the up and down buttons and drag handles belong to the same group for the rug slot being moved. Renaming a rug is one editing action per committed name change, not per keystroke.
 
-Treat each logical setting independently for each rug slot and component, including the individual channel phases and the settings for each color space. Include any automatic changes to other settings resulting from an adjustment in the same editing action. E.g. changing the field dimensions can also change the border and guard sizes and the tile sizes of the components.
+Treat each logical setting independently for each rug slot and set of selected components, including the individual channel phases and the settings for each color space. Include any automatic changes to other settings resulting from an adjustment in the same editing action. E.g. changing the field dimensions can also change the border and guard sizes and the tile sizes of the components.
 
-End the editing group when the user starts adjusting another setting, changes editing context (e.g. switches rug slots or components), performs a discrete action such as saving, navigates edit history, or stops making adjustments for a sufficiently long period. A continuous adjustment gesture, including dragging a slider or pressing and holding a button, always belongs to a single editing action. Leave the precise inactivity timeout up to the implementer.
+End the editing group when the user starts adjusting another setting, changes editing context (e.g. switches rug slots or changes the component selection), performs a discrete action such as saving, navigates edit history, or stops making adjustments for a sufficiently long period. A continuous adjustment gesture, including dragging a slider or pressing and holding a button, always belongs to a single editing action. Leave the precise inactivity timeout up to the implementer.
 
-Discrete actions such as generating a new rug or pattern, copying, restoring from a generation history, resetting settings, restoring saved settings, reverting the draft, deleting a rug, and importing rugs are separate editing actions, even when repeated consecutively. If an editing group results in no net change to the underlying rug or workspace state, don't add an entry to the edit history.
+Discrete actions such as generating patterns, copying, restoring from a generation history, restoring saved settings, reverting the draft, deleting a rug, and importing rugs are separate editing actions, even when repeated consecutively. If an editing group results in no net change to the underlying rug or workspace state, don't add an entry to the edit history.
 
 ### Persistence
 
@@ -272,17 +313,19 @@ There is an "Export PNG" button to save the entire current rug as a PNG file, ke
 
 #### Landscape layout
 
-On a computer or a phone with enough screen space, we can keep the UI layout much the same as in the legacy app. The global rug settings and component settings can stay on the left pane. The saved rugs and edit history can go on top. The biggest change is that I want "New rug history" and the "New rug" button to go below the rug view.
+On a computer or a phone with enough screen space, we can keep the UI layout much the same as in the legacy app. The rug construction and shared component workbench can stay on the left pane. The saved rugs and edit history can go on top. Keep the component selector, "History" control and generation button visible below the rug view.
 
 #### Portrait layout
 
-We can convert the landscape layout to a portrait layout in the same spirit as how the legacy app does it. There are two key behaviors I want in addition. When the user scrolls down to show the rug view, as the user scrolls further down to reveal the customization settings, the rug view should shrink a little to make room, but push everything above it out of view so the rug view remains at the top. The smaller rug view should always remain at the top so that the user gets instant feedback whenever they change the settings. The second behavior I want is that "New rug history" and the "New rug" button should always show up at the very bottom. This way the simplest ways the user can interact with the app are always kept visible: the rug view and the new rug button.
+We can convert the landscape layout to a portrait layout in the same spirit as how the legacy app does it. There are two key behaviors I want in addition. When the user scrolls down to show the rug view, as the user scrolls further down to reveal the customization settings, the rug view should shrink a little to make room, but push everything above it out of view so the rug view remains at the top. The smaller rug view should always remain at the top so that the user gets instant feedback whenever they change the settings. The second behavior I want is that the component selector, "History" control and generation button should always show up at the very bottom. This way the simplest ways the user can interact with the app are always kept visible: the rug view, component selection and generation.
 
-Choose between the two layouts based on the available window dimensions. Make sure the landscape layout also works well on short, wide viewports such as a phone in landscape orientation. Make the pinned preview expandable/collapsible by the user, and make sure the bottom controls fit within the phone's safe area. On the computer, have keyboard shortcuts for "New rug" (Cmd/Ctrl+Shift+Enter), undo (Cmd/Ctrl+Z), redo (Cmd/Ctrl+Shift+Z, also Ctrl+Y where appropriate), and "Save rug" (Cmd/Ctrl+S). Use the platform's usual modifier key and make the shortcuts discoverable in the UI. Don't intercept normal text editing shortcuts when the user is editing a text input.
+Choose between the two layouts based on the available window dimensions. Make sure the landscape layout also works well on short, wide viewports such as a phone in landscape orientation. Make the pinned preview expandable/collapsible by the user, and make sure the bottom controls fit within the phone's safe area. On the computer, have keyboard shortcuts for the generation button (Cmd/Ctrl+Shift+Enter), undo (Cmd/Ctrl+Z), redo (Cmd/Ctrl+Shift+Z, also Ctrl+Y where appropriate), and "Save rug" (Cmd/Ctrl+S). Use the platform's usual modifier key and make the shortcuts discoverable in the UI. Don't intercept normal text editing shortcuts when the user is editing a text input.
 
 ### State format
 
 I give the implementer freedom in choosing the very nitty-gritty details of the save-file format. There are just some requirements I have.
+
+Every saved rug and rug draft has an assigned value for every setting, including settings that are hidden or not currently applicable, settings for all guard constructions, and the settings of every pattern family and color space. The values and seeds are assigned when the rug is initialized; pattern realizations can be evaluated as needed. If a save file is missing a selection for a setting, use the first applicable option in the setting's usual UI order for the corresponding configuration. For a multi-select setting use the first applicable option as the selection.
 
 Give the rug slots stable identifiers independent of their names and positions in the lists. Use the browser's random number generator to pick fresh 128-bit seeds. All random derivations from these seeds should use deterministic algorithms implemented by the app. Version both the deterministic random number generation and the sampling algorithms so that saved seeds continue to produce the same patterns across app updates. Derive component seeds from the master seed using stable component identifiers, and use independent random streams for the channels. Treat the multi-selected combiners as a set when deriving the draw. Store component seeds individually as they can be rerolled independently.
 
