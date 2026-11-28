@@ -193,11 +193,32 @@ A **generation history** tracks the previously generated patterns or rugs along 
 
 ##### New rug history
 
-"New rug history" brings up a view similar to the saved rugs view but it has the rugs as they were right after the "New rug" button was clicked, across any slot in the workspace. Selecting one of these past rugs will put the rug and style selections exactly as they were at that point, on top of the current rug slot. These past rugs are labelled by the count of the number of times the user has pressed "New rug", prefixed by "R", a symbol marking that it's the new rug.
+"New rug history" brings up a view similar to the saved rugs view but it has the rugs as they were right after the "New rug" button was clicked, across any slot in the workspace. Selecting one of these past rugs will put the rug and style selections exactly as they were at that point, on top of the current rug slot. These past rugs are labelled by the count of the number of times the user has pressed "New rug", prefixed by "R-", e.g. "R-42".
 
 ##### New pattern history
 
-"New pattern history" acts similarly to "New rug history", except it tracks the patterns actually generated for a component when either the "New rug" button or the "New pattern" button was pressed. These UI elements go under each component's customization section. Let the user choose whether to restore just the pattern (default) or also the color style as it was at the time the pattern was generated. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name to distinguish them from each other and the global "New rug history". Make sure the abbreviations for the various guard bands don't conflict with each other. TODO: Work out the component history abbreviations.
+"New pattern history" acts similarly to "New rug history", except it tracks the patterns actually generated for a component when either the "New rug" button or the "New pattern" button was pressed. These UI elements go under each component's customization section. Let the user choose whether to restore just the pattern (default) or also the color style as it was at the time the pattern was generated. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name followed by a hyphen, e.g. "F-42" for the field. The counters are independent for each prefix and count generations across all rug slots.
+
+Use the following prefixes:
+
+| Component | Prefix |
+| --- | --- |
+| Field | F |
+| Main border | B |
+| Inner guard (Single) | IG |
+| Inner guard (Double), inner band | IG2I |
+| Inner guard (Double), outer band | IG2O |
+| Inner guard (Triple), inner band | IG3I |
+| Inner guard (Triple), middle band | IG3M |
+| Inner guard (Triple), outer band | IG3O |
+| Outer guard (Single) | OG |
+| Outer guard (Double), inner band | OG2I |
+| Outer guard (Double), outer band | OG2O |
+| Outer guard (Triple), inner band | OG3I |
+| Outer guard (Triple), middle band | OG3M |
+| Outer guard (Triple), outer band | OG3O |
+
+Changing which band is wider doesn't change its prefix. Retain the histories and counters for inactive bands when switching guard constructions. Mirrored components don't get separate entries when their source patterns are generated, and components locked during "New rug" don't get new entries either. Restoring, copying or adjusting existing patterns doesn't advance the generation counters.
 
 #### Edit history
 
