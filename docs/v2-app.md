@@ -207,7 +207,17 @@ Going back or forward for a rug editing action selects the affected rug slot and
 
 Deleting, renaming and reordering user-saved rug slots are also editing actions that can be undone and redone. In particular, undoing a deletion should restore the entire slot, with the same identity, name, saved rug, draft and position in the list, so we can still undo the editing actions that came before the deletion. Importing additional rugs is also a single undoable action, even when importing several rugs from multiple files.
 
-"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history, resetting settings or reverting changes is a rug editing action. Undoing a generation does not remove it from the generation history. Group continuous slider changes and consecutive presses of the rug reordering buttons into a single editing action rather than putting every intermediate value or position into the stack.
+"Save rug" and "Save as new rug" are not themselves undoable. Restoring something from a generation history, resetting settings or reverting changes is a rug editing action. Undoing a generation does not remove it from the generation history.
+
+##### Edit coalescing
+
+I want consecutive adjustments to the same logical setting to be grouped into a single editing action, regardless of the type of UI control used, including sliders, dropdowns, groups of buttons, and checkboxes. In particular, buttons that adjust the same setting in different directions belong to the same editing group. So do the individual combiner checkboxes and the "Select all" checkbox, and the two endpoints of a range setting (e.g. minimum and maximum lightness). For rug slot reordering, the up and down buttons and drag handles belong to the same group for the rug slot being moved. Renaming a rug is one editing action per committed name change, not per keystroke.
+
+Treat each logical setting independently for each rug slot and component, including the individual channel phases and the settings for each color space. Include any automatic changes to other settings resulting from an adjustment in the same editing action. E.g. changing the field dimensions can also change the border and guard sizes and the tile sizes of the components.
+
+End the editing group when the user starts adjusting another setting, changes editing context (e.g. switches rug slots or components), performs a discrete action such as saving, navigates edit history, or stops making adjustments for a sufficiently long period. A continuous adjustment gesture, including dragging a slider or pressing and holding a button, always belongs to a single editing action. Leave the precise inactivity timeout up to the implementer.
+
+Discrete actions such as generating a new rug or pattern, copying, restoring from a generation history, resetting settings, restoring saved settings, reverting the draft, deleting a rug, and importing rugs are separate editing actions, even when repeated consecutively. If an editing group results in no net change to the underlying rug or workspace state, don't add an entry to the edit history.
 
 ### Persistence
 
