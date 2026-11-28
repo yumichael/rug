@@ -54,7 +54,7 @@ Rug construction has the following options:
 
 The guards can still be enabled when the main border is disabled, with their sizes based on the retained main border size setting. Only allow guard sizes that can be subdivided into whole cells as dictated by the construction (e.g. multiples of four for "Triple"). I want the intended size ratios to be remembered, so rounding of the dimensions when resizing the field doesn't cause the ratios to drift as the user changes the field size back and forth.
 
-Every rug has settings for all components, including the separate band configurations for each guard construction and the independent configurations of mirrored components. Retain these settings when a component is disabled, its guard construction changes, or mirroring is enabled, so that they are available when the user switches back. The user can copy from an existing band explicitly using the copying UI. TODO: Work out the initial settings for rug construction, all component configurations, pattern families and color spaces in a separate design pass.
+Every rug has settings for all components, including the separate band configurations for each guard construction and the independent configurations of mirrored components. Retain these settings when a component is disabled, its guard construction changes, or mirroring is enabled, so that they are available when the user switches back. The user can copy from an existing band explicitly using the copying UI.
 
 #### Component selection
 
