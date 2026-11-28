@@ -201,22 +201,22 @@ A **generation history** tracks the previously generated patterns or rugs along 
 
 Use the following prefixes:
 
-| Component | Prefix |
-| --- | --- |
-| Field | F |
-| Main border | B |
-| Inner guard (Single) | IG |
-| Inner guard (Double), inner band | IG2I |
-| Inner guard (Double), outer band | IG2O |
-| Inner guard (Triple), inner band | IG3I |
-| Inner guard (Triple), middle band | IG3M |
-| Inner guard (Triple), outer band | IG3O |
-| Outer guard (Single) | OG |
-| Outer guard (Double), inner band | OG2I |
-| Outer guard (Double), outer band | OG2O |
-| Outer guard (Triple), inner band | OG3I |
-| Outer guard (Triple), middle band | OG3M |
-| Outer guard (Triple), outer band | OG3O |
+| Component                         | Prefix |
+| --------------------------------- | ------ |
+| Field                             | F      |
+| Main border                       | B      |
+| Inner guard (Single)              | IG     |
+| Inner guard (Double), inner band  | IG2I   |
+| Inner guard (Double), outer band  | IG2O   |
+| Inner guard (Triple), inner band  | IG3I   |
+| Inner guard (Triple), middle band | IG3M   |
+| Inner guard (Triple), outer band  | IG3O   |
+| Outer guard (Single)              | OG     |
+| Outer guard (Double), inner band  | OG2I   |
+| Outer guard (Double), outer band  | OG2O   |
+| Outer guard (Triple), inner band  | OG3I   |
+| Outer guard (Triple), middle band | OG3M   |
+| Outer guard (Triple), outer band  | OG3O   |
 
 Changing which band is wider doesn't change its prefix. Retain the histories and counters for inactive bands when switching guard constructions. Mirrored components don't get separate entries when their source patterns are generated, and components locked during "New rug" don't get new entries either. Restoring, copying or adjusting existing patterns doesn't advance the generation counters.
 
