@@ -139,3 +139,150 @@ I agree with all your recommendations, except for these clarifications I want to
 - "Large tile evaluation" - can you explain what exactly I have to figure out here? Doesn't the legacy app handle large rug sizes fine?
 
 Discuss.
+
+---
+
+"The user can reorder the rug slots in the user-saved list using drag handles that work with both mouse and touch." I think drag and drop could be inefficient if there are many rug slots. I think additional buttons to move it up and down the list would work well because they the user can keep clicking one of those buttons. What do you think?
+
+---
+
+"the buttons should remain stationary relative to the slot so that the user can repeatedly press them conveniently" you mean relative to the whole display right?
+
+---
+
+You used "It might also be useful". Just ask for it directly. Also put "User-saved rugs can also be renamed and deleted." in a new paragraph.
+
+---
+
+"Group continuous slider changes and" It should be more than just continuous slider changes. Consecutive presses within a button family that controls the same thing should probably be grouped too. Let's discuss this and make this explicitly clear. Go over all possible groups actions in the app.
+
+---
+
+"We'll work out the default settings in a separate design pass." Add a TODO here so we know to come back to it later. Add other TODOs as appropriate as well.
+
+---
+
+"I want to be able to lock individual component patterns with a toggleable lock icon in their section headers" To clarify, I don't want only a lock icon. I want words saying what it does too. I would be careful with the wording here. I think a typical interpretation of what UI needs words mostly works. I would err on the side of that whenever there is space to use words, it's better to use both words and icon.
+
+---
+
+Ok, I merged the PR. Now let's create another PR to specify all the icons we want to use. Before creating the PR, let's walk through and discuss.
+
+---
+
+~~Why are `redo-2` and `undo-2` not mirror images of each other?~~
+
+---
+
+Actually, I thought about it, and I don't think I want icons in general. Since I want both words and icons, icons just end up taking extra space. I would be careful not to state this explicitly though; some icons are so basic and ingrained into people's understanding that they're best left alone, like arrows and the grip symbol for dragging. I would just not explicitly use the word "icon" in the spec. If the implementation doesn't end up doing what I want I can just incrementally update it.
+
+---
+
+Next PR, component history identifiers. Propose them here first and wait for my approval.
+
+---
+
+Ok, now let's do default settings. Here's what I want.
+
+- Field defaults to XOR (even) for square rug, XOR (odd) for non-square rug.
+- All border and guards default to XOR (even).
+- All components default to horizontally doubled, lowest zoom, tile size fits component exactly.
+- All color spaces default to widest ranges for each channel.
+
+Something else I want to add. Right now, I don't think the spec requests to have locking or auto-copying of pattern styles. I originally wanted this because pattern styles manifest very differently depending on the dimensions and structure of the visible surface. However, I can imagine that the user may often want to align, at least partially, the pattern style for at least all of the border and guards. Any idea on how to make this easier for the user?
+
+---
+
+Yes, simultaneous editing.
+
+How about have individual settings either show up as "different" or "unequal" or something if they're not all the same across the selected components?
+
+And how about have the same component editing menu for all the components, but have a dropdown that lets users select using checkboxes which union of components to edit together? The hierarchy could be nested, like this:
+
+- All components
+  - Field
+  - Border and guards
+    - Border
+    - Guards
+      - Inner guard
+        - Inner single guard
+        - Inner double guard bands
+          - Inner double guard - inner band
+          - Inner double guard - outer band
+        - Inner triple guard bands
+          - Inner triple guard - inner band
+          - Inner triple guard - middle band
+          - Inner triple guard - outer band
+      - Outer guard
+        - Outer single guard
+        - Outer double guard bands
+          - Outer double guard - inner band
+          - Outer double guard - outer band
+        - Outer triple guard bands
+          - Outer triple guard - inner band
+          - Outer triple guard - middle band
+          - Outer triple guard - outer band
+
+The component list can also change to combine components locked together, e.g. "Inner and outer single guard" or "Inner and outer triple guard - inner and outer band" for the longest example.
+
+And I'm not sure if the global rug color style would still be worth the complication considering the "All components" handles approximately the same function.
+
+I'm also having doubts about whether we need the reset ability at all. Resetting to a constant default may not align with the style that the rug has fallen into, and there aren't that many options to manually change anyway. Just being able to restore to saved might be enough.
+
+---
+
+Do we need "Component pattern lock" if we can just "New pattern" for selected components?
+
+And can you specify how "New pattern history" will work for multi-selected components?
+
+---
+
+Great, all your proposals plus my amendment requests seem fine. Now, are the "New rug" and "New pattern" buttons somewhat mutually redundant? I'm thinking about how to make it easier for the user.
+
+Also, when selecting multiple components, how about settings that only show up for some components due to different dependent settings, like "Pattern orientation" where not all components have checkerboard pattern family?
+
+---
+
+Should we specify that "Mixed" appear in italics?
+
+And should we specify to display the "4 components selected" and "2 of 4 components" info, maybe with hover-over or pressable bubble showing what all the components are?
+
+---
+
+Regarding the hoverover. I think we should be more specific. Where possible, it should list the grouped version of the components if they are all included. But it should display in parenthesis the number of actual granular components inside the group. Also, it should display whether the component or component group is visible or not.
+
+---
+
+"3 visible, 9 not visible". But a mirrored component counts as the same component. So what happens if only one of the mirror-paired components is hidden?
+
+---
+
+Isn't that confusing though? If the user makes the whole pair visible again, it would only show as 1 visible.
+
+---
+
+"If both pre-power families are selected, show the union of their available combiners, indicating the scope of options that are only available to one family." Actually, I think you should treat the two differently optioned combiner sets as different settings altogether.
+
+---
+
+Wait, so how do we expect e.g. the symmetry center to work?
+
+---
+
+"or the component restore actions, only restore selected components that have a corresponding configuration in the saved rug" Actually, we will simply have all saved rugs have assigned selections in all settings, even if hidden or not applicable. We won't have a need for dealing with defaults in this case as well. Although should a save file be corrupted and have no selection for a setting, we can just default to the first applicable selection.
+
+---
+
+Aren't there no more initialization defaults?
+
+---
+
+Remove the TODO. I will manually set built-in rugs using the app itself after it's been built.
+
+---
+
+"Retain these settings when a component is disabled, its guard construction changes, or mirroring is enabled, so that they are available when the user switches back." Actually, should we have this? Why not have the mirror options just force the mirrored components to be edited together, overwriting their individual component settings as usual?
+
+---
+
+"Mirrored components don't get separate entries when their source patterns are generated" Instead of this, why don't we have altogether different tags for when components are mirrored? E.g. Drop the "I" or "O" prefix to mean inner and outer guards are mirrored, and have e.g. "G3IO" for when the inner and outer bands are mirrored.
