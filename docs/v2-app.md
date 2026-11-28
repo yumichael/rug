@@ -58,7 +58,7 @@ Rug construction has the following options:
 
 The guards can still be enabled when the main border is disabled, with their sizes based on the retained main border size setting. Only allow guard sizes that can be subdivided into whole cells as dictated by the construction (e.g. multiples of four for "Triple"). I want the intended size ratios to be remembered, so rounding of the dimensions when resizing the field doesn't cause the ratios to drift as the user changes the field size back and forth.
 
-When the user disables a component, changes a guard's construction, or enables mirroring, retain the settings of the components that are no longer independently visible so that they can be brought back when the user switches back. Keep the band configurations for each guard construction separately, including the inner and outer bands of "Double" and "Triple". Initialize newly available bands to their default settings if they haven't been configured before. The user can copy from an existing band explicitly using the copying UI. We'll work out the default settings in a separate design pass.
+When the user disables a component, changes a guard's construction, or enables mirroring, retain the settings of the components that are no longer independently visible so that they can be brought back when the user switches back. Keep the band configurations for each guard construction separately, including the inner and outer bands of "Double" and "Triple". Initialize newly available bands to their default settings if they haven't been configured before. The user can copy from an existing band explicitly using the copying UI. TODO: Work out the default settings for newly available guard bands in a separate design pass.
 
 ##### Rug color style
 
@@ -153,7 +153,7 @@ I want the user to be able to reset settings or restore individual sections from
 - "Restore saved color style" restores the color style as it was in the saved rug, including whether the component inherits the global color style.
 - "Reset construction settings" and "Restore saved construction" similarly restore the default and saved rug construction settings, respectively.
 
-We'll work out the actual default settings for the reset actions in a separate design pass.
+TODO: Work out the actual default settings for the reset actions in a separate design pass.
 
 There is also a "Reset advanced pattern settings" action in the "Advanced pattern settings" section. This resets the channel phases to zero and the channel assignment to the default for the current pattern realization. It doesn't change the underlying mathematical mappings or the remembered advanced settings for other realizations.
 
@@ -197,7 +197,7 @@ A **generation history** tracks the previously generated patterns or rugs along 
 
 ##### New pattern history
 
-"New pattern history" acts similarly to "New rug history", except it tracks the patterns actually generated for a component when either the "New rug" button or the "New pattern" button was pressed. These UI elements go under each component's customization section. Let the user choose whether to restore just the pattern (default) or also the color style as it was at the time the pattern was generated. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name to distinguish them from each other and the global "New rug history". Make sure the abbreviations for the various guard bands don't conflict with each other. We'll work out the abbreviations later.
+"New pattern history" acts similarly to "New rug history", except it tracks the patterns actually generated for a component when either the "New rug" button or the "New pattern" button was pressed. These UI elements go under each component's customization section. Let the user choose whether to restore just the pattern (default) or also the color style as it was at the time the pattern was generated. As when copying a pattern, preserve the absolute tile size and stretch when restoring a pattern into a differently sized component, enabling "Lock tile size". These past patterns are labelled by a generation counter separately for each component, prefixed by an abbreviation of the component name to distinguish them from each other and the global "New rug history". Make sure the abbreviations for the various guard bands don't conflict with each other. TODO: Work out the component history abbreviations.
 
 #### Edit history
 
