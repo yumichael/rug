@@ -54,7 +54,7 @@ Rug construction has the following options:
 
 The guards can still be enabled when the main border is disabled, with their sizes based on the retained main border size setting. Only allow guard sizes that can be subdivided into whole cells as dictated by the construction (e.g. multiples of four for "Triple"). I want the intended size ratios to be remembered, so rounding of the dimensions when resizing the field doesn't cause the ratios to drift as the user changes the field size back and forth.
 
-When the user disables a component, changes a guard's construction, or enables mirroring, retain the settings of the components that are no longer independently visible so that they can be brought back when the user switches back. Keep the band configurations for each guard construction separately, including the inner and outer bands of "Double" and "Triple". Initialize newly available bands to their default settings if they haven't been configured before. The user can copy from an existing band explicitly using the copying UI. TODO: Work out the initialization defaults for rug construction, newly available components, pattern families and color spaces in a separate design pass.
+Every rug has settings for all components, including the separate band configurations for each guard construction and the independent configurations of mirrored components. Retain these settings when a component is disabled, its guard construction changes, or mirroring is enabled, so that they are available when the user switches back. The user can copy from an existing band explicitly using the copying UI. TODO: Work out the initial settings for rug construction, all component configurations, pattern families and color spaces in a separate design pass.
 
 #### Component selection
 
@@ -181,7 +181,7 @@ I want the user to be able to restore individual sections from the saved rug wit
 - "Restore saved pattern" restores the pattern and its style for each selected component as it was in the saved rug, including its seed, actual pattern and remembered overrides.
 - "Restore saved color style" restores each selected component's color style as it was in the saved rug.
 
-For the component restore actions, only restore selected components that have a corresponding configuration in the saved rug, and indicate the scope if only some of the selected components can be restored. Don't offer the action if none can be restored. Each restore is a single undoable editing action, so there's no need for confirmation dialogs.
+Each component restore action restores the corresponding stored settings from the saved rug for all selected independently configurable components, including settings for components that aren't visible or independently editable in the saved rug. Each restore is a single undoable editing action, so there's no need for confirmation dialogs.
 
 ##### Copying patterns and color styles
 
@@ -313,6 +313,8 @@ Choose between the two layouts based on the available window dimensions. Make su
 ### State format
 
 I give the implementer freedom in choosing the very nitty-gritty details of the save-file format. There are just some requirements I have.
+
+Every saved rug and rug draft has an assigned value for every setting, including settings that are hidden or not currently applicable, settings for all guard constructions, and the settings of every pattern family and color space. The values and seeds are assigned when the rug is initialized; pattern realizations can be evaluated as needed. If a save file is missing a selection for a setting, use the first applicable option in the setting's usual UI order for the corresponding configuration. For a multi-select setting use the first applicable option as the selection.
 
 Give the rug slots stable identifiers independent of their names and positions in the lists. Use the browser's random number generator to pick fresh 128-bit seeds. All random derivations from these seeds should use deterministic algorithms implemented by the app. Version both the deterministic random number generation and the sampling algorithms so that saved seeds continue to produce the same patterns across app updates. Derive component seeds from the master seed using stable component identifiers, and use independent random streams for the channels. Treat the multi-selected combiners as a set when deriving the draw. Store component seeds individually as they can be rerolled independently.
 
