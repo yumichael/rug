@@ -112,7 +112,7 @@ Treat each simultaneous adjustment as one editing action. The pattern realizatio
 
 The user sets the **pattern style**, every changed setting of which immediately reflects in the shown rug pattern. Behind each component's pattern style there is a random 128-bit **pattern seed** that remains unchanged unless the user rerolls the pattern. This seed allows the user to switch style families while maintaining a fixed pattern view for each different style family. The seed is never exposed to the user.
 
-I'll call the actual mathematical channel mappings drawn from the seed (including any overrides to those mappings) the **pattern realization**. Some of the pattern style settings determine which realization is drawn from the seed, while others simply determine how that pattern is used spatially. When the former settings change and then change back, the same realization should be drawn again.
+I'll call the actual mathematical channel mappings drawn from the seed (including any overrides to those mappings) the **pattern realization**. Some of the pattern style settings determine which realization is drawn from the seed, while others simply determine how that pattern is used spatially. When the former settings change and then change back, the same realization should be drawn again. For every seed-derived realization in all four pattern families, sample an independent uniform initial circular value phase in [0, 1) for each channel, independently of its mathematical mapping, and add it to the channel values modulo one. Derive these phases deterministically from the pattern seed and the settings that determine the draw.
 
 Let's walk through the option selections.
 
@@ -170,7 +170,7 @@ Prevent invalid settings wherever possible. If the pattern style is invalid due 
 
 There is a further collapsible "Advanced pattern settings" section.
 
-1. "Channel phase". For each randomly sampled channel, let the user adjust the circular phase of the values in the channel using a number in [0, 1).
+1. "Channel phase". For each randomly sampled channel, let the user view and edit its circular value phase in [0, 1), applied to the channel values modulo one. The setting initially shows the phase drawn from the seed; editing it replaces that phase for the current realization.
 2. "Channel assignment". Use a dropdown with the six permutations of the randomly generated channels to let the user specify which randomly generated channel goes to which color channel. The channel phases follow the sampled channels when their assignments are changed.
 
 The advanced customization options remain in place if the pattern style is changed without needing to regenerate the pattern from the seed. When the pattern style is changed requiring regenerating the pattern from the seed, the advanced customization options are remembered for when the pattern style comes back to the one used to set them. However, the advanced customization options (including any remembered pattern overrides) are reset when generating a new seed for that component. Copying or restoring a pattern brings along the corresponding overrides instead.
