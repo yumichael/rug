@@ -124,7 +124,7 @@ Let's walk through the option selections.
      - "Odd-odd even pre-powers". Use the uniform raw equalities with IID levels samplers on AND OR XOR ADD ABSDIFF MUL (instead of MULT) CLMUL with even pre-powers and pre-twists.
    - Regenerates the pattern from the seed or loads the saved pattern-style-specific advanced-customized pattern if switched.
    - Include a short explanation of the visual characteristics of each family and a representative example preview of each.
-   - Remember the family-specific settings such as the combiner selection, pre-power group selection and pattern orientation when switching to a different family and back.
+   - Remember the family-specific settings such as the combiner selection, pre-power group selection, and pattern orientation when switching to a different family and back.
 2. "Combiners". There is a separate combiner selection setting for each of the two even pre-powers families. If both families are represented in the component selection, show two separate controls labelled "Combiners (checkerboard)" and "Combiners (odd-odd)". If only one family is represented, just show its control labelled "Combiners".
    - Normal options are "OR" "XOR" "ADD" "ABSDIFF" for the checkerboard one and "AND" "OR" "XOR" "ADD" "ABSDIFF" "MUL" "CLMUL" for the odd-odd one.
    - Make each list a multi-select list instead of a single-select list, and add a "Select all" checkbox. If all supported combiners are selected for every applicable component, pressing it deselects all; otherwise pressing it selects all supported combiners for every applicable component. Each list, including its individual combiner checkboxes and "Select all", applies only to the selected components using that list's pattern family. A selection with no combiners isn't a valid pattern style.
@@ -166,7 +166,7 @@ Let's walk through the option selections.
    - For diamond tiles there are only two distinct choices, "Corner" and "Tile center", with the canonical diamond placed consistently relative to the original sampling coordinates. For "Checkerboard XOR (even)" only expose these two choices regardless of the tile shape, as the patterns in this family tend to have approximately square symmetry. For degenerate small tiles there may be even fewer meaningful choices. If the intended symmetry center becomes unavailable when other settings change, remember it and temporarily use the first applicable center in the above order, returning to the intended center when it becomes available again.
    - Again, the pattern is always centered. Therefore we will not have the spatial phase options.
 
-Prevent invalid settings wherever possible. If the pattern style is invalid due to out of range values, an empty combiner selection or an empty applicable pre-power group selection, show a placeholder error notice for the affected component without unnecessarily hiding the rest of the rug.
+Prevent invalid settings wherever possible. If the pattern style is invalid due to out of range values, an empty combiner selection, or an empty applicable pre-power group selection, show a placeholder error notice for the affected component without unnecessarily hiding the rest of the rug.
 
 There is a further collapsible "Advanced pattern settings" section.
 
