@@ -141,7 +141,7 @@ Let's walk through the option selections.
      - "Horizontally doubled".
        - If XOR, use checkerboard-opposite sampling with the orientation so that the doubling stretches horizontally (in the default portrait view).
        - If even pre-powers, use doubled-checkerboard-opposite sampling with the doubling stretching horizontally.
-     - "Vertically doubled". Same as previous but stretches vertically instead. The two doubled orientations reuse the same mathematical draw with transposed coordinates when the canonical sampling domain and other draw-determining settings are unchanged.
+     - "Vertically doubled". Same as previous but stretches vertically instead.
      - "Diagonal".
        - If XOR, use even-odd or odd-even sampling.
        - If even pre-powers, use checkerboard-opposite sampling.

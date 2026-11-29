@@ -81,9 +81,9 @@ A component consists of `pattern` and `color`. Pattern state contains:
 
 Use family IDs `checkerboard-xor-even`, `checkerboard-xor-odd`, `checkerboard-even-pre-powers`, and `odd-odd-even-pre-powers`. Use orientation IDs `horizontal`, `vertical`, and `diagonal`. Use combiner IDs `and`, `or`, `xor`, `add`, `absdiff`, `mul`, and `clmul`. Serialize a combiner set in lexicographic order, without duplicates. Store the checkerboard even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
 
-The geometry resolver converts the tagged tile setting to a supported least-period pair for the selected family and orientation, and resolves the effective stretch. Absolute periods and relative ratios are converted using the resolved reference dimensions when changing the sizing mode.
+The geometry resolver converts the tagged tile setting to a supported least-period pair and resolves the underlying mathematical domain and effective stretch. The placement resolver maps that domain to display coordinates using the selected orientation. Absolute periods and relative ratios are converted using the resolved reference dimensions when changing the sizing mode.
 
-For the checkerboard even pre-powers family, the versioned sampler contract maps canonical base periods and sampling regime to the checkerboard-opposite domain side N and its available group IDs, including small-domain extensions. Resolve the effective selection and fallback indicator from `prePowerGroups` according to the [pattern style rules](v2-app.md#pattern-style); neither is an independently serialized setting.
+For the checkerboard even pre-powers family, the versioned sampler contract maps the underlying mathematical domain to the checkerboard-opposite reference side N and its available group IDs, including small-domain extensions. Resolve the effective selection and fallback indicator from `prePowerGroups` according to the [pattern style rules](v2-app.md#pattern-style); neither is an independently serialized setting.
 
 The color record contains `renderVersion`, the active `space` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `spaces` map containing the complete settings for all four. Use named channel ranges rather than positional arrays for color-space-specific ranges. For example, RGB has red, green and blue ranges, gamma, saturation and color levels; HSV has saturation and value ranges and color levels; HSL uses lightness in place of value; OKLCH has chroma and lightness ranges and color levels. Represent each range as an object with `min` and `max`. The renderer's versioned control schema specifies the exact supported settings, allowed values and quantization.
 
@@ -95,18 +95,17 @@ Separate the current pattern style from the identity of a seed-derived draw. Def
 [
   "checkerboard-even-pre-powers",
   1,
-  "doubled-checkerboard-opposite",
-  [64, 64],
+  64,
   ["add", "or", "xor"],
   ["head:-1", "head:3", "tail"]
 ]
 ```
 
-The fields in order are family ID, sampler version, canonical sampling regime, canonical base period pair, sorted combiner set, and sorted effective pre-power group set. Use an empty combiner array for XOR families and an empty pre-power group array for all families other than checkerboard even pre-powers. The periods are resolved before stretch. For checkerboard even pre-powers, use the effective groups after domain resolution and any fallback, not the intended groups. Descriptors with identical effective inputs have identical keys. Do not construct a draw descriptor for an invalid style. The sampler contract defines how the periods determine its operand modulus and any other mathematical domain parameters. Any additional user-adjustable input to a future sampler must be included in its versioned descriptor.
+The fields in order are family ID, sampler version, underlying mathematical domain (here the checkerboard-opposite reference side), sorted combiner set, and sorted effective pre-power group set. Use an empty combiner array for XOR families and an empty pre-power group array for all families other than checkerboard even pre-powers. Resolve the mathematical domain from the tile size before stretch. Its encoding is defined by the family and sampler version; for the checkerboard even pre-powers example it is the integer reference side. For checkerboard even pre-powers, use the effective groups after domain resolution and any fallback, not the intended groups. Descriptors with identical effective inputs have identical keys. Do not construct a draw descriptor for an invalid style. The sampler contract defines how this domain determines the operand modulus and any other mathematical domain parameters. Any additional user-adjustable input to a future sampler must be included in its versioned descriptor.
 
 Use the compact JSON serialization of this array as the override key. The descriptor uses only ASCII IDs and bounded integers, with no objects or floating-point numbers, so its encoding is unambiguous. Compare descriptors, not UI labels or the order in which the user reached a setting.
 
-Use horizontal doubling as the canonical doubled orientation, transposing the coordinates and period axes for vertical doubling. Diagonal sampling has a separate regime ID. The canonical coordinate maps and small-domain extensions are part of the sampler and placement contracts.
+Use a fixed family-specific reference coordinate system for sampling, equality-class indexing, and anchoring. The placement contract maps the resulting mathematical realization to each supported orientation. The sampler and placement contracts must define the domain-to-period conversion for each orientation and any small-domain extensions. Orientation and placement coordinates are not draw descriptor fields.
 
 An override record may contain `channelPhases` (three entries indexed by sampled channel, each a value in [0, 1) or null), `channelAssignment` (a permutation of 0, 1, 2, listed in color-channel order), and `channels` (three entries containing explicit mathematical mappings or null). A missing phase entry (null or an absent `channelPhases` field) uses the independently sampled seed-derived phase for that channel. An explicit phase entry replaces that value. Missing assignment is decoded as the identity permutation. Missing explicit mappings are evaluated from the seed. Scope the override map to the component seed and RNG version, and discard it when that scope changes. Resolve an override by descriptor key; apply phase values by sampled-channel index before applying the assignment permutation.
 
@@ -121,7 +120,7 @@ Define a versioned tagged union of channel mapping representations. The initial 
 - `pre-power-lookup`: shared pre-power and twist polynomial, operand modulus, combiner ID, and a mapping from reachable raw combiner outputs to normalized values.
 - `partition-levels`: a versioned compact equality partition evaluator and levels indexed by its canonical class IDs. The evaluator may be a pre-map and combiner, an unordered-pair indexing formula, or another mathematically equivalent representation.
 
-Every representation has its own `representationVersion`, canonical sampling regime, canonical base periods and enough parameters to evaluate the unphased channel mapping at a cell without consulting the seed. The effective channel phase is applied separately, including for explicit mappings. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
+Every representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased channel mapping in the family's reference coordinates without consulting the seed. The effective channel phase is applied separately, including for explicit mappings. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
 
 For the XOR families, the anchored modular tables in the [positive-valuation union research](../research/theory/2026-11-14-2-xor-positive-valuation-union/report.md) provide a useful canonical comparison representation. For equality samplers, the raw partitions and class levels in the [odd-odd research](../research/theory/2026-11-21-odd-odd-samplers/report.md) are the corresponding representation. A canonical draw descriptor identifies which style the override belongs to; the explicit mapping itself need not be in that sampler's support. Validate its domain and spatial compatibility independently of sampler membership.
 
@@ -190,13 +189,13 @@ For example, the mapping stream of sampled channel 1 in the earlier descriptor h
 ```json
 [
   "draw",
-  "[\"checkerboard-even-pre-powers\",1,\"doubled-checkerboard-opposite\",[64,64],[\"add\",\"or\",\"xor\"],[\"head:-1\",\"head:3\",\"tail\"]]",
+  "[\"checkerboard-even-pre-powers\",1,64,[\"add\",\"or\",\"xor\"],[\"head:-1\",\"head:3\",\"tail\"]]",
   "1",
   "mapping"
 ]
 ```
 
-The draw path intentionally excludes the rug slot ID, granular component ID, history ID, color space, channel assignment, channel phase, stretch, symmetry center, tile lock flag, and intended ratios. The component ID participates only when deriving a new component seed. The seed-derived mapping, levels, and phase depend only on the component seed, RNG version, descriptor, and stream path; overrides are applied to their outputs.
+The draw path intentionally excludes the rug slot ID, granular component ID, history ID, color space, channel assignment, channel phase, orientation, stretch, symmetry center, tile lock flag, and intended ratios. The component ID participates only when deriving a new component seed. The seed-derived mapping, levels, and phase depend only on the component seed, RNG version, descriptor, and stream path; overrides are applied to their outputs.
 
 ### Random primitives and distributions
 
@@ -222,7 +221,7 @@ Use pure draw functions of the component seed, versioned descriptor and explicit
 
 Before freezing the version 1 contracts, establish shared Python and JavaScript fixtures for the binary path encoding, seed derivation, stream blocks, rejection sampling, large integer weights, and representative channel realizations. Test the following implementation invariants in addition to the behavioral requirements in the app spec:
 
-- Equivalent effective inputs have byte-identical canonical descriptor encodings and override keys.
+- Equivalent effective inputs have byte-identical canonical descriptor encodings and override keys, including across all orientations at the same mathematical domain.
 - Independent stream outputs are invariant under evaluation order, parallel execution, and the presence of overrides.
 - Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels.
 - Versioned sampler fixtures verify the requested class probabilities, equality signatures, least periods, and symmetry, including small-domain extensions.
