@@ -170,7 +170,7 @@ Prevent invalid settings wherever possible. If the pattern style is invalid due 
 
 There is a further collapsible "Advanced pattern settings" section.
 
-1. "Channel phase". For each randomly sampled channel, let the user specify an additional circular value offset in [0, 1), applied modulo one on top of its initial phase. The offset starts at zero for a new realization.
+1. "Channel phase". For each randomly sampled channel, let the user view and edit its circular value phase in [0, 1), applied to the channel values modulo one. The setting initially shows the phase drawn from the seed; editing it replaces that phase for the current realization.
 2. "Channel assignment". Use a dropdown with the six permutations of the randomly generated channels to let the user specify which randomly generated channel goes to which color channel. The channel phases follow the sampled channels when their assignments are changed.
 
 The advanced customization options remain in place if the pattern style is changed without needing to regenerate the pattern from the seed. When the pattern style is changed requiring regenerating the pattern from the seed, the advanced customization options are remembered for when the pattern style comes back to the one used to set them. However, the advanced customization options (including any remembered pattern overrides) are reset when generating a new seed for that component. Copying or restoring a pattern brings along the corresponding overrides instead.
