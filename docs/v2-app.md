@@ -147,7 +147,7 @@ Let's walk through the option selections.
        - If even pre-powers, use checkerboard-opposite sampling.
 5. "Horizontal stretch". Determines the pixel-perfect stretch level of the pattern.
    - Default and minimum level reads as either "1×" or "2×" where the latter option is for the horizontally doubled orientation.
-   - Stretch levels go up by powers of two until the stretch is high enough that it becomes constant in the component.
+   - Allow every positive integer multiplier of the orientation's native stretch, up to the smallest multiplier at which the pattern is constant along that axis in the component. Keep the rug's exact symmetry alignment for all supported multipliers.
    - Remember the intended stretch multiplier when component dimensions change, even if it temporarily exceeds the maximum useful stretch. Use the maximum useful stretch while the intended multiplier exceeds it, and restore the intended multiplier when it becomes available again. When changing orientation, preserve the user-selected stretch multiplier relative to the orientation's native stretch, so that switching back restores the original stretch.
 6. "Vertical stretch". Same as horizontal stretch but vertical.
 7. "Tile size". A **pattern tile** is a fundamental repeating region of the pattern. Depending on the sampling and orientation it can be rectangular or diamond-shaped. Its **tile size** is the size of the smallest axis-aligned rectangle containing the tile (the least horizontal and vertical periods), in cells before stretching.
