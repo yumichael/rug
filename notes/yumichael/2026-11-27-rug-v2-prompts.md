@@ -304,3 +304,97 @@ Everything else looks good. You think you can make the new PR now?
 ---
 
 "When components become mirrored, selecting any member selects the whole group" Didn't we already say combine the components into one item when mirrored?
+
+---
+
+I want to go over the details of the internals of the implementation before generating code. Write your proposals for the save file format and the RNG paths used in a new file `docs/v2-app-internals.md`, in a new PR.
+
+---
+
+Oh, oops. I actually forgot to specify that the v2 app should also expose multi-select option to conditionally sample from a select power group subset. Can you make another PR to address this, which we'll work on first?
+
+---
+
+Just want to check. So relative depth groups pre-powers 6 and 8 together for domain size 64? And how will the UI look like when multiple components each with different tile size?
+
+---
+
+"such as the combiner selection, pre-power group selection and pattern orientation" I prefer always using the Oxford comma.
+
+---
+
+"Treat the multi-selected combiners and the effective multi-selected pre-power groups as separate sets when deriving the draw." What does this sentence mean?
+
+---
+
+Is this sentence even necessary?
+
+---
+
+Merged. Ok, now let's check back with PR #9.
+
+---
+
+Resolve the merge conflict.
+
+---
+
+Oh ok right I forgot the random initial channel phase. Can you add that to the spec in a new PR?
+
+---
+
+No actually the advanced "Channel phase" should be the same setting as the sampled initial phase. This is a simpler model while accomplishing equivalent functionality right?
+
+---
+
+"The two doubled orientations reuse the same mathematical draw" The diagonal one should also use the same draw.
+
+---
+
+**Internals doc review.**
+
+Should the word "guard" appear in the internal label for the guards?
+
+Should stretch allow any integer multiple instead of just multiples of two?
+
+Why do we have camelCase for the keys and kebab-case for the values?
+
+Why not `doubled-horizontal` instead of `horizontal`, and same for vertical?
+
+What does "The geometry resolver maps the requested tile dimensions to supported least-period pairs for the selected family and orientation." mean? In particular what does "least-period pairs" mean?
+
+Why `spaces` instead of something like `colorSpaces`? In general I prefer full names that as much as reasonable preserve the full in-app context of what they refer to rather than shortened ones.
+
+"Define a canonical draw descriptor as the following JSON array of fixed-position fields" Why array instead of object?
+
+"Use the compact JSON serialization of this array as the override key." What's the override key?
+
+What's the difference between `pre-power-lookup` and `partition-levels`?
+
+What does "A translated legacy mapping can be encoded in the matching descriptor's `channels` override." mean?
+
+I want to understand "Use the following binary framing to derive a 32-byte key from a 16-byte seed and a path of ASCII string segments:" better.
+
+`uniform53()`: Why do we need a 53-bit thing?
+
+"Anchor the sampled equality-class levels by subtracting the level at the sampler's reference cell modulo the grid modulus, following the research convention." What is the reference cell in the research? I think we should just always (0, 0) in the app. Although I'm not sure if (0, 0) should be before sampling or after.
+
+"Before freezing the version 1 contracts, establish shared Python and JavaScript fixtures" What Python fixtures? The app should use no Python.
+
+If I wanted the app as a single-page HTML file, can the testing specified in the internals doc still be done by code outside that single-page file?
+
+Discuss.
+
+---
+
+~~Why do we need `partition-levels` right now? Aren't all the partition level samplers using the same~~
+
+Regarding the RNG binary framing diagram. You used "Master seed" in the diagram, but I think you mean just the seed. Because patterns can be resampled independently per component, the component-specific seed has to be used.
+
+Why do we need a reference cell to anchor at all? XOR gets anchored at post-sampled (0, 0) by having no constant term. Equality level ones don't need sampling: their canonical identity is just expressible as a set of grouped coordinates.
+
+---
+
+Why `initialMasterSeed` instead of `masterSeed`?
+
+"Scope the collection to `patternSeed` and `rngVersion`, and discard it when that scope changes." What's the context for the scoping, and what does discarding it mean?
