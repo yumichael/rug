@@ -48,7 +48,7 @@ The two slot arrays can be empty. Local histories, counters, and UI state use se
 Each complete rug has the following fields:
 
 - `constructionVersion`: version of the construction, rounding and pattern placement rules.
-- `initialMasterSeed`: the 128-bit master seed used to initialize component seeds, or null when unavailable.
+- `masterSeed`: the 128-bit master seed used to initialize component seeds, or null when unavailable.
 - `construction`: all construction settings.
 - `components`: an object keyed by the 14 stable granular component IDs.
 
@@ -124,7 +124,7 @@ Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and opti
 
 `channelPhases` contains three values in [0, 1) or null, indexed by sampled channel. A null entry or absent field uses the seed-derived phase. `channelAssignment` is a permutation of 0, 1, 2 in color-channel order, with identity as the default. `channelMappings` contains three explicit mathematical mappings or null; a null entry or absent field uses the seed-derived mapping. Apply phase values by sampled-channel index before applying the assignment permutation.
 
-The canonical JSON of a descriptor uniquely identifies its override record and can serve as a lookup key in an in-memory map. Serialize the override collection as an array of records sorted by this key, with no duplicate descriptor identities. Scope the collection to `patternSeed` and `rngVersion`, and discard it when that scope changes.
+The canonical JSON of a descriptor uniquely identifies its override record and can serve as a lookup key in an in-memory map. Serialize the override collection as an array of records sorted by this key, with no duplicate descriptor identities. The override collection belongs to the enclosing pattern record, so individual override records do not need to include the pattern seed or RNG version.
 
 Ordinary seed-derived realizations do not need to be serialized. The seed, versions and descriptor are enough to recover them. A generated realization may be cached as an implementation detail. Saving, copying or recording history must capture any explicit mappings and overrides needed to reconstruct the exact pattern, not a cache handle.
 
@@ -144,7 +144,7 @@ To represent a compatible legacy pattern, encode its mathematical channel mappin
 
 ### Loading, equality and versioning
 
-Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered component seed derived from `initialMasterSeed` need not match a lost independently rerolled seed. Separate structural validation of a record from eligibility to sample its current pattern style.
+Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered component seed derived from `masterSeed` need not match a lost independently rerolled seed. Separate structural validation of a record from eligibility to sample its current pattern style.
 
 Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
 
