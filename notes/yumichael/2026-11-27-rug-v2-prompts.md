@@ -398,3 +398,75 @@ Why do we need a reference cell to anchor at all? XOR gets anchored at post-samp
 Why `initialMasterSeed` instead of `masterSeed`?
 
 "Scope the collection to `patternSeed` and `rngVersion`, and discard it when that scope changes." What's the context for the scoping, and what does discarding it mean?
+
+---
+
+Merged. Can you give a comprehensive review of the v2 app docs?
+
+---
+
+As it happens to be, the tiling should not need more specifications to have a natural correct interpretation. It's constrained by the three orientations keying off of the same basic pattern when the tile size is the same, and by the tile size being made to be the smallest axis-aligned period lengths. Double check this.
+
+The research also guarantees fundamental tile shape, I think. I won't get into it, but some pattern families are guaranteed square (possibly only with rectangular symmetry though), some are guaranteed 4-way symmetric diamond (i.e. rotated square). Double check this too.
+
+Large sampling work is deferred.
+
+We'll ignore floating point accuracy loss; at different channel values with that much closeness, they'll convert to more or less the same color anyway so it won't matter.
+
+I think we should just let the user be responsible for usefully stretching the pattern. I propose just making the stretch an editable integer field with maximum 2^14, also with increase and decrease buttons for easy editing.
+
+"The internals spec leaves the precise rounding and tie-breaking rules to a versioned geometry resolver." What rounding and tie-breaking? I can't think of any such cases in the app.
+
+About "Mixed tile size lock settings"... What does the currently specified behavior do?
+
+"Generating with an invalid pattern style": I would say disable generation if and only if the invalid pattern style component is one of the components being rerolled.
+
+"Undo/redo and saving". Your proposals still sound underspecified. Let's go over this in depth.
+
+"Equivalent override records": Ok, let's go with your suggestions.
+
+"Missing seeds and recovery": Yes, indicate generating fresh seeds as you suggest.
+
+"Versioning": ok, do that.
+
+"Multiple-file partial failures.": Ok, works.
+
+"Color styles" - "Multi-component editing": What are you proposing be shared? Let's review the collection and put it in the behavioral spec.
+
+"Browser persistence": Yes, mention these cases in the testing section of the internals doc.
+
+"Remaining documentation duplication": Ok, apply the fixes.
+
+The rest can be ignored.
+
+---
+
+"The diagonal orientation of Checkerboard XOR (odd) is an exception." I totally forgot about this. Do not allow diagonal orientation for checkerboard XOR (odd).
+
+"Orientation's native stretch" I think it might be less confusing to just considered the doubled dimension's native stretch to be 1.
+
+"That's a simple clamp, not really a rounding problem." How is it a clamp? "The only relevant decision is how to resolve an unavailable intended dimension to a supported one." I think we need to work through this.
+
+"4. Mixed tile size lock settings": Fine; let's do it your way.
+
+"6. Undo/redo and saving — detailed proposal". Sure, it seems fine.
+
+"6.6. Name conflicts during historical restoration". I'm ok with not requiring unique names. Because of this, we should rethink adding the distinction suffix across all existing cases.
+
+We should give the user a way to mass delete rug slots, since they can easily spam click save as new rug (I think). We should also give the user the option to completely reset the workspace (to only built-in rugs, with no draft changes); I guess this action can be not undoable, just like importing a workspace is.
+
+I actually think none of the controls should be shared across the color spaces. It's not really worth the confusion to save the user from needing to just manually sync two controls.
+
+---
+
+Yes, guard widths should be powers of two. For what it means to be fillable, it's not quite one or the other. First, fields are fine no matter what size they are. Then for the border/guards. For them, their overall frame side lengths need to be integer multiples of their width. That's what I meant.
+
+Unified sizing model is fine.
+
+Ok, yes, let's just remove automatically added name suffixes, except for in the pre-filled name for the "Save as new rug" prompt. Do you think this is a good idea?
+
+Mass deletion proposal looks fine. Resetting workspace too.
+
+I actually wanted color levels to be the only shared control between color spaces.
+
+---
