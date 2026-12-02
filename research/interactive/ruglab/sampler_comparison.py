@@ -1,18 +1,19 @@
 """Complete finite-base unions and alternative color assignments for comparison."""
 
 from dataclasses import dataclass
-from functools import lru_cache, wraps
-from itertools import product
+from functools import cached_property, lru_cache, wraps
+from itertools import islice, product
 from math import factorial
 from random import Random
+from zlib import compress
 
 import numpy as np
 
 from ._orders.combinatorics import pick
 from ._orders.coordinates import image, twist_space
-from ._orders.core import Basic, nu
+from ._orders.core import Basic, interpolation_depth, nu, pre_values
 from ._orders.sampler import stirling
-from .indexed import IndexedValues
+from .indexed import IndexedValues, byte_lru, combination_table
 from .order_classes import ORDER_COMBINERS, _interpolated_targets, _map_structure, _model, head_powers, tail_power
 
 STRATEGIES = {
@@ -31,34 +32,30 @@ STRATEGIES = {
     "polynomial_equalities": "Polynomial equality union / all precisions",
 }
 
+MAX_BASES = 131_072
+MAX_PAIRS = 144_000_000
+MAX_ISOMETRY_TABLES = 1_000_000
+SIGNATURE_BYTES = 192 << 20
+
 
 class ComparisonUnavailable(ValueError):
     """An exact comparison exceeds the configured finite-work limits."""
 
 
-def retain_signature(collection, key, value):
-    if key not in collection:
-        if (len(collection) + 1) * len(key) > 64 << 20:
-            raise ComparisonUnavailable(
-                "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
-            )
-        collection[key] = value
-
-
-def bounded_cache(size):
+def bounded_cache(size, measure, max_bytes=192 << 20):
     """Cache exact results and feasibility failures across gallery draws."""
 
     def decorate(function):
-        @lru_cache(maxsize=size)
-        def cached(*args, **kwargs):
+        @byte_lru(size, max_bytes, lambda result: len(result) if isinstance(result, str) else measure(result))
+        def cached(args, kwargs):
             try:
-                return function(*args, **kwargs)
+                return function(*args, **dict(kwargs))
             except ComparisonUnavailable as error:
                 return str(error)
 
         @wraps(function)
         def call(*args, **kwargs):
-            result = cached(*args, **kwargs)
+            result = cached(args, tuple(kwargs.items()))
             if isinstance(result, str):
                 raise ComparisonUnavailable(result)
             return result
@@ -95,45 +92,152 @@ def canonical_partition(indices):
     return remap[inverse].reshape(indices.shape)
 
 
+def _compact_partition(indices, groups):
+    first = np.full(groups, indices.size, dtype=np.intp)
+    np.minimum.at(first, indices.ravel(), np.arange(indices.size))
+    order = np.argsort(first)
+    remap = np.empty(groups, dtype=np.min_scalar_type(groups - 1))
+    remap[order] = np.arange(groups, dtype=remap.dtype)
+    return remap[indices], order
+
+
+@dataclass(frozen=True)
+class PairDomain:
+    # The untwisted pre-functions determine which coordinates are interchangeable
+    # across all bases. Every admissible twist is an invertible postcomposition.
+    odd: np.ndarray
+    even: np.ndarray
+    odd_index: np.ndarray
+    even_index: np.ndarray
+    powers: tuple[int, ...]
+
+    @property
+    def shape(self):
+        return len(self.odd), len(self.even)
+
+    def operands(self, basic):
+        odd, even = _powered_pairs(basic.N, basic.q, self.powers)
+        if basic.Q:
+
+            def twist(values):
+                polynomial = np.zeros_like(values)
+                for coefficient in reversed(basic.Q):
+                    polynomial = (polynomial * values + coefficient) % basic.K
+                return (values + 2 * values * (values - 1) * polynomial) % basic.K
+
+            odd, even = twist(odd), twist(even)
+        return odd, even
+
+    def table(self, basic):
+        return combination_table(*self.operands(basic), basic.combiner)
+
+    def project(self, indices, size, sampling):
+        field = np.empty((size, size), dtype=indices.dtype)
+        columns = np.arange(size)
+        for start in range(0, size, 128):
+            rows = np.arange(start, min(start + 128, size))[:, None]
+            if sampling == "doubled_checkerboard_opposite":
+                a, b = (columns + ((columns + rows) % 2 == 0)) % size, rows
+            else:
+                a, b = (columns + rows) % size, (rows - columns - 1) % size
+            odd = self.odd_index[np.where(a & 1, a, b) // 2]
+            even = self.even_index[np.where(a & 1, b, a) // 2]
+            field[start : start + len(rows)] = indices[odd, even]
+        return field
+
+    def minimum_bits(self, values):
+        differences = values - values[self.half_period_rows]
+        return 1 + int(nu(np.bitwise_or.reduce(differences, axis=None)))
+
+    @cached_property
+    def half_period_rows(self):
+        size = 2 * len(self.odd_index)
+        return self.odd_index[((self.odd + size // 2) % size) // 2]
+
+    @cached_property
+    def cell_counts(self):
+        # Each representative stands for both operand orders and two
+        # checkerboard positions per ordered pair.
+        return 4 * np.bincount(self.odd_index)[:, None] * np.bincount(self.even_index)
+
+
+@lru_cache(maxsize=32)
+def _powered_pairs(size, power, powers):
+    pre = np.array(pre_values(size, power), dtype=np.int64)
+    domain = _pair_domain(size, powers)
+    return pre[domain.odd], pre[domain.even]
+
+
+@lru_cache(maxsize=24)
+def _pair_domain(size, powers):
+    pre = np.array([pre_values(size, q) for q in powers], dtype=np.int64).T
+
+    def axis(parity):
+        _, first, inverse = np.unique(pre[parity::2], axis=0, return_index=True, return_inverse=True)
+        return 2 * first + parity, inverse
+
+    odd, odd_index = axis(1)
+    even, even_index = axis(0)
+    return PairDomain(odd, even, odd_index, even_index, powers)
+
+
 @dataclass
 class Entry:
     basic: Basic
     partition: np.ndarray
-    first: np.ndarray
+    groups: int
+    key: bytes
+
+    @cached_property
+    def first(self):
+        flat = self.partition.ravel()
+        first = np.full(self.groups, flat.size, dtype=np.intp)
+        np.minimum.at(first, flat, np.arange(flat.size))
+        return first.astype(np.min_scalar_type(flat.size - 1))
 
 
-def entry(basic):
-    partition = canonical_partition(basic.indices)
-    _, first = np.unique(partition, return_index=True)
-    return Entry(basic, partition, first)
+def _pool_bytes(pool):
+    entries, bases = pool
+    return sum(
+        e.partition.nbytes + e.groups * np.min_scalar_type(e.partition.size - 1).itemsize + 256 for e in entries
+    ) + 256 * len(bases)
 
 
-@bounded_cache(6)
+@bounded_cache(6, _pool_bytes, 384 << 20)
 def base_pool(size, group, max_bases, tail_twists=False, *, combiners=ORDER_COMBINERS):
     if group not in power_groups(size):
         raise ComparisonUnavailable("This power group is absent at the selected size.")
     reduced_tail = group.tail and not tail_twists
     spaces = [(group.powers[0], [], [])] if reduced_tail else [(q, *twist_space(size, q)) for q in group.powers]
     # In the erased tail every combiner returns the same surviving operand.
-    combiners = combiners[:1] if reduced_tail else combiners
+    combiners = combiners[:1] if group.tail else combiners
     descriptions = sum(len(combiners) * (1 << sum(bits)) for _, bits, _ in spaces)
     if descriptions > max_bases:
         raise ComparisonUnavailable(
             f"Exact all-twist union needs {descriptions:,} bases; limit is {max_bases:,}. No restricted subset was sampled."
         )
-    if descriptions * size * size > 16_000_000:
+    domain = _pair_domain(size, group.powers)
+    if descriptions * domain.odd.size * domain.even.size > MAX_PAIRS:
         raise ComparisonUnavailable(
-            "Exact union exceeds the 16 million retained grid-cell work budget; choose a smaller field or a higher power group."
+            f"Exact union exceeds the {MAX_PAIRS:,} distinct operand-pair work budget; choose a smaller field or a higher power group."
         )
     all_bases, partitions = [], {}
     for q, bits, transform in spaces:
+        K = size * (q & -q)
         for coordinate in product(*(range(1 << b) for b in bits)):
-            Q = tuple(sum(a * transform[j][i] for i, a in enumerate(coordinate)) for j in range(len(transform)))
+            Q = tuple(sum(a * transform[j][i] for i, a in enumerate(coordinate)) % K for j in range(len(transform)))
+            odd, even = domain.operands(Basic(size, q, Q, combiners[0]))
             for c in combiners:
                 basic = Basic(size, q, Q, c)
-                current = entry(basic)
                 all_bases.append(basic)
-                partitions.setdefault(current.partition.tobytes(), current)
+                table = combination_table(odd, even, c)
+                groups = table.labels.size
+                partition, _ = _compact_partition(table.indices, groups)
+                key = partition.tobytes()
+                if key not in partitions:
+                    partitions[key] = Entry(
+                        basic, np.frombuffer(key, dtype=partition.dtype).reshape(domain.shape), groups, key
+                    )
     return tuple(partitions.values()), tuple(all_bases)
 
 
@@ -143,29 +247,63 @@ def component_model(basic):
     return _model(tuple(map(len, components))), nodes
 
 
-def draw_union(entries, rng):
-    weights = [component_model(e.basic)[0].total for e in entries]
+def _component_profile(entry, half_rows):
+    labels = entry.partition.ravel()
+    partners = entry.partition[half_rows].ravel()
+    parent = np.arange(entry.groups, dtype=entry.partition.dtype)
+    # Repeatedly hook the larger root to the smaller root of each edge and
+    # compress paths until the connected-component labels stop changing.
     while True:
-        i = pick(rng, list(enumerate(weights)))
+        before = parent.copy()
+        np.minimum.at(parent, before[labels], before[partners])
+        parent = parent[parent]
+        if np.array_equal(parent, before):
+            break
+    counts = np.bincount(parent)
+    return tuple(map(int, np.sort(counts[counts != 0])))
+
+
+@lru_cache(maxsize=8)
+def _profiles(size, group, max_bases, combiners):
+    entries, _ = base_pool(size, group, max_bases, combiners=combiners)
+    half_rows = _pair_domain(size, group.powers).half_period_rows
+    unique = {}
+    profiles = []
+    for entry in entries:
+        profile = _component_profile(entry, half_rows)
+        profiles.append(unique.setdefault(profile, profile))
+    return tuple(profiles)
+
+
+def _multiplicity(field, entries):
+    return sum(np.array_equal(field, field[e.first][e.partition.ravel()]) for e in entries)
+
+
+def draw_union(entries, domain, profiles, rng):
+    totals = {profile: _model(profile).total for profile in dict.fromkeys(profiles)}
+    weights = list(enumerate(totals[profile] for profile in profiles))
+    while True:
+        i = pick(rng, weights)
         source = entries[i]
         basic = source.basic
         model, nodes = component_model(basic)
         rank, structure = model.draw(rng, anchor=nodes.index(basic.anchor))
         original = np.empty(len(nodes), dtype=np.int64)
         original[list(nodes)] = rank
-        field = original[basic.indices].ravel()
-        multiplicity = sum(np.array_equal(field, field[e.first][e.partition.ravel()]) for e in entries)
+        field = original[domain.table(basic).indices].ravel()
+        multiplicity = _multiplicity(field, entries)
         if rng.randrange(multiplicity) == 0:
             values, modulus = _interpolated_targets(basic, _map_structure(structure, nodes))
             return basic, values, modulus, multiplicity
 
 
-def partition_count(n, ordered):
-    return sum(stirling(n)[n][k] * (factorial(k - 1) if ordered else 1) for k in range(1, n + 1))
+def partition_count(n, ordered, rows=None):
+    rows = stirling(n) if rows is None else rows
+    return sum(rows[n][k] * (factorial(k - 1) if ordered else 1) for k in range(1, n + 1))
 
 
-def partition_draw(n, rng, ordered):
-    S = stirling(n)
+def partition_draw(n, rng, ordered, rows=None):
+    S = stirling(n) if rows is None else rows
     k = pick(rng, [(k, S[n][k] * (factorial(k - 1) if ordered else 1)) for k in range(1, n + 1)])
     decisions = []
     for remaining in range(n, 0, -1):
@@ -188,30 +326,32 @@ def partition_draw(n, rng, ordered):
     return rank
 
 
-def draw_all_precision(entries, rng, ordered):
+def draw_all_precision(entries, domain, profiles, rng, ordered):
+    rows = stirling(max(e.groups for e in entries))
+    sizes = {e.groups for e in entries} | {len(profile) for profile in profiles}
+    counts = {n: partition_count(n, ordered, rows) for n in sizes}
     weights = [
-        partition_count(len(e.basic.nodes), ordered) - partition_count(len(e.basic.components), ordered)
-        for e in entries
+        (i, counts[e.groups] - counts[len(profile)])
+        for i, (e, profile) in enumerate(zip(entries, profiles, strict=True))
     ]
     while True:
-        basic = entries[pick(rng, list(enumerate(weights)))].basic
+        source = entries[pick(rng, weights)]
+        basic = source.basic
         # Rejection conditions the uniform partition draw on full period.
         while True:
-            rank = partition_draw(len(basic.nodes), rng, ordered)
+            rank = partition_draw(source.groups, rng, ordered, rows)
             if basic.full(rank):
                 break
         rank = (rank - rank[basic.anchor]) % (int(rank.max()) + 1)
-        field = rank[basic.indices].ravel()
-        multiplicity = sum(np.array_equal(field, field[e.first][e.partition.ravel()]) for e in entries)
+        field = rank[domain.table(basic).indices].ravel()
+        multiplicity = _multiplicity(field, entries)
         if rng.randrange(multiplicity) == 0:
             if not ordered:
                 order = list(range(int(rank.max()) + 1))
                 rng.shuffle(order)
                 rank = np.array(order)[rank]
                 rank = (rank - rank[basic.anchor]) % len(order)
-            depth = max(
-                sum(int(nu(t - u)) for j, u in enumerate(basic.nodes) if i != j) for i, t in enumerate(basic.nodes)
-            )
+            depth = interpolation_depth(basic.nodes)
             levels = 1 << int(rank.max()).bit_length()
             return basic, rank.astype(object) << depth, levels << depth, multiplicity
 
@@ -220,7 +360,6 @@ def minimum_bits(basic):
     return 1 + min(int(nu(basic.nodes[a] - basic.nodes[b])) for a, b in basic.edges if a != b)
 
 
-@lru_cache(maxsize=8)
 def isometric_bases(size, group, max_bases, *, combiners=ORDER_COMBINERS):
     if not group.tail:
         return base_pool(size, group, max_bases, combiners=combiners)[1]
@@ -236,17 +375,47 @@ def isometric_bases(size, group, max_bases, *, combiners=ORDER_COMBINERS):
     return tuple(Basic(size, q, (), combiners[0]) for q in powers)
 
 
-@bounded_cache(8)
+def _choice_bytes(choices):
+    bases = {id(basic) for basic, _, _ in choices}
+    return 256 * len(bases) + sum(values.nbytes + 160 for _, values, _ in choices)
+
+
+def _check_signature_budget(retained):
+    if retained > SIGNATURE_BYTES:
+        raise ComparisonUnavailable(
+            f"Complete isometric union exceeds the {SIGNATURE_BYTES >> 20} MiB signature and witness budget; no partial union was sampled."
+        )
+
+
+@dataclass(frozen=True)
+class EqualityWitness:
+    basic: Basic
+    modulus: int
+
+    def outputs(self):
+        return self.basic, np.asarray(self.basic.nodes) % self.modulus, self.modulus
+
+
+@bounded_cache(8, lambda choices: len(choices) * 320)
 def isometric_equalities(size, group, max_bases, *, combiners=ORDER_COMBINERS):
     bases = isometric_bases(size, group, max_bases, combiners=combiners)
-    result = {}
+    domain = _pair_domain(size, group.powers)
+    result, retained = {}, 0
     for basic in bases:
-        nodes = np.array(basic.nodes, dtype=np.int64)
-        for bits in range(minimum_bits(basic), max(basic.nodes).bit_length() + 1):
+        table = domain.table(basic)
+        nodes = table.labels.astype(np.int64, copy=False)
+        first = domain.minimum_bits(nodes[table.indices])
+        for bits in range(first, int(nodes[-1]).bit_length() + 1):
             modulus = 1 << bits
-            values = nodes % modulus
-            field = canonical_partition(values[basic.indices])
-            retain_signature(result, field.tobytes(), (basic, values, modulus))
+            residues, inverse = np.unique(nodes % modulus, return_inverse=True)
+            field, _ = _compact_partition(inverse[table.indices], len(residues))
+            key = field.tobytes()
+            if field.size >= 256:
+                key = compress(key, level=1)
+            if key not in result:
+                retained += len(key) + 144
+                _check_signature_budget(retained)
+                result[key] = EqualityWitness(basic, modulus)
     return tuple(result.values())
 
 
@@ -281,97 +450,235 @@ def isometric_coordinates(nodes, modulus):
     return bits, generators
 
 
-@bounded_cache(8)
-def isometric_window_orders(size, group, max_bases, offsets, limit, *, combiners=ORDER_COMBINERS):
-    _, bases = base_pool(size, group, max_bases, True, combiners=combiners)
-    jobs, work = [], 0
-    seen_jobs = set()
-    for basic in bases:
-        for offset in offsets:
-            modulus = 1 << (minimum_bits(basic) + offset)
-            signature = (basic.nodes, basic.indices.tobytes(), modulus)
-            if signature in seen_jobs:
-                continue
-            seen_jobs.add(signature)
-            bits, generators = isometric_coordinates(basic.nodes, modulus)
-            work += 1 << sum(bits)
-            if work > limit:
-                raise ComparisonUnavailable(
-                    f"Exact isometric order enumeration exceeds {limit:,} tables for this precision window. No truncated union was sampled."
-                )
-            jobs.append((basic, modulus, bits, generators))
-    orders = {}
-    for basic, modulus, bits, generators in jobs:
-        base = np.array([(z - basic.nodes[0]) % modulus for z in basic.nodes], dtype=np.int64)
-        for coefficients in product(*(range(1 << b) for b in bits)):
-            values = (
-                base
-                + sum(
-                    (a * np.array(g) for a, g in zip(coefficients, generators, strict=True)),
-                    np.zeros(len(base), dtype=np.int64),
-                )
-            ) % modulus
-            _, ranks = np.unique(values, return_inverse=True)
-            ranks = (ranks - ranks[basic.anchor]) % (int(ranks.max()) + 1)
-            retain_signature(orders, ranks[basic.indices].astype(np.uint32).tobytes(), (basic, values, modulus))
-    return tuple(orders.values())
+def _orbit_key(base, generators, modulus):
+    """Lexicographically minimize the anchored affine image over dyadic residues."""
+    least = base.copy()
+    columns = np.array(generators, dtype=np.int64).reshape(-1, len(base))
+    while columns.size and np.any(columns):
+        index = int(np.flatnonzero(np.any(columns, axis=0))[0])
+        values = columns[:, index]
+        pivot = min(np.flatnonzero(values), key=lambda i: nu(values[i]))
+        depth = int(nu(values[pivot]))
+        generator = columns[pivot] * pow(int(values[pivot]) >> depth, -1, modulus) % modulus
+        least = (least - (least[index] >> depth) * generator) % modulus
+        columns = (columns - (values >> depth)[:, None] * generator) % modulus
+        # Pivot multiples that vanish in this coordinate can still change the suffix.
+        columns[pivot] = (generator * (modulus >> depth)) % modulus
+    return least.astype(np.min_scalar_type(modulus - 1)).tobytes()
 
 
-@bounded_cache(8)
-def isometric_order_extras(size, group, max_bases, limit, *, combiners=ORDER_COMBINERS):
-    """Coarse orders outside the symbolic nonmerging-order union."""
-    entries, _ = base_pool(size, group, max_bases, combiners=combiners)
-    bases = isometric_bases(size, group, max_bases, combiners=combiners)
-    raw_keys = {e.partition.tobytes() for e in entries}
-    extras, seen, work = {}, set(), 0
+@dataclass(frozen=True)
+class IsometryJob:
+    basic: Basic
+    modulus: int
+    bits: tuple
+    generators: np.ndarray
+    base: np.ndarray
+    inverse: np.ndarray
+
+    @property
+    def tables(self):
+        return 1 << sum(self.bits)
+
+    @property
+    def nbytes(self):
+        return self.generators.nbytes + self.base.nbytes + self.inverse.nbytes + 512
+
+
+def _job_bytes(buckets):
+    return sum(job.nbytes for jobs in buckets for job in jobs)
+
+
+@bounded_cache(8, _job_bytes)
+def _isometric_jobs(size, group, max_bases, limit, offsets, combiners):
+    raw_keys = set()
+    if offsets is None:
+        entries, _ = base_pool(size, group, max_bases, combiners=combiners)
+        raw_keys = {e.key for e in entries}
+        bases = isometric_bases(size, group, max_bases, combiners=combiners)
+    elif group.tail and any(offsets):
+        _, bases = base_pool(size, group, max_bases, True, combiners=combiners)
+    else:
+        _, bases = base_pool(size, group, max_bases, combiners=combiners)
+    domain = _pair_domain(size, group.powers)
+    buckets, partitions, checked, seen, orbits = [], {}, [], set(), set()
+    retained = 0
     for basic in bases:
-        upper = max(int(nu(a - b)) for i, a in enumerate(basic.nodes) for b in basic.nodes[:i])
-        for m in range(minimum_bits(basic), upper + 1):
+        table = domain.table(basic)
+        indices = table.indices
+        nodes = table.labels.astype(np.int64, copy=False)
+        field = nodes[indices]
+        first = domain.minimum_bits(field)
+        precisions = (
+            (first + offset for offset in offsets) if offsets is not None else range(first, int(nodes[-1]).bit_length())
+        )
+        for m in precisions:
+            if m > 60:
+                raise ComparisonUnavailable("The finite isometry window exceeds the supported integer precision.")
             modulus = 1 << m
-            signature = (basic.nodes, basic.indices.tobytes(), modulus)
+            residues, lookup = np.unique(nodes % modulus, return_inverse=True)
+            if offsets is None and len(nodes) == len(residues):
+                break
+            field, order = _compact_partition(lookup[indices], len(residues))
+            key = field.tobytes()
+            if key in raw_keys:
+                continue
+            if field.size >= 256:
+                key = compress(key, level=1)
+            if key not in partitions:
+                retained += len(key) + 96
+                _check_signature_budget(retained)
+                partitions[key] = len(partitions)
+                buckets.append([])
+                checked.append(0)
+            partition = partitions[key]
+            # The group of polynomial isometries is closed under composition
+            # with an odd affine input map. Normalize that orbit before
+            # enumerating post-functions in canonical spatial group order.
+            canonical = residues[order]
+            differences = (canonical - canonical[0]) % modulus
+            depth = int(nu(np.bitwise_or.reduce(differences, axis=None)))
+            shifted = differences >> depth
+            unit = int(shifted[np.flatnonzero(shifted & 1)[0]])
+            multiplier = pow(unit, -1, modulus)
+            normalized = (differences * multiplier) % modulus
+            value_dtype = np.min_scalar_type(modulus - 1)
+            signature = (partition, m, normalized.astype(value_dtype).tobytes())
             if signature in seen:
                 continue
             seen.add(signature)
-            if canonical_partition((np.array(basic.nodes) % modulus)[basic.indices]).tobytes() in raw_keys:
+            retained += len(signature[2]) + 104
+            _check_signature_budget(retained)
+            # Cache the affine image by its numeric nodes, which are often
+            # shared by many different spatial partitions and permutations.
+            numeric_order = np.argsort(normalized)
+            bits, generators = isometric_coordinates(tuple(map(int, normalized[numeric_order])), modulus)
+            matrix = np.asarray(generators, dtype=np.int64).reshape(len(bits), len(normalized))
+            matrix = matrix[:, np.argsort(numeric_order)]
+            orbit = (partition, m, _orbit_key(normalized, matrix, modulus))
+            if orbit in orbits:
                 continue
-            bits, generators = isometric_coordinates(basic.nodes, modulus)
-            work += 1 << sum(bits)
-            if work > limit:
+            orbits.add(orbit)
+            inverse = np.argsort(order)[lookup].astype(np.min_scalar_type(len(residues) - 1))
+            job = IsometryJob(
+                basic, modulus, tuple(bits), matrix.astype(value_dtype), normalized.astype(value_dtype), inverse
+            )
+            checked[partition] += job.tables
+            if checked[partition] > limit or checked[partition] * len(residues) > MAX_PAIRS:
                 raise ComparisonUnavailable(
-                    f"Complete isometric coarse-order union exceeds {limit:,} tables; no partial union was sampled. The finite-window strategy is separate."
+                    f"An isometric equality partition exceeds {limit:,} tables or "
+                    f"{MAX_PAIRS:,} ranks; no partial union was sampled."
                 )
-            base = np.array([(z - basic.nodes[0]) % modulus for z in basic.nodes], dtype=np.int64)
-            for coefficients in product(*(range(1 << b) for b in bits)):
-                values = (
-                    base
-                    + sum(
-                        (a * np.array(g) for a, g in zip(coefficients, generators, strict=True)),
-                        np.zeros(len(base), dtype=np.int64),
-                    )
-                ) % modulus
-                _, ranks = np.unique(values, return_inverse=True)
-                ranks = (ranks - ranks[basic.anchor]) % (int(ranks.max()) + 1)
-                retain_signature(extras, ranks[basic.indices].astype(np.uint32).tobytes(), (basic, values, modulus))
-    return tuple(extras.values())
+            retained += job.nbytes + len(orbit[2]) + 104
+            _check_signature_budget(retained)
+            buckets[partition].append(job)
+    return tuple(tuple(bucket) for bucket in buckets)
+
+
+def _enumerate_orders(jobs):
+    retained = 0
+    orders = {}
+    for job in jobs:
+        groups = len(job.base)
+        rank_dtype = np.min_scalar_type(groups - 1)
+        value_dtype = np.min_scalar_type(job.modulus - 1)
+        matrix = job.generators.astype(np.int64)
+        base = job.base.astype(np.int64)
+        coefficients = product(*(range(1 << b) for b in job.bits))
+        while batch := list(islice(coefficients, 512)):
+            values = (base + np.array(batch, dtype=np.int64) @ matrix) % job.modulus
+            ranks = np.argsort(np.argsort(values, axis=1), axis=1)
+            ranks = ((ranks - ranks[:, :1]) % groups).astype(rank_dtype)
+            for rank, row in zip(ranks, values, strict=True):
+                key = rank.tobytes()
+                if key not in orders:
+                    witness = row[job.inverse].astype(value_dtype)
+                    retained += len(key) + witness.nbytes + 160
+                    _check_signature_budget(retained)
+                    orders[key] = job.basic, witness, job.modulus
+    return tuple(orders.values())
+
+
+def _all_isometric_orders(size, group, max_bases, limit, offsets, combiners):
+    buckets = _isometric_jobs(size, group, max_bases, limit, offsets, combiners)
+    if sum(job.tables for bucket in buckets for job in bucket) > limit:
+        raise ComparisonUnavailable(f"Listing the complete isometric catalogue exceeds {limit:,} tables.")
+    return tuple(choice for bucket in buckets for choice in _enumerate_orders(bucket))
+
+
+def isometric_window_orders(size, group, max_bases, offsets, limit, *, combiners=ORDER_COMBINERS):
+    return _all_isometric_orders(size, group, max_bases, limit, offsets, combiners)
+
+
+def isometric_order_extras(size, group, max_bases, limit, *, combiners=ORDER_COMBINERS):
+    """List the coarse orders outside the symbolic nonmerging-order union."""
+    return _all_isometric_orders(size, group, max_bases, limit, None, combiners)
+
+
+@bounded_cache(16, _choice_bytes, 64 << 20)
+def _isometric_bucket(size, group, max_bases, limit, offsets, combiners, index):
+    return _enumerate_orders(_isometric_jobs(size, group, max_bases, limit, offsets, combiners)[index])
+
+
+def _draw_isometric(entries, size, recipe, offsets, rng):
+    args = (size, recipe.group, recipe.max_bases, recipe.max_isometry_tables, offsets, recipe.combiners)
+    buckets = _isometric_jobs(*args)
+    bounds = [min(factorial(len(bucket[0].base) - 1), sum(job.tables for job in bucket)) for bucket in buckets]
+    raw_weights = _order_weights(entries)
+    weights = list(enumerate([*raw_weights, *bounds]))
+    # The buckets have disjoint equality partitions. Propose using an upper
+    # bound on each bucket's order count, then accept exactly its occupied ranks.
+    while True:
+        index = pick(rng, weights)
+        if index < len(entries):
+            return _nonmerging_isometry(entries[index].basic, rng)
+        bucket = index - len(entries)
+        rank = rng.randrange(bounds[bucket])
+        choices = _isometric_bucket(*args, bucket)
+        if rank < len(choices):
+            return choices[rank]
 
 
 def draw_isometric_union(entries, size, recipe, rng):
-    extras = isometric_order_extras(
-        size, recipe.group, recipe.max_bases, recipe.max_isometry_tables, combiners=recipe.combiners
-    )
-    weights = [factorial(len(e.first) - 1) for e in entries]
-    choice = pick(rng, [*enumerate(weights), (len(entries), len(extras))])
-    if choice == len(entries):
-        return extras[rng.randrange(len(extras))]
-    basic = entries[choice].basic
+    return _draw_isometric(entries, size, recipe, None, rng)
+
+
+def _nonmerging_isometry(basic, rng):
     ranks = list(range(len(basic.nodes)))
     rng.shuffle(ranks)
     ranks = [(v - ranks[basic.anchor]) % len(ranks) for v in ranks]
-    depth = max(sum(int(nu(t - u)) for j, u in enumerate(basic.nodes) if i != j) for i, t in enumerate(basic.nodes))
+    depth = interpolation_depth(basic.nodes)
     stride = 1 << max(depth + 2, max(basic.nodes).bit_length() + 1)
     modulus = 1 << (stride * (len(ranks) + 1)).bit_length()
     values = np.array([z + stride * r for z, r in zip(basic.nodes, ranks, strict=True)], dtype=object)
     return basic, values, modulus
+
+
+def _minimum_tail_isometry(basic, rng):
+    # The tail fills one residue progression at its first usable modulus.
+    # Anchoring leaves a unique numeric table for each circular order on
+    # that progression. At this modulus all pre-twists are absorbed into
+    # the post-isometry, so one uniform affine-image draw is sufficient.
+    modulus = basic.K
+    nodes = basic.nodes
+    bits, generators = isometric_coordinates(nodes, modulus)
+    coefficients = [rng.randrange(1 << b) for b in bits]
+    values = [
+        (z - nodes[0] + sum(a * g[i] for a, g in zip(coefficients, generators, strict=True))) % modulus
+        for i, z in enumerate(nodes)
+    ]
+    return basic, np.asarray(values), modulus
+
+
+def _order_weights(entries):
+    counts = {k: factorial(k - 1) for k in {entry.groups for entry in entries}}
+    return [counts[entry.groups] for entry in entries]
+
+
+def _pair_counts(domain, table):
+    counts = np.zeros(len(table.labels), dtype=np.int64)
+    np.add.at(counts, table.indices.ravel(), domain.cell_counts.ravel())
+    return counts
 
 
 @dataclass(frozen=True)
@@ -381,9 +688,9 @@ class ComparisonRecipe:
     draw: int
     seed: int
     concentration: float = 1.0
-    max_bases: int = 4096
+    max_bases: int = MAX_BASES
     isometry_offsets: tuple[int, ...] = (0, 1, 2)
-    max_isometry_tables: int = 50000
+    max_isometry_tables: int = MAX_ISOMETRY_TABLES
     combiners: tuple[str, ...] = ORDER_COMBINERS
 
     def __post_init__(self):
@@ -437,49 +744,52 @@ def level_statistics(values, counts, modulus, offset):
     }
 
 
-def comparison_sample(recipe, size):
+def comparison_sample(recipe, size, sampling="checkerboard_opposite"):
     entries, _ = base_pool(size, recipe.group, recipe.max_bases, combiners=recipe.combiners)
+    domain = _pair_domain(size, recipe.group.powers)
     rng = Random(f"comparison:{recipe.seed}:{size}:{recipe.group}:{recipe.strategy}:{recipe.draw}")
     multiplicity = 1
     strategy = recipe.strategy
-    if strategy == "polynomial_orders":
-        basic, values, modulus, multiplicity = draw_union(entries, rng)
-    elif strategy in ("polynomial_all_orders", "polynomial_equalities"):
-        basic, values, modulus, multiplicity = draw_all_precision(entries, rng, strategy == "polynomial_all_orders")
+    if strategy.startswith("polynomial_"):
+        profiles = _profiles(size, recipe.group, recipe.max_bases, recipe.combiners)
+        if strategy == "polynomial_orders":
+            basic, values, modulus, multiplicity = draw_union(entries, domain, profiles, rng)
+        else:
+            basic, values, modulus, multiplicity = draw_all_precision(
+                entries, domain, profiles, rng, strategy == "polynomial_all_orders"
+            )
     elif strategy == "isometric_orders":
         basic, values, modulus = draw_isometric_union(entries, size, recipe, rng)
-    elif strategy.startswith("isometric_"):
-        choices = (
-            isometric_equalities(size, recipe.group, recipe.max_bases, combiners=recipe.combiners)
-            if strategy == "isometric_equalities"
-            else isometric_window_orders(
-                size,
-                recipe.group,
-                recipe.max_bases,
-                recipe.isometry_offsets,
-                recipe.max_isometry_tables,
-                combiners=recipe.combiners,
-            )
-        )
-        basic, values, modulus = choices[rng.randrange(len(choices))]
+    elif strategy == "isometric_equalities":
+        choices = isometric_equalities(size, recipe.group, recipe.max_bases, combiners=recipe.combiners)
+        basic, values, modulus = choices[rng.randrange(len(choices))].outputs()
+    elif strategy == "isometric_window":
+        if recipe.group.tail and not any(recipe.isometry_offsets):
+            basic, values, modulus = _minimum_tail_isometry(entries[0].basic, rng)
+        else:
+            basic, values, modulus = _draw_isometric((), size, recipe, recipe.isometry_offsets, rng)
     else:
-        order_weighted = strategy.startswith("order_")
-        weights = [factorial(len(e.first) - 1) if order_weighted else 1 for e in entries]
-        source = entries[pick(rng, list(enumerate(weights)))]
+        choice = (
+            pick(rng, list(enumerate(_order_weights(entries))))
+            if strategy.startswith("order_")
+            else rng.randrange(len(entries))
+        )
+        source = entries[choice]
         basic = source.basic
-        counts = np.bincount(basic.indices.ravel(), minlength=len(basic.nodes))
+        counts = _pair_counts(domain, domain.table(basic))
         values, modulus = group_levels(strategy, counts, rng, recipe.concentration)
     values = np.asarray(values, dtype=object)
     values = (values - values[basic.anchor]) % modulus
     offset = Random(f"comparison-rotation:{recipe.seed}:{size}:{recipe.group}:{recipe.draw}").random()
-    counts = np.bincount(basic.indices.ravel(), minlength=len(values))
+    table = domain.table(basic)
+    counts = _pair_counts(domain, table)
     spec = {
         "n": size,
         "K": basic.K,
         "M": int(modulus),
         "pre": [["pow", basic.q], ["poly", _pre_polynomial(basic.Q)]],
         "combine": basic.combiner,
-        "sampling": "checkerboard_opposite",
+        "sampling": sampling,
         "checkerboard_axis": "vertical",
         "post": [["lookup", {str(z): hex(int(value)) for z, value in zip(basic.nodes, values, strict=True)}]],
         "color": "cmr.emergency",
@@ -498,7 +808,7 @@ def comparison_sample(recipe, size):
             "isometry_offsets": list(recipe.isometry_offsets),
         },
     }
-    return IndexedValues(np.array(basic.nodes, dtype=object), basic.indices), values, spec
+    return IndexedValues(table.labels, domain.project(table.indices, size, sampling)), values, counts, spec
 
 
 def _pre_polynomial(Q):

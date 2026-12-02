@@ -1,8 +1,8 @@
 {
   "limits": {
-    "base_descriptions": 4096,
-    "retained_grid_cells": 16000000,
-    "isometry_tables": 50000
+    "base_descriptions": 131072,
+    "operand_pairs": 144000000,
+    "inventory_isometry_tables": 50000
   },
   "groups": [
     {
@@ -109,7 +109,7 @@
       "isometric_equalities": 198,
       "isometric_extra_orders": 2432,
       "isometric_window_orders": {
-        "unavailable": "Exact isometric order enumeration exceeds 50,000 tables for this precision window. No truncated union was sampled."
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
       }
     },
     {
@@ -155,10 +155,10 @@
       ],
       "isometric_equalities": 1060,
       "isometric_extra_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
       },
       "isometric_window_orders": {
-        "unavailable": "Exact isometric order enumeration exceeds 50,000 tables for this precision window. No truncated union was sampled."
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
       }
     },
     {
@@ -173,12 +173,8 @@
         4
       ],
       "isometric_equalities": 464,
-      "isometric_extra_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
-      },
-      "isometric_window_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
-      }
+      "isometric_extra_orders": 4411,
+      "isometric_window_orders": 14233
     },
     {
       "side": 64,
@@ -195,9 +191,7 @@
       ],
       "isometric_equalities": 113,
       "isometric_extra_orders": 1200,
-      "isometric_window_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
-      }
+      "isometric_window_orders": 4688
     },
     {
       "side": 64,
@@ -221,7 +215,18 @@
       "powers": [
         2
       ],
-      "unavailable": "Exact union exceeds the 16 million retained grid-cell work budget; choose a smaller field or a higher power group."
+      "base_descriptions": 4096,
+      "raw_partitions": 3328,
+      "isometric_representative_powers": [
+        2
+      ],
+      "isometric_equalities": 9480,
+      "isometric_extra_orders": {
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
+      },
+      "isometric_window_orders": {
+        "unavailable": "An isometric equality partition exceeds 50,000 tables or 144,000,000 ranks; no partial union was sampled."
+      }
     },
     {
       "side": 128,
@@ -229,7 +234,18 @@
       "powers": [
         4
       ],
-      "unavailable": "Exact union exceeds the 16 million retained grid-cell work budget; choose a smaller field or a higher power group."
+      "base_descriptions": 1024,
+      "raw_partitions": 896,
+      "isometric_representative_powers": [
+        4
+      ],
+      "isometric_equalities": 2192,
+      "isometric_extra_orders": {
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
+      },
+      "isometric_window_orders": {
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
+      }
     },
     {
       "side": 128,
@@ -246,10 +262,10 @@
       ],
       "isometric_equalities": 530,
       "isometric_extra_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
       },
       "isometric_window_orders": {
-        "unavailable": "Exact isometric order enumeration exceeds 50,000 tables for this precision window. No truncated union was sampled."
+        "unavailable": "Listing the complete isometric catalogue exceeds 50,000 tables."
       }
     },
     {
@@ -267,9 +283,7 @@
       ],
       "isometric_equalities": 1,
       "isometric_extra_orders": 0,
-      "isometric_window_orders": {
-        "unavailable": "Complete isometric union exceeds the 64 MiB spatial-signature budget; no partial union was sampled."
-      }
+      "isometric_window_orders": 9984
     }
   ]
 }

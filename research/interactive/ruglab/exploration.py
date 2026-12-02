@@ -17,7 +17,14 @@ from .odd_odd import ODD_COMBINERS, ODD_STRATEGIES, OddOddRecipe, odd_odd_sample
 from .operations import operation
 from .order_classes import ORDER_COMBINERS, OrderClassRecipe, OrderSampleUnavailable, head_powers, order_sample
 from .post_polynomials import POST_STRATA, draw_post_polynomial, xor_valuation_tail
-from .sampler_comparison import STRATEGIES, ComparisonRecipe, comparison_sample, power_groups
+from .sampler_comparison import (
+    MAX_BASES,
+    MAX_ISOMETRY_TABLES,
+    STRATEGIES,
+    ComparisonRecipe,
+    comparison_sample,
+    power_groups,
+)
 from .sampling import CARTESIAN_PHASES, checkerboard_indices, resample_view
 from .specs import SAMPLINGS
 
@@ -175,9 +182,9 @@ def sampler_comparison_catalogue(
     seed=0,
     concentration=1.0,
     strategies=tuple(STRATEGIES),
-    max_bases=4096,
+    max_bases=MAX_BASES,
     isometry_offsets=(0, 1, 2),
-    max_isometry_tables=50000,
+    max_isometry_tables=MAX_ISOMETRY_TABLES,
 ):
     """Compare exact unions of selected combiners, with explicit feasibility limits."""
     if draws < 1 or not np.isfinite(concentration) or concentration <= 0 or max_bases < 1 or max_isometry_tables < 1:
@@ -810,11 +817,9 @@ def _sample_field(
                 "Sampler comparison fixes its output scale; choose Catalogue and checkerboard opposite or doubled checkerboard opposite."
             )
         try:
-            base, outputs, spec = comparison_sample(recipe, size)
+            base, outputs, counts, spec = comparison_sample(recipe, size, sampling)
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
-        base, outputs, spec = _opposite_layout(base, outputs, spec, size, sampling)
-        counts = np.bincount(base.indices.ravel(), minlength=len(outputs))
         return _finish_field(base, outputs, counts, spec, (size, size), m_selection)
     if isinstance(recipe, OrderClassRecipe):
         if sampling not in ("checkerboard_opposite", "doubled_checkerboard_opposite"):

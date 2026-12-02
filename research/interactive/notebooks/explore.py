@@ -342,6 +342,8 @@ display(head_family_view)
 #
 # Strategy names distinguish raw equality classes from nonmerging circular orders and the minimum-modulus polynomial order union, which permits mergers. The isometric equality union spans every post-modulus; the isometric order union combines all nonmerging orders with an exact finite enumeration of coarser ones. The separate window strategy restricts post-precision to offsets above the first period-preserving bit. Enumeration exceeding the work limits shows an unavailable panel, never a smaller implicit sample space. Random color rotations are independent and reproducible. Synthetic levels are finite-precision lookup colors; the general-polynomial strategy retains the existing interpolation spacing. Use Catalogue M-selection to preserve each strategy's scale. Both checkerboard opposite and doubled checkerboard opposite use the same sampled scalar values and color rotation; select either or both in Sampling.
 #
+# All strategies support side 128 across the power groups with all four combiners checked. The work limits for larger sizes depend on the power group and strategy. The gallery starts with one draw per row. Set **Group fastest** to 4 to see multiple draws together. For the Tail's finite-window strategy, set `COMPARISON_ISOMETRY_OFFSETS = (0,)` to sample directly at the first period-preserving precision.
+#
 # TODO Add more color-order variety to strategy 8, `isometric_eqalities`. The isometric equality sampler currently uses the identity polynomial as its representative for each attainable equality partition. This is mathematically valid: all 2-adic isometries produce the same equality partition at a fixed modulus. However, it means this gallery does not explore how other isometric polynomials reorder the colors within those equality groups. For visual exploration, I would consider sampling an isometric post-polynomial after selecting the equality class. That would retain uniform equality-class sampling while giving the gallery more variety.
 #
 # %%
@@ -349,9 +351,7 @@ COMPARISON_SIDE = 64
 COMPARISON_SEED = 0
 COMPARISON_DRAWS = 64
 COMPARISON_CONCENTRATION = 1.0
-COMPARISON_MAX_BASES = 4096
 COMPARISON_ISOMETRY_OFFSETS = (0, 1, 2)
-COMPARISON_MAX_ISOMETRY_TABLES = 50000
 COMPARISON_STRATEGIES = (
     "polynomial_orders",
     "equality_iid",
@@ -375,9 +375,7 @@ comparison_view, comparison_specs = recipe_gallery(
         draws=COMPARISON_DRAWS,
         concentration=COMPARISON_CONCENTRATION,
         strategies=COMPARISON_STRATEGIES,
-        max_bases=COMPARISON_MAX_BASES,
         isometry_offsets=COMPARISON_ISOMETRY_OFFSETS,
-        max_isometry_tables=COMPARISON_MAX_ISOMETRY_TABLES,
     ),
     field_sizes=(COMPARISON_SIDE,),
     selected_samplings=("checkerboard_opposite",),

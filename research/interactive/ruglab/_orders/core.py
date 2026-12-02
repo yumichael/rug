@@ -13,6 +13,24 @@ def nu(value):
     return (value & -value).bit_length() - 1 if value else inf
 
 
+def interpolation_depth(nodes):
+    """Maximum valuation of the Lagrange denominators on distinct nodes."""
+    depths = [0] * len(nodes)
+    classes = [list(range(len(nodes)))]
+    bit = 1
+    while classes:
+        next_classes = []
+        for group in classes:
+            for branch in ([i for i in group if not nodes[i] & bit], [i for i in group if nodes[i] & bit]):
+                if len(branch) > 1:
+                    next_classes.append(branch)
+                    for i in branch:
+                        depths[i] += len(branch) - 1
+        classes = next_classes
+        bit <<= 1
+    return max(depths)
+
+
 def poly(coefficients, x, modulus=None):
     value = 0
     for coefficient in reversed(coefficients):

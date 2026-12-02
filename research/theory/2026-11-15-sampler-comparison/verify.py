@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 from ruglab.sampler_comparison import (
+    MAX_BASES,
+    MAX_PAIRS,
     ComparisonUnavailable,
     base_pool,
     isometric_bases,
@@ -15,23 +17,26 @@ from ruglab.sampler_comparison import (
 
 
 def inventory():
+    table_limit = 50000
     rows = []
     for size in (8, 16, 32, 64, 128):
         for group in power_groups(size):
             row = {"side": size, "group": str(group), "powers": list(group.powers)}
             try:
-                entries, bases = base_pool(size, group, 4096)
+                entries, bases = base_pool(size, group, MAX_BASES)
                 row.update(base_descriptions=len(bases), raw_partitions=len(entries))
-                row["isometric_representative_powers"] = sorted({b.q for b in isometric_bases(size, group, 4096)})
-                row["isometric_equalities"] = len(isometric_equalities(size, group, 4096))
+                row["isometric_representative_powers"] = sorted({b.q for b in isometric_bases(size, group, MAX_BASES)})
+                row["isometric_equalities"] = len(isometric_equalities(size, group, MAX_BASES))
                 for name, operation in (
                     (
                         "isometric_extra_orders",
-                        lambda size=size, group=group: isometric_order_extras(size, group, 4096, 50000),
+                        lambda size=size, group=group: isometric_order_extras(size, group, MAX_BASES, table_limit),
                     ),
                     (
                         "isometric_window_orders",
-                        lambda size=size, group=group: isometric_window_orders(size, group, 4096, (0, 1, 2), 50000),
+                        lambda size=size, group=group: isometric_window_orders(
+                            size, group, MAX_BASES, (0, 1, 2), table_limit
+                        ),
                     ),
                 ):
                     try:
@@ -42,7 +47,11 @@ def inventory():
                 row["unavailable"] = str(error)
             rows.append(row)
     return {
-        "limits": {"base_descriptions": 4096, "retained_grid_cells": 16000000, "isometry_tables": 50000},
+        "limits": {
+            "base_descriptions": MAX_BASES,
+            "operand_pairs": MAX_PAIRS,
+            "inventory_isometry_tables": table_limit,
+        },
         "groups": rows,
     }
 

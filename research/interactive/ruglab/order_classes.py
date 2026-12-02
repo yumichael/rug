@@ -12,7 +12,7 @@ from random import Random
 
 import numpy as np
 
-from ._orders.core import Basic, nu
+from ._orders.core import Basic, interpolation_depth, nu
 from ._orders.realize import pre_polynomial, realize
 from ._orders.sampler import OrderSampler
 from .indexed import IndexedValues, byte_lru
@@ -95,7 +95,7 @@ def _interpolated_targets(basic, structure):
     labels, modulus = component_levels(len(basic.nodes), basic.anchor, structure)
     # Valuation of each Lagrange denominator is the sum of its factor depths.
     # This equals realize.py's depth without constructing the huge products.
-    depth = max(sum(int(nu(t - u)) for j, u in enumerate(basic.nodes) if i != j) for i, t in enumerate(basic.nodes))
+    depth = interpolation_depth(basic.nodes)
     return np.array([v << depth for v in labels], dtype=object), modulus << depth
 
 

@@ -40,7 +40,7 @@ def test_subset_unions_deduplicate_partitions_and_isometric_orders():
     _, all_bases = base_pool(size, group, 4096)
     expected = {canonical_partition(basic.indices).tobytes() for basic in all_bases if basic.combiner in combiners}
     entries, _ = base_pool(size, group, 4096, combiners=combiners)
-    assert {entry.partition.tobytes() for entry in entries} == expected
+    assert {canonical_partition(entry.basic.indices).tobytes() for entry in entries} == expected
     assert len(entries) == 3
 
     def window_keys(scope):
@@ -108,6 +108,8 @@ def test_all_precision_counts_match_exhaustive_partitions_and_orders():
 
 def test_union_correction_equalizes_exact_small_spatial_class_masses():
     entries, _ = base_pool(8, power_groups(8)[0], 4096)
+    partitions = [canonical_partition(e.basic.indices).ravel() for e in entries]
+    representatives = [np.unique(partition, return_index=True)[1] for partition in partitions]
     masses = {}
     for e in entries:
         model, _ = component_model(e.basic)
@@ -121,11 +123,13 @@ def test_union_correction_equalizes_exact_small_spatial_class_masses():
                 field = np.array(rank)[e.basic.indices]
                 classes.add(field.tobytes())
                 flat = field.ravel()
-                b = sum(np.array_equal(flat, flat[o.first][o.partition.ravel()]) for o in entries)
+                b = sum(
+                    np.array_equal(flat, flat[first][p]) for first, p in zip(representatives, partitions, strict=True)
+                )
                 masses[field.tobytes()] = masses.get(field.tobytes(), 0) + Fraction(1, b)
         assert len(classes) == model.total
     assert set(masses.values()) == {1}
-    assert sum(factorial(len(e.first) - 1) for e in entries) > len(entries)
+    assert sum(factorial(e.groups - 1) for e in entries) > len(entries)
 
 
 def test_isometry_coordinates_match_bruteforce_parity_conditions():
@@ -150,11 +154,60 @@ def test_isometry_coordinates_match_bruteforce_parity_conditions():
 def test_isometric_equalities_are_full_period_and_deduplicated():
     choices = isometric_equalities(8, power_groups(8)[0], 4096)
     keys = []
-    for basic, values, _ in choices:
+    for witness in choices:
+        basic, values, _ = witness.outputs()
         keys.append(canonical_partition(values[basic.indices]).tobytes())
         assert basic.full(values)
     assert len(keys) == len(set(keys))
     assert isometric_order_extras(8, power_groups(8)[0], 4096, 50000)
+
+
+def test_compressed_window_matches_full_grid_enumeration():
+    from ruglab.sampler_comparison import minimum_bits
+
+    size = 16
+    group = power_groups(size)[0]
+    offsets = (0, 1, 2)
+    _, bases = base_pool(size, group, 4096)
+
+    def signature(basic, values):
+        _, ranks = np.unique(values, return_inverse=True)
+        ranks = (ranks - ranks[basic.anchor]) % (int(ranks.max()) + 1)
+        return ranks[basic.indices].tobytes()
+
+    expected = set()
+    for basic in bases:
+        for offset in offsets:
+            modulus = 1 << (minimum_bits(basic) + offset)
+            bits, generators = isometric_coordinates(basic.nodes, modulus)
+            lattice = np.asarray(generators, dtype=np.int64).reshape(len(bits), len(basic.nodes))
+            for coefficients in product(*(range(1 << b) for b in bits)):
+                values = (np.array(basic.nodes) + np.asarray(coefficients, dtype=np.int64) @ lattice) % modulus
+                expected.add(signature(basic, values))
+    choices = isometric_window_orders(size, group, 4096, offsets, 50000)
+    assert len(choices) == len(expected)
+    assert {signature(basic, values) for basic, values, _ in choices} == expected
+
+
+@pytest.mark.parametrize(
+    "strategy", ("equality_equal", "polynomial_orders", "isometric_equalities", "isometric_window")
+)
+def test_pre4_renders_at_side_128(strategy):
+    side = 128
+    group = power_groups(side)[1]
+    recipe = ComparisonRecipe(group, strategy, 0, 0)
+    field = sample_field(recipe, side, "checkerboard_opposite", centered=True)
+    assert field.values.indices.shape == (side, side)
+    assert field.spec["comparison_sample"]["raw_partitions"] == 896
+    assert np.array_equal(field.values.expand(), evaluate(field.spec).values)
+
+
+def test_minimum_tail_window_does_not_need_a_catalogue():
+    size = 512
+    recipe = ComparisonRecipe(power_groups(size)[-1], "isometric_window", 0, 0, isometry_offsets=(0,), max_bases=1)
+    field = sample_field(recipe, size, "checkerboard_opposite")
+    assert field.distinct_values == size // 4
+    assert field.spec["M"] == field.spec["K"]
 
 
 def test_work_limits_never_return_partial_spaces():
@@ -250,7 +303,7 @@ def test_isometric_tail_reduction_covers_extra_valuations_odd_parts_and_twists(s
 
     group = power_groups(size)[-1]
     entries, _ = base_pool(size, group, 4096)
-    raw_keys = {e.partition.tobytes() for e in entries}
+    raw_keys = {canonical_partition(e.basic.indices).tobytes() for e in entries}
 
     def signature(basic, values):
         field = np.asarray(values)[basic.indices]

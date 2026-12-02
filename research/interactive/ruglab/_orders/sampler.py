@@ -3,23 +3,20 @@
 from functools import lru_cache
 from itertools import pairwise
 from math import comb, factorial
+from threading import Lock
 
 from .combinatorics import admissible, pick
 
+_STIRLING_ROWS = [[1]]
+_STIRLING_LOCK = Lock()
 
-@lru_cache(maxsize=8)
+
 def stirling(n):
-    rows = [[1]]
-    for i in range(1, n + 1):
-        previous = rows[-1]
-        rows.append(
-            [0]
-            + [
-                (previous[k - 1] if k - 1 < len(previous) else 0) + (k * previous[k] if k < len(previous) else 0)
-                for k in range(1, i + 1)
-            ]
-        )
-    return rows
+    with _STIRLING_LOCK:
+        for i in range(len(_STIRLING_ROWS), n + 1):
+            previous = _STIRLING_ROWS[-1]
+            _STIRLING_ROWS.append([0, *(previous[k - 1] + k * previous[k] for k in range(1, i)), 1])
+        return _STIRLING_ROWS[: n + 1]
 
 
 def symmetric(weights):
@@ -28,6 +25,20 @@ def symmetric(weights):
         for b in range(i + 1, 0, -1):
             result[b] += weight * result[b - 1]
     return result
+
+
+@lru_cache(maxsize=4)
+def _sequence_rows(components):
+    # The row for k has exponential generating function F**(2*k), where
+    # F = exp(x)/(2-exp(x)). Its derivative couples consecutive powers:
+    # (F**j)' = j * (F**j + F**(j+1)).
+    rows = {k: [1] for k in range(1, components + 1)}
+    counts = [1] * (2 * components + 1)
+    for n in range(1, components):
+        counts = [j * (a + b) for j, (a, b) in enumerate(pairwise(counts))]
+        for k in range(1, components - n + 1):
+            rows[k].append(counts[2 * k])
+    return rows
 
 
 class OrderSampler:
@@ -39,21 +50,12 @@ class OrderSampler:
         self.factorials = [factorial(i) for i in range(C + 1)]
         self.cross_weights = [2 ** len(g) - 2 for g in self.components]
         self.elementary = symmetric(self.cross_weights)
-        self.A, self.R = {}, {}
+        self.A, self.R = _sequence_rows(C), {}
         self.sequence_cache = {}
         for k in range(1, C + 1):
-            j = 2 * k
-            coefficients = [1, 2 * j]
-            for ell in range(1, C):
-                numerator = 2 * j * coefficients[ell] + (ell - 1) * coefficients[ell - 1]
-                assert numerator % (ell + 1) == 0
-                coefficients.append(numerator // (ell + 1))
-            A = [
-                sum(self.factorials[ell] * self.S[n][ell] * coefficients[ell] for ell in range(n + 1))
-                for n in range(C + 1)
-            ]
-            self.A[k] = A
-            self.R[k] = sum(self.elementary[b] * self.factorials[k] * self.S[b][k] * A[C - b] for b in range(k, C + 1))
+            self.R[k] = self.factorials[k] * sum(
+                self.elementary[b] * self.S[b][k] * self.A[k][C - b] for b in range(k, C + 1)
+            )
         self.total = sum(self.R[k] // (2 * k) for k in self.R)
 
     def weighted_subset(self, rng, count):
