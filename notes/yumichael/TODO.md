@@ -20,6 +20,8 @@
 - [ ] At least make each channel's pattern generation be governed by a seed, so the future can support individual channel generation easily.
 - [ ] Have the UI make it clear which sample channel goes to which color channel (use the actual color channel name abbreviation).
 - [ ] How to make the default tile size the next power-of-two up from the long side for field?
+- [ ] Next float down only for RGB.
+- [ ] Turn off combiner selection for checkerboard opposite tail.
 - [x] ...
 - [ ] Small tile size math.
   - Don't forget to link back research in the spec.
