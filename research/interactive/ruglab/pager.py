@@ -405,7 +405,11 @@ def recipe_gallery(
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "symmetric_pre_sample" in spec:
             info = spec["symmetric_pre_sample"]
-            caption += f"\n{info['raw_partitions']:,} raw partitions · source {spec['combine'].upper()}"
+            count = str(info["raw_partitions"])
+            count_label = (
+                f"{info['raw_partitions']:,}" if len(count) <= 12 else f"≈{count[0]}.{count[1:3]}e{len(count) - 1}"
+            )
+            caption += f"\n{count_label} raw partitions · source {spec['combine'].upper()}"
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "order_sample" in spec:
             info = spec["order_sample"]

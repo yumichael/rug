@@ -17,8 +17,10 @@ from ruglab.symmetric_pre import (
     SYMMETRIC_STRATEGIES,
     _binary_draw,
     _half_minimum_draw,
+    _integer_valued_draw,
     _operand_space,
     minimum_pre_modulus,
+    partition_labels,
     partition_pool,
 )
 
@@ -35,7 +37,7 @@ def raw_key(word, combiner):
 
 
 def pool_key(key, groups):
-    return tuple(np.frombuffer(key, dtype=np.min_scalar_type(groups - 1)).tolist())
+    return tuple(partition_labels(key, groups).tolist())
 
 
 def orbit_positions(side, center):
@@ -142,6 +144,42 @@ def verify_half_minimum():
                     assert raw_key(witness.operands, witness.combiner) in keys
                     checks += 1
     print(f"Checked {checks:,} direct half-centered minimum-modulus draws through side 32.")
+
+
+def verify_integer_valued_tables():
+    checks = 0
+    rng = Random(3)
+    for center, modulus in product(CENTERS, (4, 8)):
+        size = 8
+        positions = orbit_positions(size, center)
+        expected = {
+            raw_key(word, combiner)
+            for word in product(range(modulus), repeat=max(positions) + 1)
+            if exact_period(word, positions)
+            for combiner in ODD_COMBINERS
+        }
+        # Check the partition image independently of the random draw.
+        for ordered in (False, True):
+            for _ in range(16):
+                witness, count = _integer_valued_draw(size, center, modulus, ODD_COMBINERS, ordered, MAX_CELLS, rng)
+                assert count == len(expected)
+                assert raw_key(witness.operands, witness.combiner) in expected
+                checks += 1
+    for center in CENTERS:
+        size, modulus = 4, 4
+        positions = orbit_positions(size, center)
+        words = tuple(
+            word for word in product(range(modulus), repeat=max(positions) + 1) if exact_period(word, positions)
+        )
+        per_combiner = {c: {raw_key(word, c) for word in words} for c in ODD_COMBINERS}
+        for length in range(1, 8):
+            for subset in combinations(ODD_COMBINERS, length):
+                expected = set.union(*(per_combiner[c] for c in subset))
+                witness, count = _integer_valued_draw(size, center, modulus, subset, False, MAX_CELLS, rng)
+                assert count == len(expected)
+                assert witness.combiner in subset and raw_key(witness.operands, witness.combiner) in expected
+                checks += 1
+    print(f"Checked {checks:,} multilevel integer-valued draws against exhaustive small fields.")
 
 
 def binomial(x, j):
@@ -256,11 +294,16 @@ def print_counts():
         for offset in range(3):
             modulus = minimum_pre_modulus(size, center, family) << offset
             try:
-                pool = partition_pool(size, center, family, modulus, ODD_COMBINERS, MAX_CELLS)
+                if family == "integer_valued" and modulus > 2:
+                    _, count = _integer_valued_draw(
+                        size, center, modulus, ODD_COMBINERS, False, MAX_CELLS, Random(0)
+                    )
+                else:
+                    count = len(partition_pool(size, center, family, modulus, ODD_COMBINERS, MAX_CELLS))
             except ComparisonUnavailable:
                 results.append("over budget")
             else:
-                results.append(str(len(pool)))
+                results.append(str(count))
         print(",".join([str(size), center, family, *results]))
 
 
@@ -268,6 +311,7 @@ if __name__ == "__main__":
     verify_fixed_precision()
     verify_binary()
     verify_half_minimum()
+    verify_integer_valued_tables()
     verify_lifts_and_equivalences()
     verify_xor_kernels()
     verify_sample_fields()

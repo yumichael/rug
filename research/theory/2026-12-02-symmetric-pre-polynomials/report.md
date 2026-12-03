@@ -59,6 +59,14 @@ At minimum precision for integer-valued polynomials the operands are binary, giv
 
 These possibilities are mutually distinct. Select a type in proportion to its number of orientations, then select the orientation and bipartition uniformly. This also works when the only possible operand words at the minimum happen to be arbitrary binary words in the coefficient family, as at $N=2$ about zero.
 
+### Integer-valued draws at higher pre-precision
+
+The identical-row relation of a raw field recovers its partition of the reflection orbits by operand value. Let $k$ be the number of blocks in this operand partition. Label the blocks by first occurrence. The remaining data is precisely the raw equality partition on the triangle of unordered pairs of these $k$ blocks. Every injection of $k$ block labels into $[0,K)$ is realizable by the integer-valued orbit lift, so the allowable triangle partitions depend only on $k$, $K$, and the checked combiners. Two different operand partitions yield different full fields, and two different triangle partitions over the same labeled blocks also yield different full fields.
+
+Let $S(q,k)$ denote the Stirling number of the second kind. There are $S(q,k)-S(q',k)$ exact-period operand partitions with $k$ blocks, where $q'$ identifies the orbit representatives paired by the half-shift. If $C_{k,g}$ is the number of distinct combiner tables on $k$ blocks with $g$ raw groups, the number of field partitions in that row is $(S(q,k)-S(q',k))C_{k,g}$. Choose a row with this weight, multiplied by $(g-1)!$ in the circular order modes. Choose a uniform combiner table in that row. Draw the spatial partition by generating independent uniform labels in $[0,k)$ on the reflection orbits, conditioning on using every label and detecting the half-shift, and renaming labels by first occurrence. Every eligible operand partition has exactly $k!$ labeled realizations in this proposal. Inclusion–exclusion counts the operand partitions without enumerating the spatial words.
+
+The implementation builds the small combiner tables at $K=4$ and $K=8$ in vectorized batches and stores one packed operand assignment per triangle partition. Catalogue work depends on the precision rather than the tile side once there are at least $K$ reflection orbits. This is why the integer-valued gallery can offer every configured precision and combiner selection at large sides.
+
 ### Direct half-centered draws at minimum K
 
 For integer coefficients at $K=N$ and center $-1/2$, put $T=N/2$ and $A=x(x+1)/2\bmod T$. The representatives $0\le x<T$ give all codes $A$ once. For distinct $x,y$ in that range, exactly one of $x-y$ and $x+y+1$ is even, with absolute value less than $N$. Their product divided by two is therefore nonzero modulo $T$. The half-shift adds $T/2$ to $A$. Each operand is a constant common parity bit plus twice a code $b_0+a_1 A+2a_2 A^2+4a_3 A^3+\cdots\bmod T$. The half-shift distinguishes these codes exactly when $a_1$ is odd. Under that condition the code map is a 2-adic isometry and hence a permutation of all $T$ codes.
@@ -69,7 +77,7 @@ The mixed-radix integer-coefficient coordinates give a uniform word. Half the wo
 
 ### Levels and circular orders
 
-A partition with $k$ groups admits $(k-1)!$ circular orders. The order strategies weight partitions accordingly and choose a uniform group permutation or random exchangeable levels. The equality strategies keep the weight at one when they change spacing. All placements are injective. The notebook starts at side 8 with 64 draws per page in four rows of 16. It draws with replacement, uses `cmr.emergency` with independent rotation, and centers original coordinate $(0,0)$. The saved specifications use the selected combiner on an exact periodic operand lookup, followed by an injective raw-label lookup for colors, with level zero assigned to the group containing $(0,0)$.
+A partition with $k$ groups admits $(k-1)!$ circular orders. The order strategies weight partitions accordingly and choose a uniform group permutation or random exchangeable levels. The equality strategies keep the weight at one when they change spacing. All placements are injective. The notebook starts at side 64, center $-1/2$, and minimum integer-coefficient precision, with 64 draws per page in four rows of 16. It draws with replacement, uses `cmr.emergency` with independent rotation, and centers original coordinate $(0,0)$. The saved specifications use the selected combiner on an exact periodic operand lookup, followed by an injective raw-label lookup for colors, with level zero assigned to the group containing $(0,0)$.
 
 ## Equivalences and all pre-precisions
 
@@ -97,22 +105,25 @@ If $q\le5$, every vector of $V$ is a difference of pair sums, so all subspaces a
 
 ## Computational limits and verification
 
-The gallery evaluates complete fixed-precision scopes within a conservative default budget of 16 million candidate triangle cells and a 48 MiB partition-storage estimate. It accepts machine-word pre-precisions of up to 32 bits for enumeration. Direct samplers skip enumeration and still have to render a field. An over-budget scope produces an unavailable panel. Selecting fewer pre bits, fewer combiners, or a smaller side changes the declared scope explicitly.
+The default complete catalogue budget is 224 million candidate triangle cells and a 96 MiB partition-storage estimate. Integer-coefficient enumeration processes independent modular coordinates in vectorized batches, counts eligible exact-period candidates before building the catalogue, and stores packed witnesses with losslessly compressed signatures. For half-centered integer polynomials the operand parity is constant. Removing that common low bit preserves the five non-product partitions, so only one parity is enumerated for them. The integer-valued catalogue at $K=4$ or $K=8$ applies its cell budget to the small combiner tables. The requested tile itself still takes space to render. An over-budget scope produces an unavailable panel.
 
 With all seven combiners checked, representative exact union sizes are:
 
-| Side | Center   | Family               | Minimum $K$ | +1 bit | +2 bits |
-| ---- | -------- | -------------------- | ----------: | -----: | ------: |
-| 8    | $0$      | Integer coefficients |         226 |    985 |     985 |
-| 8    | $0$      | Integer-valued       |          48 |  1,010 |   8,023 |
-| 8    | $-1/2$   | Integer coefficients |          26 |     34 |      96 |
-| 8    | $-1/2$   | Integer-valued       |          24 |    203 |     601 |
-| 16   | $0$      | Integer coefficients |       4,653 |      — |       — |
-| 16   | $0$      | Integer-valued       |         960 |      — |       — |
-| 16   | $-1/2$   | Integer coefficients |         322 |    931 |   2,545 |
-| 16   | $-1/2$   | Integer-valued       |         480 | 92,260 |       — |
+| Side | Center | Family               | Minimum $K$ |  +1 bit |     +2 bits |
+| ---- | ------ | -------------------- | ----------: | ------: | ----------: |
+| 8    | $0$    | Integer coefficients |         226 |     985 |         985 |
+| 8    | $0$    | Integer-valued       |          48 |   1,010 |       8,023 |
+| 8    | $-1/2$ | Integer coefficients |          26 |      34 |          96 |
+| 8    | $-1/2$ | Integer-valued       |          24 |     203 |         601 |
+| 16   | $0$    | Integer coefficients |       4,653 |  26,416 |           — |
+| 16   | $0$    | Integer-valued       |         960 | 388,120 | 104,207,636 |
+| 16   | $-1/2$ | Integer coefficients |         322 |     931 |       2,545 |
+| 16   | $-1/2$ | Integer-valued       |         480 |  92,260 |  10,958,678 |
+| 32   | $0$    | Integer coefficients |     175,704 |       — |           — |
+| 32   | $-1/2$ | Integer coefficients |       6,160 |  26,736 |      89,535 |
+| 64   | $-1/2$ | Integer coefficients |      98,560 |       — |           — |
 
-Dashes mark scopes above the default work or storage budget. The least axis periods are certified on the full Cartesian tile. Some classes have a shorter diagonal translation as well, as the preview's tile-shape label indicates.
+Dashes mark scopes above the default work or storage budget. Integer-valued sampling supports side 4096, the largest Field size option, at all three configured precisions for both centers and all seven combiners. The direct half-centered minimum-modulus sampler for AND, OR, ADD and ABSDIFF also bypasses the coefficient catalogue limits. The least axis periods are certified on the full Cartesian tile. Some classes have a shorter diagonal translation as well, as the preview's tile-shape label indicates.
 
 An efficient general ranker for the unrestricted union remains open. The finite bound is a termination proof, and repeated class counts over adjacent precisions do not establish saturation. Obtaining smaller sharp bounds, counting overlap across combiners and across feasible multilevel operand assignments, and direct sampling of larger fixed-precision scopes are useful next problems. The checkerboard restrictions require separate period and equivalence arguments.
 

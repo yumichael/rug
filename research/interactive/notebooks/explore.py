@@ -433,8 +433,10 @@ display(odd_odd_view)
 #
 # Use **Full** and **Catalogue** to keep the sampled tile and colors. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. Each sampled field has the requested least periods along both axes. Higher-precision scopes exceeding the exact enumeration budget show an unavailable panel. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
 #
+# The initial page shows 64 draws of half-centered integer-coefficient patterns on $64\times64$ tiles. For larger tiles with all seven combiners checked, choose **Integer valued** in **Polynomial family**. The integer-valued sampler supports both centers and all three extra-bit settings through side 4096.
+#
 # %%
-SYMMETRIC_PRE_SIDE = 8
+SYMMETRIC_PRE_SIDE = 64
 SYMMETRIC_PRE_SEED = 0
 SYMMETRIC_PRE_DRAWS = 64
 SYMMETRIC_PRE_CONCENTRATION = 1.0
@@ -448,7 +450,7 @@ symmetric_pre_view, symmetric_pre_specs = recipe_gallery(
     field_sizes=(SYMMETRIC_PRE_SIDE,),
     selected_samplings=("full",),
     selected_m_selections=("catalogue",),
-    selected_parameters={"extra_pre_bits": (0,)},
+    selected_parameters={"center": ("-1/2",), "extra_pre_bits": (0,)},
     page_size=1,
     grouped_dimensions=4,
     group_wrap_after=16,

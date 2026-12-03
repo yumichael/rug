@@ -52,7 +52,7 @@ def byte_lru(max_entries, max_bytes, measure):
 
 
 def _clmul_table(left, right):
-    values = np.zeros((left.size, right.size), dtype=np.int64)
+    values = np.zeros(np.broadcast_shapes(left.shape, right.shape), dtype=np.int64)
     bits = int(np.bitwise_or.reduce(right, axis=None))
     while bits:
         bit = bits & -bits
@@ -62,9 +62,8 @@ def _clmul_table(left, right):
     return values
 
 
-def combination_table(left, right, combiner):
-    """Index the combined values of two nonnegative 32-bit operand lists."""
-    a, b = left[:, None], right[None, :]
+def combined_pairs(a, b, combiner):
+    """Combine broadcastable arrays of nonnegative 32-bit operands."""
     functions = {
         "and": np.bitwise_and,
         "or": np.bitwise_or,
@@ -72,13 +71,17 @@ def combination_table(left, right, combiner):
         "add": np.add,
     }
     if combiner == "clmul":
-        values = _clmul_table(a, b)
-    elif combiner == "mult":
-        values = a.astype(np.uint64) * b.astype(np.uint64)
-    elif combiner == "absdiff":
-        values = np.abs(a - b)
-    else:
-        values = functions[combiner](a, b)
+        return _clmul_table(a, b)
+    if combiner == "mult":
+        return a.astype(np.uint64) * b.astype(np.uint64)
+    if combiner == "absdiff":
+        return np.abs(a - b)
+    return functions[combiner](a, b)
+
+
+def combination_table(left, right, combiner):
+    """Index the combined values of two nonnegative 32-bit operand lists."""
+    values = combined_pairs(left[:, None], right[None, :], combiner)
     maximum = int(values.max())
     if maximum < min(values.size, 1 << 20):
         # Small output ranges can be indexed directly without sorting pairs.

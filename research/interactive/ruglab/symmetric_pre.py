@@ -2,21 +2,21 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import product
-from math import factorial
+from itertools import islice, permutations, product
+from math import comb, factorial, perm
 from random import Random
 from sys import getsizeof
+from zlib import compress, decompress
 
 import numpy as np
 
 from . import sampler_comparison
 from ._orders.combinatorics import pick
 from ._orders.coordinates import diagonalize, image
-from .indexed import IndexedValues, combination_table
+from .indexed import IndexedValues, combination_table, combined_pairs
 from .odd_odd import raw_weights
 from .sampler_comparison import (
     STRATEGIES,
-    _compact_partition,
     bounded_cache,
     group_levels,
     level_statistics,
@@ -27,9 +27,11 @@ FAMILIES = ("integer_coefficients", "integer_valued")
 SYMMETRIC_STRATEGIES = {
     key: label for key, label in STRATEGIES.items() if key.startswith(("equality_", "order_")) or key == "cell_mass"
 }
-MAX_CELLS = 16_000_000
-MAX_SIGNATURE_BYTES = 48 << 20
+MAX_CELLS = 224_000_000
+MAX_SIGNATURE_BYTES = 96 << 20
 _DIRECT_HALF_COMBINERS = frozenset(("and", "or", "add", "absdiff"))
+_PRODUCTS = ("mult", "clmul")
+_COMPLEMENT_INVARIANT = ("xor", "absdiff")
 
 
 @dataclass(frozen=True)
@@ -102,11 +104,14 @@ def coefficient_space(size, center, modulus):
     return tuple(bits), tuple(generators)
 
 
-def _coefficient_words(generators, bits, modulus):
+def _coefficient_batches(generators, bits, modulus, count):
     matrix = np.asarray(generators, dtype=np.int64)
-    for coefficients in product(*(range(1 << b) for b in bits)):
+    shifts = np.cumsum([0, *bits[:-1]])
+    masks = np.array([(1 << b) - 1 for b in bits], dtype=np.int64)
+    for start in range(0, count, 512):
+        ranks = np.arange(start, min(start + 512, count), dtype=np.int64)[:, None]
         # Machine-word wrap preserves the low bits for these dyadic moduli.
-        yield tuple(map(int, (np.asarray(coefficients) @ matrix) % modulus))
+        yield (((ranks >> shifts) & masks) @ matrix) % modulus
 
 
 def _residue_words(modulus, orbits):
@@ -114,11 +119,23 @@ def _residue_words(modulus, orbits):
 
 
 def _operand_space(size, center, family, modulus):
+    count, batches = _operand_batches(size, center, family, modulus)
+    return count, (tuple(map(int, word)) for batch in batches for word in batch)
+
+
+def _residue_batches(modulus, orbits):
+    words = _residue_words(modulus, orbits)
+    while block := list(islice(words, 512)):
+        yield np.asarray(block, dtype=np.int64)
+
+
+def _operand_batches(size, center, family, modulus):
     orbits = size // 2 + (center == "0")
     if family == "integer_valued":
-        return modulus**orbits, _residue_words(modulus, orbits)
+        return modulus**orbits, _residue_batches(modulus, orbits)
     bits, generators = coefficient_space(size, center, modulus)
-    return 1 << sum(bits), _coefficient_words(generators, bits, modulus)
+    count = 1 << sum(bits)
+    return count, _coefficient_batches(generators, bits, modulus, count)
 
 
 @dataclass(frozen=True)
@@ -128,24 +145,61 @@ class Witness:
     groups: int
 
 
-def _partition_bytes(key, word):
-    # Allow for the dictionary entry, key and witness headers, and operand data.
-    return len(key) + 256 + getsizeof(word) + sum(getsizeof(value) for value in word if value > 256)
+@dataclass(frozen=True, slots=True)
+class _PackedWitness:
+    operands: bytes
+    combiner: str
+    groups: int
 
 
-@bounded_cache(
-    8, lambda pool: sum(_partition_bytes(key, item.operands) for key, item in pool.items()), MAX_SIGNATURE_BYTES
-)
-def partition_pool(size, center, family, modulus, combiners, max_cells):
+@dataclass(frozen=True)
+class _CoefficientCatalogue:
+    partitions: dict[bytes, _PackedWitness]
+    buckets: tuple[tuple[int, tuple[_PackedWitness, ...]], ...]
+    nbytes: int
+
+
+def _partition_key(raw):
+    if len(raw) >= 256:
+        packed = compress(raw, level=1)
+        if len(packed) < len(raw):
+            return b"\x01" + packed
+    return b"\x00" + raw
+
+
+def partition_labels(key, groups):
+    data = decompress(key[1:]) if key[0] else key[1:]
+    return np.frombuffer(data, dtype=np.min_scalar_type(groups - 1))
+
+
+def _active_combiners(combiners):
+    # Operand complement exchanges AND and OR at every fixed modulus.
+    return tuple(c for c in combiners if c != "or" or "and" not in combiners)
+
+
+def _signature_budget_error():
+    return sampler_comparison.ComparisonUnavailable(
+        f"Exact symmetric union exceeds the {MAX_SIGNATURE_BYTES >> 20} MiB partition budget. Choose a smaller scope."
+    )
+
+
+@bounded_cache(8, lambda catalogue: catalogue.nbytes, MAX_SIGNATURE_BYTES)
+def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells):
     """Enumerate the complete fixed-precision union on the reflection triangle."""
     if not 2 <= modulus <= 1 << 32 or modulus & (modulus - 1):
         raise sampler_comparison.ComparisonUnavailable("Choose dyadic pre-precision from 1 to 32 bits.")
-    count, words = _operand_space(size, center, family, modulus)
+    count, batches = _operand_batches(size, center, family, modulus)
     orbits = size // 2 + (center == "0")
     half = size // 2
-    # Operand complement exchanges AND and OR at every fixed modulus.
-    active = tuple(c for c in combiners if c != "or" or "and" not in combiners)
-    if count * (orbits * (orbits + 1) // 2) * len(active) > max_cells:
+    contracted, _ = _operand_batches(half, center, family, modulus)
+    if count == contracted:
+        raise sampler_comparison.ComparisonUnavailable("No polynomial yields the requested least axis periods.")
+    common_parity = center == "-1/2" and family == "integer_coefficients"
+    jobs = tuple(
+        (c, c in _COMPLEMENT_INVARIANT, common_parity and c not in _PRODUCTS) for c in _active_combiners(combiners)
+    )
+    candidates = sum((count - contracted) >> (complement + parity) for _, complement, parity in jobs)
+    if candidates * (orbits * (orbits + 1) // 2) > max_cells:
         raise sampler_comparison.ComparisonUnavailable(
             f"Exact symmetric union exceeds the {max_cells:,}-cell work limit. Choose a smaller side or fewer pre bits."
         )
@@ -153,29 +207,149 @@ def partition_pool(size, center, family, modulus, combiners, max_cells):
     positions = _reflection_indices(size, center)
     result = {}
     retained = 0
-    for word in words:
-        if all(word[a] == word[b] for a, b in zip(positions[:half], positions[half:], strict=True)):
-            continue
-        values, codes = np.unique(np.asarray(word, dtype=np.int64), return_inverse=True)
-        left, right = codes[rows], codes[cols]
-        for combiner in active:
-            # Complement preserves XOR and absolute-difference partitions.
-            if combiner in ("xor", "absdiff") and word[0] >= modulus // 2:
+    operand_dtype = np.min_scalar_type(modulus - 1)
+    for batch in batches:
+        words = batch[np.any(batch[:, positions[:half]] != batch[:, positions[half:]], axis=1)]
+        for combiner, complement, parity in jobs:
+            values = words
+            # A common low bit leaves the five non-product partitions invariant.
+            if parity:
+                values = values[(values[:, 0] & 1) == 0]
+            if complement:
+                values = values[values[:, 0] < modulus // 2]
+            if not len(values):
                 continue
-            table = combination_table(values, values, combiner)
-            groups = len(table.labels)
-            canonical, _ = _compact_partition(table.indices[left, right], groups)
-            key = canonical.tobytes()
-            if key not in result:
-                retained += _partition_bytes(key, word)
-                if retained > MAX_SIGNATURE_BYTES:
-                    raise sampler_comparison.ComparisonUnavailable(
-                        "Exact symmetric union exceeds the 48 MiB partition budget. Choose a smaller scope."
-                    )
-                result[key] = Witness(word, combiner, groups)
+            raw = combined_pairs(values[:, rows], values[:, cols], combiner)
+            canonical, counts = _canonical_tables(raw)
+            for dtype, lower, upper in ((np.uint8, 0, 256), (np.uint16, 256, 65536), (np.uint32, 65536, 1 << 32)):
+                selected = np.flatnonzero((counts > lower) & (counts <= upper))
+                if not len(selected):
+                    continue
+                labels = canonical[selected].astype(dtype)
+                for key_array, index in zip(labels, selected, strict=True):
+                    key = _partition_key(key_array.tobytes())
+                    if key not in result:
+                        word = values[index].astype(operand_dtype).tobytes()
+                        witness = _PackedWitness(word, combiner, int(counts[index]))
+                        # Account for the dictionary entry and bucket reference as well as their objects.
+                        retained += getsizeof(key) + getsizeof(witness) + getsizeof(word) + 72
+                        if retained > MAX_SIGNATURE_BYTES:
+                            raise _signature_budget_error()
+                        result[key] = witness
     if not result:
         raise sampler_comparison.ComparisonUnavailable("No polynomial yields the requested least axis periods.")
-    return result
+    groups = {}
+    for witness in result.values():
+        groups.setdefault(witness.groups, []).append(witness)
+    buckets = tuple((k, tuple(entries)) for k, entries in sorted(groups.items()))
+    return _CoefficientCatalogue(result, buckets, retained)
+
+
+def partition_pool(size, center, family, modulus, combiners, max_cells):
+    return _coefficient_catalogue(size, center, family, modulus, combiners, max_cells).partitions
+
+
+def _canonical_tables(values):
+    """Label each raw pair table in first-occurrence order."""
+    width = values.shape[1]
+    positions = np.arange(width)
+    order = np.argsort(values, axis=1, kind="stable")
+    sorted_values = np.take_along_axis(values, order, axis=1)
+    starts = np.empty(values.shape, dtype=bool)
+    starts[:, 0] = True
+    starts[:, 1:] = sorted_values[:, 1:] != sorted_values[:, :-1]
+    runs = np.maximum.accumulate(np.where(starts, positions, 0), axis=1)
+    first = np.empty_like(order)
+    np.put_along_axis(first, order, np.take_along_axis(order, runs, axis=1), axis=1)
+    labels = np.cumsum(first == positions, axis=1) - 1
+    return np.take_along_axis(labels, first, axis=1), labels[:, -1] + 1
+
+
+def _residue_catalogue_bytes(catalogue):
+    return sum(entries.nbytes for _, buckets in catalogue for _, entries in buckets)
+
+
+@bounded_cache(16, _residue_catalogue_bytes, MAX_SIGNATURE_BYTES)
+def _residue_tables(modulus, max_width, combiners, max_cells):
+    """Complete raw tables over ordered lists of distinct operand values."""
+    active = _active_combiners(combiners)
+    work_per_assignment = 2 * len(active) - sum(c in _COMPLEMENT_INVARIANT for c in active)
+    work = sum(perm(modulus, k) * (k * (k + 1) // 2) for k in range(2, max_width + 1))
+    if work * work_per_assignment // 2 > max_cells:
+        raise sampler_comparison.ComparisonUnavailable(
+            f"Exact symmetric union exceeds the {max_cells:,}-cell work limit. Choose fewer pre bits or combiners."
+        )
+    operands = np.arange(modulus, dtype=np.int64)
+    tables = {c: combination_table(operands, operands, c).indices for c in active}
+    catalogue = []
+    retained = 0
+    for k in range(2, max_width + 1):
+        left, right = np.triu_indices(k)
+        result = {}
+        work_bytes = 0
+        assignments = permutations(range(modulus), k)
+        while block := list(islice(assignments, 1024)):
+            words = np.asarray(block)
+            for code, (combiner, table) in enumerate(tables.items()):
+                # Complement pairs contain exactly one assignment in this half.
+                selected = (
+                    np.flatnonzero(words[:, 0] < modulus // 2)
+                    if combiner in _COMPLEMENT_INVARIANT
+                    else np.arange(len(words))
+                )
+                values = words[selected]
+                canonical, _ = _canonical_tables(table[values[:, left], values[:, right]])
+                for key, index in zip(*np.unique(canonical.astype(np.uint8), axis=0, return_index=True), strict=True):
+                    signature = key.tobytes()
+                    if signature not in result:
+                        witness = bytes((code, *block[selected[index]]))
+                        work_bytes += getsizeof(signature) + getsizeof(witness) + 64
+                        if retained + work_bytes > MAX_SIGNATURE_BYTES:
+                            raise _signature_budget_error()
+                        result[signature] = witness
+        groups = {}
+        for key, witness in result.items():
+            groups.setdefault(max(key) + 1, bytearray()).extend(witness)
+        buckets = tuple(
+            (count, np.frombuffer(packed, dtype=np.uint8).reshape(-1, k + 1))
+            for count, packed in sorted(groups.items())
+        )
+        retained += sum(entries.nbytes for _, entries in buckets)
+        catalogue.append((k, buckets))
+    return tuple(catalogue)
+
+
+def _set_partitions(size, groups):
+    """Number of partitions into a prescribed small number of nonempty blocks."""
+    if groups > size:
+        return 0
+    return sum((-1) ** j * comb(groups, j) * (groups - j) ** size for j in range(groups + 1)) // factorial(groups)
+
+
+def _integer_valued_draw(size, center, modulus, combiners, orders, max_cells, rng):
+    positions = _reflection_indices(size, center).tolist()
+    orbit_count = max(positions) + 1
+    half = size // 2
+    half_orbits = int(_reflection_indices(half, center).max()) + 1
+    pairs = tuple((a, b) for a, b in zip(positions[:half], positions[half:], strict=True) if a != b)
+    choices = []
+    raw_count = 0
+    for width, buckets in _residue_tables(modulus, min(modulus, orbit_count), combiners, max_cells):
+        spatial = _set_partitions(orbit_count, width) - _set_partitions(half_orbits, width)
+        for groups, entries in buckets:
+            count = spatial * len(entries)
+            raw_count += count
+            choices.append(((width, groups, entries), count * (factorial(groups - 1) if orders else 1)))
+    width, groups, entries = pick(rng, choices)
+    code, *operands = map(int, entries[rng.randrange(len(entries))])
+    active = _active_combiners(combiners)
+    while True:
+        labels = [rng.randrange(width) for _ in range(orbit_count)]
+        if len(set(labels)) == width and any(labels[a] != labels[b] for a, b in pairs):
+            break
+    first = {}
+    word = tuple(operands[first.setdefault(label, len(first))] for label in labels)
+    return Witness(word, active[code], groups), raw_count
 
 
 def _binary_draw(size, center, combiners, orders, rng):
@@ -244,6 +418,10 @@ def symmetric_pre_sample(recipe, size):
     rng = Random(f"symmetric-pre:{draw_key}:{orders}")
     if modulus == 2:
         witness, count = _binary_draw(size, recipe.center, recipe.combiners, orders, rng)
+    elif recipe.polynomial_family == "integer_valued" and modulus <= 8:
+        witness, count = _integer_valued_draw(
+            size, recipe.center, modulus, recipe.combiners, orders, recipe.max_cells, rng
+        )
     elif (
         recipe.center == "-1/2"
         and recipe.polynomial_family == "integer_coefficients"
@@ -252,17 +430,15 @@ def symmetric_pre_sample(recipe, size):
     ):
         witness, count = _half_minimum_draw(size, recipe.combiners, orders, rng)
     else:
-        entries = tuple(
-            partition_pool(
-                size, recipe.center, recipe.polynomial_family, modulus, recipe.combiners, recipe.max_cells
-            ).values()
+        catalogue = _coefficient_catalogue(
+            size, recipe.center, recipe.polynomial_family, modulus, recipe.combiners, recipe.max_cells
         )
-        count = len(entries)
-        if orders:
-            weights = raw_weights(tuple(sorted({item.groups for item in entries})))
-            witness = pick(rng, [(item, weights[item.groups]) for item in entries])
-        else:
-            witness = entries[rng.randrange(count)]
+        count = len(catalogue.partitions)
+        weights = raw_weights(tuple(groups for groups, _ in catalogue.buckets)) if orders else {}
+        entries = pick(rng, [(entries, len(entries) * weights.get(groups, 1)) for groups, entries in catalogue.buckets])
+        entry = entries[rng.randrange(len(entries))]
+        word = np.frombuffer(entry.operands, dtype=np.min_scalar_type(modulus - 1))
+        witness = Witness(tuple(map(int, word)), entry.combiner, entry.groups)
     values, codes = np.unique(np.asarray(witness.operands, dtype=np.int64), return_inverse=True)
     table = combination_table(values, values, witness.combiner)
     positions = _reflection_indices(size, recipe.center)

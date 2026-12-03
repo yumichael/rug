@@ -422,6 +422,17 @@ def test_symmetric_pre_gallery_filters_and_recovers_from_unavailable_precision()
     assert next(iter(specs.values())) == spec
 
 
+@pytest.mark.parametrize("center", ["0", "-1/2"])
+def test_symmetric_pre_multilevel_draws_keep_full_large_tiles(center):
+    recipe = exploration.symmetric_pre_catalogue(draws=1).build(center, "integer_valued", 2, "order_equal", 0)
+    field = sample_field(recipe, 128, "full", centered=True)
+    raw = studio.evaluate(field.spec)
+    assert field.spec["K"] == 8
+    assert studio.np.array_equal(raw.values, field.values.expand())
+    assert studio.periods(raw, certified_torus=True) == (128, 128)
+    assert len(studio.np.unique(raw.stages["z0"])) == field.distinct_values
+
+
 def _m_choices(gallery):
     row = next(
         row for row in _filter_rows(gallery) if isinstance(row, widgets.HBox) and row.children[0].value == "M-selection"
