@@ -45,6 +45,7 @@ from .exploration import (
     pre_power_study_recipes,
     sample_field,
     sampler_comparison_catalogue,
+    symmetric_pre_catalogue,
     xor_valuation_catalogue,
 )
 from .operations import steps
@@ -104,6 +105,7 @@ __all__ = [
     "stages",
     "steps",
     "summary",
+    "symmetric_pre_catalogue",
     "symmetries",
     "uniform_xor",
     "widgets",

@@ -384,6 +384,44 @@ def test_odd_odd_gallery_handles_small_size_after_exception_reload(monkeypatch):
     assert specs == initial
 
 
+def test_symmetric_pre_gallery_filters_and_recovers_from_unavailable_precision():
+    view, specs = recipe_gallery(
+        exploration.symmetric_pre_catalogue(draws=1, strategies=("equality_equal",), max_cells=1_000),
+        field_sizes=(8,),
+        selected_combiners=("xor", "absdiff"),
+        selected_samplings=("full",),
+        selected_parameters={"center": ("-1/2",), "polynomial_family": ("integer_valued",), "extra_pre_bits": (0,)},
+        preview_pixels=32,
+    )
+    controls, preview = view.children
+
+    def boxes(rows, label):
+        row = next(row for row in rows if isinstance(row, widgets.HBox) and row.children[0].value == label)
+        return {box.description: box for box in row.children[1:]}
+
+    initial = next(iter(specs.values()))
+    assert initial["symmetric_pre_sample"]["raw_partitions"] == 6
+    combiners = boxes(controls.children, "Combiners (pooled)")
+    combiners["XOR"].value = False
+    spec = next(iter(specs.values()))
+    assert spec["combine"] == "absdiff"
+    assert spec["symmetric_pre_sample"]["raw_partitions"] == 6
+    assert studio.periods(studio.evaluate(spec), certified_torus=True) == (8, 8)
+
+    with patch("ruglab.pager.display"):
+        DisplayFormatter().format(view)
+    hidden = next(control for control in controls.children if isinstance(control, widgets.Accordion)).children[0]
+    precision = boxes(hidden.children, "Extra pre bits")
+    precision["0"].value = False
+    precision["2"].value = True
+    assert not specs
+    assert bytes(preview.value).startswith(b"\x89PNG")
+    assert "1 unavailable" in controls.children[-2].children[-1].value
+    precision["2"].value = False
+    precision["0"].value = True
+    assert next(iter(specs.values())) == spec
+
+
 def _m_choices(gallery):
     row = next(
         row for row in _filter_rows(gallery) if isinstance(row, widgets.HBox) and row.children[0].value == "M-selection"

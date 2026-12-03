@@ -424,3 +424,33 @@ odd_odd_view, odd_odd_specs = recipe_gallery(
     group_wrap_after=16,
 )
 display(odd_odd_view)
+
+
+# %% [markdown]
+# ## Sample symmetric pre-polynomial equality classes
+#
+# Choose center **0** or $-1/2$, a polynomial family, and any subset of the seven **Combiners (pooled)**. Each page uses the deduplicated union across checked combiners for that center, family, and pre-precision. **Extra pre bits** adds bits above the smallest dyadic pre-modulus attaining the requested least axis periods. Zero extra bits for integer-valued polynomials gives the complete binary-operand family. Each larger precision includes the preceding raw partitions by dyadic scaling. The [research report](../../theory/2026-12-02-symmetric-pre-polynomials/report.md) gives the exact scopes and work limits.
+#
+# Use **Full** and **Catalogue** to keep the sampled tile and colors. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. Each sampled field has the requested least periods along both axes. Higher-precision scopes exceeding the exact enumeration budget show an unavailable panel. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
+#
+# %%
+SYMMETRIC_PRE_SIDE = 8
+SYMMETRIC_PRE_SEED = 0
+SYMMETRIC_PRE_DRAWS = 64
+SYMMETRIC_PRE_CONCENTRATION = 1.0
+
+symmetric_pre_view, symmetric_pre_specs = recipe_gallery(
+    symmetric_pre_catalogue(
+        seed=SYMMETRIC_PRE_SEED,
+        draws=SYMMETRIC_PRE_DRAWS,
+        concentration=SYMMETRIC_PRE_CONCENTRATION,
+    ),
+    field_sizes=(SYMMETRIC_PRE_SIDE,),
+    selected_samplings=("full",),
+    selected_m_selections=("catalogue",),
+    selected_parameters={"extra_pre_bits": (0,)},
+    page_size=1,
+    grouped_dimensions=4,
+    group_wrap_after=16,
+)
+display(symmetric_pre_view)

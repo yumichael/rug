@@ -387,7 +387,9 @@ def recipe_gallery(
         name = sampling.replace("_", " ")
         statistics = (
             f"{field.distinct_values:,} values · offset {spec['color_offset']:.3f}"
-            if any(key in spec for key in ("order_sample", "comparison_sample", "odd_odd_sample"))
+            if any(
+                key in spec for key in ("order_sample", "comparison_sample", "odd_odd_sample", "symmetric_pre_sample")
+            )
             else f"{field.zero_fraction:.1%} zero · {field.distinct_values:,} values"
         )
         modulus_label = f"2^{m}" if spec["M"] & (spec["M"] - 1) == 0 else str(spec["M"])
@@ -400,6 +402,10 @@ def recipe_gallery(
         if "odd_odd_sample" in spec:
             info = spec["odd_odd_sample"]
             caption += f"\n{info['source_partitions']:,} source partitions · source {spec['combine'].upper()}"
+            caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
+        if "symmetric_pre_sample" in spec:
+            info = spec["symmetric_pre_sample"]
+            caption += f"\n{info['raw_partitions']:,} raw partitions · source {spec['combine'].upper()}"
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "order_sample" in spec:
             info = spec["order_sample"]
@@ -448,7 +454,9 @@ def recipe_gallery(
                     continue
                 sampling = SAMPLINGS[sampling_index]
                 additional_sampling = ADDITIONAL_SAMPLINGS[additional_index]
-                if isinstance(recipe, (exploration.ComparisonRecipe, exploration.OddOddRecipe)):
+                if isinstance(
+                    recipe, (exploration.ComparisonRecipe, exploration.OddOddRecipe, exploration.SymmetricPreRecipe)
+                ):
                     heading = f"#{number} · {size}x{size}"
                 else:
                     heading = f"#{number} {recipe.combiner.upper()} · {size}x{size}"

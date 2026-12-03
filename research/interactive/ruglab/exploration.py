@@ -27,6 +27,14 @@ from .sampler_comparison import (
 )
 from .sampling import CARTESIAN_PHASES, checkerboard_indices, resample_view
 from .specs import SAMPLINGS
+from .symmetric_pre import (
+    CENTERS,
+    FAMILIES,
+    MAX_CELLS,
+    SYMMETRIC_STRATEGIES,
+    SymmetricPreRecipe,
+    symmetric_pre_sample,
+)
 
 COMBINER_COLORS = {
     "and": "cmr.emergency",
@@ -108,7 +116,15 @@ class CatalogueUnavailable(ValueError):
     """The catalogue has no construction for a requested domain."""
 
 
-type Recipe = PatternRecipe | PostRecipe | PrePowerStudyRecipe | OrderClassRecipe | ComparisonRecipe | OddOddRecipe
+type Recipe = (
+    PatternRecipe
+    | PostRecipe
+    | PrePowerStudyRecipe
+    | OrderClassRecipe
+    | ComparisonRecipe
+    | OddOddRecipe
+    | SymmetricPreRecipe
+)
 
 
 @dataclass(frozen=True)
@@ -248,6 +264,45 @@ def odd_odd_catalogue(*, draws=16, seed=0, concentration=1.0, strategies=tuple(O
     )
 
 
+def symmetric_pre_catalogue(
+    *,
+    draws=16,
+    seed=0,
+    concentration=1.0,
+    strategies=tuple(SYMMETRIC_STRATEGIES),
+    extra_pre_bits=(0, 1, 2),
+    max_cells=MAX_CELLS,
+):
+    """Browse complete raw unions at selected dyadic pre-precisions."""
+    if draws < 1 or max_cells < 1 or not np.isfinite(concentration) or concentration <= 0:
+        raise ValueError("Use positive draws, concentration, and a positive cell-work limit.")
+    if not strategies or set(strategies) - SYMMETRIC_STRATEGIES.keys():
+        raise ValueError("Choose known nonmerging strategies.")
+    if not extra_pre_bits or any(not isinstance(bits, int) or not 0 <= bits < 32 for bits in extra_pre_bits):
+        raise ValueError("Choose pre-precision offsets from 0 to 31.")
+
+    def build(center, polynomial_family, extra_pre_bits, strategy, draw, combiners=ODD_COMBINERS):
+        subset = set(combiners)
+        if not subset or subset.difference(ODD_COMBINERS):
+            raise ValueError("Choose a nonempty subset of the seven symmetric combiners.")
+        ordered = tuple(combiner for combiner in ODD_COMBINERS if combiner in subset)
+        return SymmetricPreRecipe(
+            center, polynomial_family, extra_pre_bits, ordered, strategy, draw, seed, concentration, max_cells
+        )
+
+    return RecipeCatalogue(
+        {
+            "center": CENTERS,
+            "polynomial_family": FAMILIES,
+            "extra_pre_bits": tuple(sorted(set(extra_pre_bits))),
+            "strategy": tuple(strategies),
+            "draw": tuple(range(draws)),
+        },
+        build,
+        combiner_pool=ODD_COMBINERS,
+    )
+
+
 def order_class_catalogue(family="tail", *, seed=0, draws=64, size=64, twists=((), (1,), (3, -2, 1))):
     """Uniform whole-tail or conditional-head order draws, fastest by draw."""
     if family not in ("tail", "head") or draws < 1:
@@ -290,6 +345,12 @@ def recipe_description(recipe, size):
         return f"{recipe.group} · {STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
     if isinstance(recipe, OddOddRecipe):
         return f"{ODD_STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
+    if isinstance(recipe, SymmetricPreRecipe):
+        family = recipe.polynomial_family.replace("_", " ")
+        return (
+            f"Center {recipe.center} · {family} · +{recipe.extra_pre_bits} pre bits · "
+            f"{SYMMETRIC_STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
+        )
     if isinstance(recipe, OrderClassRecipe):
         if recipe.proposal:
             return f"{recipe.candidate_family} · example {recipe.preview_example + 1}"
@@ -802,6 +863,14 @@ def _sample_field(
         raise ValueError("Unknown M-selection: " + str(m_selection))
     if minimum_post_modulus and m_selection != "minimum_period":
         raise ValueError("minimum_post_modulus=True conflicts with the selected M policy")
+    if isinstance(recipe, SymmetricPreRecipe):
+        if sampling != "full" or m_selection != "catalogue":
+            raise PeriodTargetError("Choose Catalogue and full Cartesian sampling for symmetric pre-polynomials.")
+        try:
+            base, outputs, counts, spec = symmetric_pre_sample(recipe, size)
+        except sampler_comparison.ComparisonUnavailable as error:
+            raise PeriodTargetError(str(error)) from error
+        return _finish_field(base, outputs, counts, spec, _repeat_shape(base.indices) or "smaller tile", m_selection)
     if isinstance(recipe, OddOddRecipe):
         if sampling != "odd_odd" or m_selection != "catalogue":
             raise PeriodTargetError("Choose Catalogue and odd-odd sampling for these spatial classes.")
