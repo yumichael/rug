@@ -20,6 +20,8 @@ Write concise, direct statements of intent. Include examples or derived rules wh
 
 Define a shared concept once when several rules apply to the same stable set of cases, then refer to that concept rather than repeating lists that can drift.
 
+Don't copy the Explore notebook's current view settings into Markdown. The user may change which options are selected or how the gallery is laid out without updating the docs.
+
 ## Git
 
 Perform Git mutations only when the user explicitly requests the specific operation. This includes setup scripts that write Git configuration; editing working-tree files does not authorize staging or committing. Read-only Git operations are allowed.
