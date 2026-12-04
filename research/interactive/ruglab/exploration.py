@@ -25,7 +25,7 @@ from .sampler_comparison import (
     comparison_sample,
     power_groups,
 )
-from .sampling import CARTESIAN_PHASES, checkerboard_indices, resample_view
+from .sampling import CARTESIAN_PHASES, checkerboard_indices, doubled_full_view, resample_view
 from .specs import SAMPLINGS
 from .symmetric_pre import (
     CENTERS,
@@ -949,16 +949,34 @@ def sample_field(
 
     centered=True offsets the displayed axes around -size/2 before sampling.
     The original origin, or the nearest selected coordinates, lies at the
-    middle cell. The saved specification records the same offset.
+    middle cell. Doubled full uses the full-grid modulus and rotates and
+    doubles its cells into a crop of the same size.
     """
-    field = _sample_field(recipe, size, sampling, minimum_post_modulus=minimum_post_modulus, m_selection=m_selection)
-    if not centered:
+    base_sampling = "full" if sampling == "doubled_full" else sampling
+    field = _sample_field(
+        recipe, size, base_sampling, minimum_post_modulus=minimum_post_modulus, m_selection=m_selection
+    )
+    if not centered and sampling == base_sampling:
         return field
-    half = size // 2
-    row_offset = 1 if sampling == "checkerboard_opposite" else 0
-    indices = np.roll(field.values.indices, (half - row_offset, half), axis=(0, 1))
-    spec = {
-        **field.spec,
-        "origin": [-half, -half + row_offset],
-    }
-    return SampledField(IndexedValues(field.values.labels, indices), spec, field.repeat_shape, field.zero_fraction)
+    indices = field.values.indices
+    spec = dict(field.spec)
+    repeat = field.repeat_shape
+    if centered:
+        half = size // 2
+        row_offset = 1 if sampling == "checkerboard_opposite" else 0
+        indices = np.roll(indices, (half - row_offset, half), axis=(0, 1))
+        spec["origin"] = [-half, -half + row_offset]
+    if sampling == "doubled_full":
+        indices = doubled_full_view(indices, spec.get("origin", (0, 0)))
+        spec["sampling"] = sampling
+        labels = field.values.labels
+        counts = np.zeros(len(labels), dtype=np.int64)
+        for start in range(0, size, _BLOCK_ROWS):
+            counts += np.bincount(indices[start : start + _BLOCK_ROWS].ravel(), minlength=len(labels))
+        active = counts != 0
+        if not np.all(active):
+            remap = np.maximum(np.cumsum(active) - 1, 0).astype(np.min_scalar_type(active.sum() - 1))
+            indices = remap[indices]
+        zero_fraction = int(counts[labels == 0].sum()) / indices.size
+        return SampledField(IndexedValues(labels[active], indices), spec, "crop", zero_fraction)
+    return SampledField(IndexedValues(field.values.labels, indices), spec, repeat, field.zero_fraction)

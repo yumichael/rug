@@ -17,6 +17,11 @@ def checkerboard_indices(x, y, sampling, *, axis="horizontal"):
     return x + y + phase, x - y
 
 
+def _doubled_full_indices(x, y):
+    # Each source point occupies (u+v, v-u) and the cell to its right.
+    return (x - y) // 2, (x + y) // 2
+
+
 def coordinates(shape, sampling="full", origin=(0, 0), *, checkerboard_axis="horizontal"):
     """Map displayed columns and rows to unsampled operand indices."""
     if sampling not in SAMPLINGS:
@@ -26,6 +31,8 @@ def coordinates(shape, sampling="full", origin=(0, 0), *, checkerboard_axis="hor
     i, j = i + origin[0], j + origin[1]
     if sampling == "full":
         return i, j
+    if sampling == "doubled_full":
+        return _doubled_full_indices(i, j)
     if sampling == "doubled_checkerboard_opposite":
         return i + ((i + j) % 2 == 0), j
     if sampling.startswith("checkerboard"):
@@ -34,10 +41,27 @@ def coordinates(shape, sampling="full", origin=(0, 0), *, checkerboard_axis="hor
     return 2 * i + ex, 2 * j + ey
 
 
+def doubled_full_view(values, origin):
+    """Rotate and double a full-grid torus, keeping the output window's size."""
+    height, width = values.shape[:2]
+    x0, y0 = origin
+    x = np.arange(width)[None, :] + x0
+    out = np.empty_like(values)
+    for start in range(0, height, 128):
+        stop = min(start + 128, height)
+        y = np.arange(start, stop)[:, None] + y0
+        a, b = _doubled_full_indices(x, y)
+        out[start:stop] = values[(b - y0) % height, (a - x0) % width]
+    return out
+
+
 def resample_view(values, sampling="full"):
     """Resample a finished view, using its top left as the parity origin."""
     if sampling == "full":
         return values
+    if sampling == "doubled_full":
+        height, width = values.shape[:2]
+        return doubled_full_view(values, (-(width // 2), -(height // 2)))
     if sampling in CARTESIAN_PHASES:
         x, y = CARTESIAN_PHASES[sampling]
         return values[y::2, x::2]

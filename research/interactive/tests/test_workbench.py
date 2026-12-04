@@ -257,8 +257,10 @@ def test_pre_power_study_combiners_match_exact_evaluation(combiner, sampling):
     assert np.array_equal(field.result.values, exact.values)
     assert field.distinct_values == len(set(exact.values.flat))
     assert field.zero_fraction == np.count_nonzero(exact.values == 0) / exact.values.size
-    larger = evaluate({**field.spec, "shape": [16, 16]})
-    assert np.array_equal(larger.values, np.tile(exact.values, (2, 2)))
+    side = 16 if sampling == "doubled_full" else 8
+    larger = evaluate({**field.spec, "shape": [2 * side, 2 * side]})
+    assert np.array_equal(larger.values[:8, :8], exact.values)
+    assert np.array_equal(larger.values, np.tile(larger.values[:side, :side], (2, 2)))
 
 
 def test_pre_power_catalogue_groups_sweeps_in_combiner_order():
@@ -277,7 +279,8 @@ def test_pre_power_catalogue_groups_sweeps_in_combiner_order():
 @pytest.mark.parametrize("sampling", SAMPLINGS)
 def test_pre_power_combiners_minimum_modulus(combiner, sampling):
     recipe = PrePowerStudyRecipe(4, 13, 7, combiner)
-    original = sample_field(recipe, 8, sampling)
+    source_sampling = "full" if sampling == "doubled_full" else sampling
+    original = sample_field(recipe, 8, source_sampling)
     try:
         field = sample_field(recipe, 8, sampling, minimum_post_modulus=True)
     except PeriodTargetError:
@@ -285,8 +288,12 @@ def test_pre_power_combiners_minimum_modulus(combiner, sampling):
         return
     exact = evaluate(field.spec)
     assert np.array_equal(field.result.values, exact.values)
+    if sampling == "doubled_full":
+        full = sample_field(recipe, 8, "full", minimum_post_modulus=True)
+        assert field.spec["M"] == full.spec["M"]
+        exact = full.result
     assert periods(exact, certified_torus=True) == (8, 8)
-    smaller = evaluate({**field.spec, "M": field.spec["M"] // 2})
+    smaller = evaluate({**exact.spec, "M": field.spec["M"] // 2})
     assert periods(smaller, certified_torus=True) != (8, 8)
 
 
@@ -379,6 +386,7 @@ def test_strip_preview_matches_full_bilinear_resize():
 @pytest.mark.parametrize(
     "sampling,expected",
     [
+        ("doubled_full", [[2, 2, 7, 7], [1, 6, 6, 11], [5, 5, 10, 10], [4, 9, 9, 14]]),
         ("checkerboard_same", [[8, 5], [13, 10]]),
         ("checkerboard_opposite", [[4, 1], [9, 6]]),
         ("doubled_checkerboard_opposite", [[1, 1, 3, 3], [4, 6, 6, 4], [9, 9, 11, 11], [12, 14, 14, 12]]),
@@ -389,6 +397,25 @@ def test_strip_preview_matches_full_bilinear_resize():
 def test_additional_sampling_selects_finished_cells(sampling, expected):
     values = np.arange(16).reshape(4, 4)
     assert resample_view(values, sampling).tolist() == expected
+
+
+def test_doubled_full_matches_doubled_checkerboard_rotation_and_phase():
+    size = 8
+    labels = np.arange(size * size).reshape(size, size)
+    origin = (-4, -4)
+    x, y = coordinates(labels.shape, "checkerboard_opposite", (-4, -3), checkerboard_axis="vertical")
+    checker = labels[y.astype(int) % size, x.astype(int) % size]
+    x, y = coordinates(labels.shape, "doubled_checkerboard_opposite", origin)
+    expected = labels[y.astype(int) % size, x.astype(int) % size]
+    assert np.array_equal(resample_view(checker, "doubled_full"), expected)
+
+
+def test_doubled_full_minimum_modulus_checks_the_complete_torus():
+    spec = {"n": 8, "sampling": "doubled_full", "K": 8, "M": 8, "combine": "or"}
+    assert evaluate(spec).values.shape == (8, 8)
+    assert minimum_post_modulus(spec, (16, 16)) == 8
+    whole = evaluate({**spec, "shape": [16, 16]})
+    assert periods(whole, certified_torus=True) == (16, 16)
 
 
 @pytest.mark.parametrize("n", [8, 16, 32])
@@ -588,6 +615,15 @@ def test_centered_fields_match_saved_coordinates_and_preserve_statistics(recipe,
         "origin": [-4, -4 + row_offset],
     }
     assert np.array_equal(field.result.values, evaluate(field.spec).values)
+    if sampling == "doubled_full":
+        full = sample_field(recipe, 8, "full", m_selection=policy, centered=True)
+        expected = resample_view(full.result.values, sampling)
+        assert np.array_equal(field.result.values, expected)
+        assert field.spec["K"] == full.spec["K"]
+        assert field.spec["M"] == full.spec["M"]
+        assert field.zero_fraction == np.count_nonzero(expected == 0) / expected.size
+        assert field.distinct_values == len(set(expected.flat))
+        return
     assert np.array_equal(field.result.values, np.roll(corner.result.values, (4 - row_offset, 4), axis=(0, 1)))
     assert field.zero_fraction == corner.zero_fraction
     assert field.repeat_shape == corner.repeat_shape
@@ -598,6 +634,7 @@ def test_centered_fields_match_saved_coordinates_and_preserve_statistics(recipe,
     "sampling,nearest",
     [
         ("full", (0, 0)),
+        ("doubled_full", (0, 0)),
         ("checkerboard_same", (0, 0)),
         ("checkerboard_opposite", (1, 0)),
         ("doubled_checkerboard_opposite", (1, 0)),
@@ -611,7 +648,7 @@ def test_centered_sampling_places_original_origin_near_middle(sampling, nearest)
     origin = (-4, -3) if sampling == "checkerboard_opposite" else (-4, -4)
     x, y = coordinates((8, 8), sampling, origin, checkerboard_axis="vertical")
     assert (x[4, 4], y[4, 4]) == nearest
-    full_side = 8 if sampling in ("full", "doubled_checkerboard_opposite") else 16
+    full_side = 8 if sampling in ("full", "doubled_full", "doubled_checkerboard_opposite") else 16
     assert x.min() >= -full_side // 2
     assert y.min() >= -full_side // 2
     # Doubling may read the next periodic neighbour at the right boundary.

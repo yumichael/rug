@@ -8,12 +8,12 @@ from .specs import resolve
 
 
 def family_pre_modulus(q, R, combiner, *, sampling="full"):
-    """Return the common family minimum on the full grid or opposite-parity checkerboard."""
+    """Return the family minimum, with R the source side for doubled full."""
     if q < 2 or q % 2 or R < 8 or R & (R - 1):
         raise ValueError("Use even q>=2 and dyadic R>=8")
     if combiner not in ("or", "xor", "add", "absdiff", "mult", "clmul", "and"):
         raise ValueError("No proved family rule for this combiner")
-    if sampling == "full":
+    if sampling in ("full", "doubled_full"):
         return R * (q & -q)
     if sampling != "checkerboard_opposite":
         raise ValueError("Use the full grid or opposite-parity checkerboard for this family rule")
@@ -62,7 +62,8 @@ def _shift_depth(table, shift, axis, power):
 def minimum_post_modulus(spec, target, power=1, max_cells=262144):
     s = resolve(spec)
     K = s["K"]
-    if max_cells < K * K:
+    side = 2 * K if s["sampling"] == "doubled_full" else K
+    if max_cells < side * side:
         raise ValueError("Full-torus check exceeds max_cells; use an analytical rule or explicitly raise the limit")
     if isinstance(s["combine"], list) or "expression" in s:
         raise ValueError("This helper handles one basic combiner and one post-power")
@@ -71,7 +72,7 @@ def minimum_post_modulus(spec, target, power=1, max_cells=262144):
     targets = (target, target) if isinstance(target, int) else tuple(target)
     if any(R < 1 or R & (R - 1) for R in targets):
         raise ValueError("Targets must be positive powers of two")
-    r = evaluate({**s, "shape": [K, K], "post": [], "M": 1})
+    r = evaluate({**s, "shape": [side, side], "post": [], "M": 1})
     # Targets are in x, y order. Transpose the row-major grid to match.
     table = r.stages["z0"].T.tolist()
     lower, upper = 1, math.inf

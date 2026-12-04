@@ -4,6 +4,7 @@ from copy import deepcopy
 
 SAMPLINGS = (
     "full",
+    "doubled_full",
     "checkerboard_same",
     "doubled_checkerboard_opposite",
     "checkerboard_opposite",
