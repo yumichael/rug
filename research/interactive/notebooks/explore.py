@@ -429,11 +429,11 @@ display(odd_odd_view)
 # %% [markdown]
 # ## Sample symmetric pre-polynomial equality classes
 #
-# Choose center **0** or $-1/2$, a polynomial family, and any subset of the seven **Combiners (pooled)**. Each page uses the deduplicated union across checked combiners for that center, family, and pre-precision. **Extra pre bits** adds bits above the smallest dyadic pre-modulus attaining the requested least axis periods. Zero extra bits for integer-valued polynomials gives the complete binary-operand family. Each larger precision includes the preceding raw partitions by dyadic scaling. The [research report](../../theory/2026-12-02-symmetric-pre-polynomials/report.md) gives the exact scopes and work limits.
+# Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Choose a polynomial family and any subset of the seven **Combiners (pooled)**. Each page uses the deduplicated union for those settings. **Extra pre bits** adds bits above the smallest dyadic pre-modulus attaining the requested least axis periods. The [research report](../../theory/2026-12-02-symmetric-pre-polynomials/report.md#split-vertical-zero-and-horizontal-half-center) gives the split-period rules and exact sampler scopes.
 #
 # Use **Full** and **Catalogue** to keep the sampled tile and colors. **Doubled full** shows a rotated, doubled square crop of the same draw. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. Each sampled full field has the requested least periods along both axes. Higher-precision scopes exceeding the exact enumeration budget show an unavailable panel. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
 #
-# The initial page shows 64 draws of half-centered integer-coefficient patterns on $64\times64$ tiles. For larger tiles with all seven combiners checked, choose **Integer valued** in **Polynomial family**. The integer-valued sampler supports both centers and all three extra-bit settings through side 4096.
+# The initial page shows 64 half-centered integer-coefficient draws on $64\times64$ tiles. Split integer-valued sampling supports sides through 4096 with zero or one extra pre bit and all seven combiners. At two extra bits, the same size range is available for XOR alone. Use **Full** to display the split centers on their named axes.
 #
 # %%
 SYMMETRIC_PRE_SIDE = 64

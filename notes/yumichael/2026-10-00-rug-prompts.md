@@ -360,3 +360,21 @@ Begin with identity pre-twist and a single post-power with an odd post-multiplie
 ---
 
 We have uniform equality-class and order-class samplers for the "head" and "tail" as in the last cell of the explore notebook. I am happy with the set of algorithms that eventually chooses a [0, 1) value for each equality-class to draw a pattern (this includes not only equality-class uniform samplers but also order-class weight based samplers). But I know that pursuing the theory may reveal alternative ways of sampling, which I can also accept to include. I want to do the same for odd-odd sampling with AND OR XOR ADD ABSDIFF MULT CLMUL. I want both drawing to be limited to one combiner or to the union of the combiners with deduping. Can you come up with theory and a new notebook cell that like the last cell lets me see samples from the odd-odd sampling for the asked-for combiners?
+
+---
+
+Research pattern sampling using arbitrary symmetric integer-coefficient and integer-valued pre-polynomials centered on 0 and −1/2, with all seven existing combiners.
+
+Derive appropriate minimum pre-moduli, finite parameterizations, and uniform samplers over distinct raw equality partitions. Investigate equivalences with existing pattern families and avoid unnecessary parameter redundancy. Preserve exact requested tile periods and do not introduce post-operation equality mergers.
+
+Add an interactive gallery cell to `research/interactive/notebooks/explore.py`, following the last two sampler galleries, supporting pooled combiner selection, both symmetry centers, polynomial families, and the existing level-assignment strategies.
+
+Document the mathematical results, computational limits, and any unresolved sampling problems.
+
+---
+
+Add a "doubled full" sampling (I mean sampling the grid) strategy. It should work exactly the same way to "full" as "doubled checkerboard opposite" works to "checkerboard opposite".
+
+---
+
+Add to the symmetric pre-polynomial feature a split 0-centered -1/2-centered pre-polynomial family, displayed with vertical axis being 0-centered and horizontal axis being -1/2-centered. Do necessary research and update the existing notebook cell gallery. Make sure you can support nontrivial domain sizes.

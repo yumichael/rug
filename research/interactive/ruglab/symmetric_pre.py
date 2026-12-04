@@ -23,6 +23,9 @@ from .sampler_comparison import (
 )
 
 CENTERS = ("0", "-1/2")
+SPLIT_CENTER = "split"
+CENTER_OPTIONS = (*CENTERS, SPLIT_CENTER)
+CENTER_LABELS = {SPLIT_CENTER: "Split (vertical 0, horizontal -1/2)"}
 FAMILIES = ("integer_coefficients", "integer_valued")
 SYMMETRIC_STRATEGIES = {
     key: label for key, label in STRATEGIES.items() if key.startswith(("equality_", "order_")) or key == "cell_mass"
@@ -49,13 +52,13 @@ class SymmetricPreRecipe:
 
 def minimum_pre_modulus(size, center, family):
     """Smallest dyadic modulus attaining the requested Cartesian axis periods."""
-    if size < 2 or size & (size - 1) or center not in CENTERS or family not in FAMILIES:
+    if size < 2 or size & (size - 1) or center not in CENTER_OPTIONS or family not in FAMILIES:
         raise ValueError("Choose a dyadic side of at least 2 and a known center and polynomial family.")
-    if size == 2 and center == "-1/2":
+    if size == 2 and center != "0":
         raise sampler_comparison.ComparisonUnavailable("Reflection about -1/2 rules out least period 2.")
     if family == "integer_valued" or size == 2:
         return 2
-    return 2 * size if center == "0" else size
+    return size if center == "-1/2" else 2 * size
 
 
 def _reflection_indices(size, center):
@@ -408,13 +411,14 @@ def _half_minimum_draw(size, combiners, orders, rng):
 
 
 def symmetric_pre_sample(recipe, size):
+    if recipe.center == SPLIT_CENTER:
+        from .symmetric_split import split_pre_sample
+
+        return split_pre_sample(recipe, size)
     minimum = minimum_pre_modulus(size, recipe.center, recipe.polynomial_family)
     modulus = minimum << recipe.extra_pre_bits
-    scope = f"{recipe.center}:{recipe.polynomial_family}:{modulus}:{recipe.combiners}"
-    # Share an equality draw across spacing strategies. Order draws use a
-    # distinct stream with the factorial weighting appropriate to that space.
     orders = recipe.strategy.startswith("order_")
-    draw_key = f"{recipe.seed}:{size}:{scope}:{recipe.draw}"
+    draw_key = _draw_key(recipe, size, modulus)
     rng = Random(f"symmetric-pre:{draw_key}:{orders}")
     if modulus == 2:
         witness, count = _binary_draw(size, recipe.center, recipe.combiners, orders, rng)
@@ -439,14 +443,28 @@ def symmetric_pre_sample(recipe, size):
         entry = entries[rng.randrange(len(entries))]
         word = np.frombuffer(entry.operands, dtype=np.min_scalar_type(modulus - 1))
         witness = Witness(tuple(map(int, word)), entry.combiner, entry.groups)
-    values, codes = np.unique(np.asarray(witness.operands, dtype=np.int64), return_inverse=True)
-    table = combination_table(values, values, witness.combiner)
     positions = _reflection_indices(size, recipe.center)
-    coordinates = codes[positions]
-    indices = table.indices[coordinates[:, None], coordinates]
-    populations = np.bincount(coordinates)
+    operands = np.asarray(witness.operands, dtype=np.int64)[positions]
+    return _sample_from_operands(recipe, size, modulus, minimum, draw_key, witness.combiner, count, operands, operands)
+
+
+def _draw_key(recipe, size, modulus):
+    # Share equality draws across spacing strategies.
+    scope = f"{recipe.center}:{recipe.polynomial_family}:{modulus}:{recipe.combiners}"
+    return f"{recipe.seed}:{size}:{scope}:{recipe.draw}"
+
+
+def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, count, vertical, horizontal):
+    rows, row_codes = np.unique(vertical, return_inverse=True)
+    if vertical is horizontal:
+        cols, col_codes = rows, row_codes
+    else:
+        cols, col_codes = np.unique(horizontal, return_inverse=True)
+    table = combination_table(rows, cols, combiner)
+    indices = table.indices[row_codes[:, None], col_codes]
+    populations = np.multiply.outer(np.bincount(row_codes), np.bincount(col_codes))
     counts = np.zeros(len(table.labels), dtype=np.int64)
-    np.add.at(counts, table.indices.ravel(), np.multiply.outer(populations, populations).ravel())
+    np.add.at(counts, table.indices.ravel(), populations.ravel())
     levels, color_modulus = group_levels(
         recipe.strategy, counts, Random(f"symmetric-levels:{draw_key}"), recipe.concentration
     )
@@ -456,8 +474,7 @@ def symmetric_pre_sample(recipe, size):
         "n": size,
         "K": modulus,
         "M": color_modulus,
-        "pre": [["mod", size], ["lookup", {str(x): hex(witness.operands[i]) for x, i in enumerate(positions)}]],
-        "combine": witness.combiner,
+        "combine": combiner,
         "sampling": "full",
         "post": [["lookup", {str(z): hex(int(value)) for z, value in zip(table.labels, levels, strict=True)}]],
         "color": "cmr.emergency",
@@ -473,4 +490,13 @@ def symmetric_pre_sample(recipe, size):
             **level_statistics(levels, counts, color_modulus, offset),
         },
     }
+    if vertical is horizontal:
+        spec["pre"] = _operand_lookup(size, vertical)
+    else:
+        spec["pre_axes"] = {"x": _operand_lookup(size, horizontal), "y": _operand_lookup(size, vertical)}
+        spec["symmetric_pre_sample"]["axis_centers"] = {"x": "-1/2", "y": "0"}
     return IndexedValues(table.labels, indices), levels, counts, spec
+
+
+def _operand_lookup(size, values):
+    return [["mod", size], ["lookup", {str(i): hex(int(value)) for i, value in enumerate(values)}]]

@@ -39,6 +39,9 @@ def resolve(spec):
     s.setdefault("K", n)
     s.setdefault("M", n)
     s.setdefault("pre", [])
+    axes = s.get("pre_axes", {})
+    if not isinstance(axes, dict) or axes.keys() - {"x", "y"}:
+        raise ValueError("pre_axes must map x or y to pre-operation lists.")
     s.setdefault("post", [])
     s.setdefault("combine", "xor")
     if s["sampling"] not in SAMPLINGS:

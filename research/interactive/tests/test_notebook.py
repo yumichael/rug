@@ -433,6 +433,29 @@ def test_symmetric_pre_multilevel_draws_keep_full_large_tiles(center):
     assert len(studio.np.unique(raw.stages["z0"])) == field.distinct_values
 
 
+@pytest.mark.parametrize(
+    ("size", "family", "extra_bits", "modulus"),
+    [(8, "integer_coefficients", 0, 16), (128, "integer_valued", 1, 4)],
+)
+def test_split_symmetric_pre_keeps_independent_axis_centers(size, family, extra_bits, modulus):
+    recipe = exploration.symmetric_pre_catalogue(draws=1).build("split", family, extra_bits, "order_equal", 0)
+    field = sample_field(recipe, size, "full", centered=True)
+    native = studio.evaluate(field.spec)
+    x = native.stages["A"]
+    y = native.stages["B"]
+    assert field.spec["K"] == modulus
+    assert field.spec["symmetric_pre_sample"]["axis_centers"] == {"x": "-1/2", "y": "0"}
+    assert studio.np.array_equal(x, x[:, ::-1])
+    assert studio.np.array_equal(y, y[(-studio.np.arange(size)) % size])
+    assert studio.np.array_equal(native.values, field.values.expand())
+    assert studio.periods(native, certified_torus=True) == (size, size)
+    assert len(studio.np.unique(native.stages["z0"])) == field.distinct_values
+
+    doubled = sample_field(recipe, size, "doubled_full", centered=True)
+    assert studio.np.array_equal(doubled.values.expand(), studio.evaluate(doubled.spec).values)
+    assert doubled.spec["pre_axes"] == field.spec["pre_axes"]
+
+
 def _m_choices(gallery):
     row = next(
         row for row in _filter_rows(gallery) if isinstance(row, widgets.HBox) and row.children[0].value == "M-selection"

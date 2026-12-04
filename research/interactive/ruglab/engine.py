@@ -36,8 +36,9 @@ def _basic(key):
     s = json.loads(key)
     a, b = coordinates(s["shape"], s["sampling"], s["origin"], checkerboard_axis=s["checkerboard_axis"])
     width = (s["K"] - 1).bit_length()
-    A = steps(a, s["pre"], modulus=s["K"], width=width)
-    B = steps(b, s["pre"], modulus=s["K"], width=width)
+    pre_axes = s.get("pre_axes", {})
+    A = steps(a, pre_axes.get("x", s["pre"]), modulus=s["K"], width=width)
+    B = steps(b, pre_axes.get("y", s["pre"]), modulus=s["K"], width=width)
     names = s["combine"] if isinstance(s["combine"], list) else [s["combine"]]
     stages = {"A": A, "B": B}
     for i, name in enumerate(names):
@@ -50,6 +51,8 @@ def _basic(key):
 def evaluate(spec):
     s = resolve(spec)
     base = {k: s[k] for k in ("shape", "origin", "sampling", "K", "pre", "combine")}
+    if "pre_axes" in s:
+        base["pre_axes"] = s["pre_axes"]
     base["checkerboard_axis"] = s.get("checkerboard_axis", "horizontal")
     stages = _basic(json.dumps(base, sort_keys=True))
     z = stages["z0"]

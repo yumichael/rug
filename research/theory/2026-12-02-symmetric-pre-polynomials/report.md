@@ -77,7 +77,7 @@ The mixed-radix integer-coefficient coordinates give a uniform word. Half the wo
 
 ### Levels and circular orders
 
-A partition with $k$ groups admits $(k-1)!$ circular orders. The order strategies weight partitions accordingly and choose a uniform group permutation or random exchangeable levels. The equality strategies keep the weight at one when they change spacing. All placements are injective. The notebook starts at side 64, center $-1/2$, and minimum integer-coefficient precision, with 64 draws per page in four rows of 16. It draws with replacement, uses `cmr.emergency` with independent rotation, and centers original coordinate $(0,0)$. The saved specifications use the selected combiner on an exact periodic operand lookup, followed by an injective raw-label lookup for colors, with level zero assigned to the group containing $(0,0)$.
+A partition with $k$ groups admits $(k-1)!$ circular orders. The order strategies weight partitions accordingly and choose a uniform group permutation or random exchangeable levels. The equality strategies keep the weight at one when they change spacing. All placements are injective. The notebook draws with replacement, uses `cmr.emergency` with independent rotation, and centers original coordinate $(0,0)$. The saved specifications use the selected combiner on exact periodic operand lookups, followed by an injective raw-label lookup for colors, with level zero assigned to the group containing $(0,0)$.
 
 ## Equivalences and all pre-precisions
 
@@ -131,4 +131,54 @@ Run [verify.py](verify.py) to reproduce the bounded checks and class counts.
 
 ```sh
 MPLCONFIGDIR=/private/tmp/rug-symmetric-mpl research/interactive/.venv/bin/python research/theory/2026-12-02-symmetric-pre-polynomials/verify.py
+```
+
+## Split vertical zero and horizontal half center
+
+The split family uses independent polynomials $P(y)=P(-y)$ and $Q(x)=Q(-1-x)$ at a shared dyadic pre-modulus $K$. Both operands belong to the selected coefficient family. Under **Full** sampling, displayed rows are indexed by $y$ and columns by $x$. Thus the $y$-axis pattern is centered at $0$ and the $x$-axis pattern at $-1/2$. The axis orientation refers to the Cartesian view. The **Doubled full** crop applies its usual rotation to that view.
+
+### Minimum K and exact periods
+
+A period of an individual operand is also a period of the output along that axis. The reverse implication can fail when the operand supports differ. AND can hide bits that are absent from the other support, OR can hide bits common to it, and ABSDIFF can identify two codes symmetric about a fixed opposite operand. The exact criterion tests whether any raw row changes under the vertical half-shift, and whether any raw column changes under the horizontal half-shift. This suffices because both operand periods divide the dyadic side $N$. In particular, one cannot independently filter the operands for least period $N$ and assume every pair of filtered words is valid.
+
+The half-centered axis rules out side 2. For $N\ge4$, the integer-coefficient minimum is $K=2N$. Below this, every even vertical polynomial has period less than $N$, by the zero-center argument above. At $2N$, use $P(y)=y^2$ and $Q(x)=2x(x+1)$. Each half-shift toggles the top bit for at least one input, and each operand support includes zero and a value with the top bit set. These values expose the change for AND and OR. Fixing any opposite operand suffices for XOR and ADD, fixing zero suffices for ABSDIFF, and fixing a nonzero operand suffices for either product. For integer-valued polynomials, the minimum is $K=2$. Each axis can realize a binary word of exact period $N$, and the full two-by-two table of each combiner has distinct rows and columns.
+
+Clearing both polynomials' denominators with a common factor, then shifting both operand codes as in the shared-center proof, gives the same unrestricted raw supports for the two coefficient families. The split and shared-center supports are disjoint at exact period $N>1$ in fixed coordinates. A field common to both would have both reflection centers along at least one axis. Composing those two reflections gives a one-cell period.
+
+### Integer-valued sampler
+
+Take the equivalence of identical rows of the raw field and, independently, the equivalence of identical columns. A partition of cell labels determines both equivalences. Give the resulting row and column classes their first-occurrence labels on reflection representatives. Their quotient is a rectangular equality table with no identical rows and no identical columns.
+
+Every effective row or column can be represented by one actual operand code. Restricting to one representative per class on the opposite axis preserves all equality tests, since every removed column or row has an identical retained copy. Conversely, every such rectangular table on injective operand lists lifts to every pair of spatial partitions with those class counts by assigning each class its chosen code. The integer-valued orbit lift realizes the two words independently. This establishes a bijection between spatial row and column partitions with a reduced table and full spatial raw partitions.
+
+Write $q_y=N/2+1$ and $q_x=N/2$ for the orbit counts. Let $q_y'$ and $q_x'$ be the respective counts after identifying the half-shift pairs. If a reduced table of shape $r\times c$ has $g$ raw groups, its contribution to the raw field count is
+
+$$
+[S(q_y,r)-S(q_y',r)]\,[S(q_x,c)-S(q_x',c)].
+$$
+
+The sampler pools and deduplicates the reduced tables at fixed $K$, chooses one with that weight, and samples each spatial partition uniformly by drawing labels with all classes represented and rejecting a lost half-shift. The order modes multiply the contribution by $(g-1)!$. The enumeration depends on $K$ and the table sizes, so it is independent of $N$ once both axes have at least $K$ orbits.
+
+At $K=2$, with all seven combiners checked, there are seven reduced tables for every pair of spatial bipartitions. AND, OR and either product can single out any of the four corners. XOR and ABSDIFF give the same two diagonal groups. ADD can merge either diagonal while distinguishing the two remaining cells.
+
+For XOR, translate each code list independently so its first entry is zero. As the remaining entries are visited in row-list then column-list order, the first linearly independent code is sent to bit 0, the next to bit 1, and so on by a common invertible binary linear transformation. Earlier span elements keep their coordinates in that successive basis. This selects one code-list pair per linear orbit. Deduplicating after the reduction is still necessary because two linear orbits can give the same rectangular partition. This makes the complete three-bit XOR scope feasible at large sides.
+
+### Integer-coefficient catalogue
+
+Form the independent dyadic coefficient spaces for the two orbit words, impose period $N$ on both, and enumerate the rectangle of all representative pairs. Test both half-shifts on the raw rectangle, then deduplicate first-occurrence labels across the checked combiners. The enumeration retains the whole coefficient family at each supported precision.
+
+At $K\ge2N$, the horizontal word is constant modulo four. In fact, modulo $2N$ the shift $N$ changes $x(x+1)$ by $N$ and preserves its higher powers, since $x(x+1)$ is even. Periodicity forces the linear coefficient to be even. The low two bits of the vertical word depend only on parity, since $y^2$ is zero or one modulo four. The vertical low residues can be changed separately within their four-value blocks using an integer polynomial parity indicator. The horizontal common residue can be changed by a constant. These modifications preserve the individual half-shift tests because a half-shift preserves parity.
+
+For AND, OR, XOR and ADD, the low bits contribute either a constant label or a separation of vertical parities, independent of the column. The equality partition of the high bits together with this distinction fully determines the raw partition. For ADD the horizontal low bits can be set to zero to avoid carries. An original carry is constant within each vertical parity, and parities are compared only when their vertical low residues agree. Thus only two low-bit choices need enumeration for each of these four combiners. XOR allows each operand to flip its top bit independently. ADD allows simultaneous reversal of both high-code ranges while retaining the selected low-bit relations. For ABSDIFF, complementing both full operands preserves every distance. The catalogue assigns every retained spatial key weight one, or factorial weight in the order modes.
+
+### Gallery sizes and verification
+
+The opening page uses side 64, the shared center $-1/2$, and 64 draws in four rows of 16. To browse split draws at that size with all seven combiners, select **Split**, **Integer valued**, and one extra pre bit for $K=4$. Saved split specifications record independent pre-operation lists for the horizontal and vertical operands and retain the exact attained raw groups through an injective level lookup.
+
+The split integer-valued catalogue supports both $K=2$ and $K=4$ through side 4096 with all seven combiners, and $K=8$ through side 4096 for XOR alone. With all seven checked, $K=8$ currently fits at side 4. At minimum integer-coefficient precision the complete pooled catalogue fits at side 8 with 6,479 raw partitions. Selecting AND, OR, XOR and ADD together at side 16 gives 310,512 raw partitions at minimum precision. The coefficient catalogue is bounded by candidate rectangle work and packed signature storage. Exceeding either limit reports the scope as unavailable. Efficient full unions for larger split coefficient spaces and three-bit mixtures involving the other combiners remain open.
+
+Run [verify_split.py](verify_split.py) for independent small-domain exhaustions, exact gallery evaluations and large-side checks.
+
+```sh
+MPLCONFIGDIR=/private/tmp/rug-symmetric-mpl research/interactive/.venv/bin/python research/theory/2026-12-02-symmetric-pre-polynomials/verify_split.py
 ```

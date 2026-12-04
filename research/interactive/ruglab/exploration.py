@@ -28,7 +28,8 @@ from .sampler_comparison import (
 from .sampling import CARTESIAN_PHASES, checkerboard_indices, doubled_full_view, resample_view
 from .specs import SAMPLINGS
 from .symmetric_pre import (
-    CENTERS,
+    CENTER_LABELS,
+    CENTER_OPTIONS,
     FAMILIES,
     MAX_CELLS,
     SYMMETRIC_STRATEGIES,
@@ -292,7 +293,7 @@ def symmetric_pre_catalogue(
 
     return RecipeCatalogue(
         {
-            "center": CENTERS,
+            "center": CENTER_OPTIONS,
             "polynomial_family": FAMILIES,
             "extra_pre_bits": tuple(sorted(set(extra_pre_bits))),
             "strategy": tuple(strategies),
@@ -347,8 +348,9 @@ def recipe_description(recipe, size):
         return f"{ODD_STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
     if isinstance(recipe, SymmetricPreRecipe):
         family = recipe.polynomial_family.replace("_", " ")
+        center = CENTER_LABELS.get(recipe.center, f"Center {recipe.center}")
         return (
-            f"Center {recipe.center} · {family} · +{recipe.extra_pre_bits} pre bits · "
+            f"{center} · {family} · +{recipe.extra_pre_bits} pre bits · "
             f"{SYMMETRIC_STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
         )
     if isinstance(recipe, OrderClassRecipe):

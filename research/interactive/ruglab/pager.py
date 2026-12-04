@@ -139,6 +139,8 @@ def _product_rank(options, position):
 def _option_label(name, value):
     if name == "strategy":
         return exploration.ODD_STRATEGIES.get(value, exploration.STRATEGIES.get(value, str(value)))
+    if name == "center":
+        return exploration.CENTER_LABELS.get(value, str(value))
     if name == "m_selection":
         return {"catalogue": "Catalogue", "distinct_outputs": "Distinct outputs", "minimum_period": "Minimum period"}[
             value
