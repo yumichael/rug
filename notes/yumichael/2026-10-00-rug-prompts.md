@@ -384,3 +384,48 @@ Add to the symmetric pre-polynomial feature a split 0-centered -1/2-centered pre
 Do research on making the symmetric pre-polynomial gallery (last cell of explore notebook) scale to larger domain sizes within reasonable computation limits, and implement the research if fruitful.
 
 I only have 45% left on my 5-hour usage limit. If you run out, schedule yourself to continue the task 5 hours later.
+
+---
+
+Extend the cell titled "Sample symmetric pre-polynomial equality classes" in `research/interactive/notebooks/explore.py` to allow visual comparison across the following dimensions:
+
+- **Symmetry center:** 0, −1/2, or the existing split-center configuration.
+- **Polynomial family:** Integer-coefficient or integer-valued, with unrestricted degree and coefficients.
+- **Pre-modulus strategy:**
+  - **Fixed at family minimum:** Use the smallest common pre-modulus at which any polynomial in the selected family can attain the requested tile period, and sample only eligible polynomials. (As far as I understand, this is the current sampling strategy. Stop and notify me if this assumption is wrong.)
+  - **Fixed at N:** Use the requested tile side $N$ as the base pre-modulus, and sample only eligible polynomials.
+  - **Polynomial-dependent:** Allow all eligible polynomials, evaluating each at its own minimum pre-modulus for attaining the requested tile period. For split centers, determine the shared pre-modulus jointly.
+- **Extra pre bits:** Additional precision above the base modulus determined by the selected strategy, applicable to all three strategies.
+- **Fundamental tile shape:** Any, square, or diamond.
+
+Require exact least horizontal and vertical periods of $N$ in the resulting raw pattern, including after applying extra pre bits.
+
+Retain the existing pooled combiner selection, uniform raw equality-class sampling, nonmerging order-class sampling, color-spacing strategies, and visualization options. Deduplicate equality partitions across all eligible polynomial descriptions, pre-moduli, and selected combiners.
+
+Conduct additional mathematical research as needed in the existing `research/theory/2026-12-02-symmetric-pre-polynomials/` folder. In particular, investigate equivalences, attainable pattern spaces, and efficient exact uniform samplers for the polynomial-dependent strategy and tile-shape restrictions.
+
+Clearly distinguish mathematically empty sampling spaces from unsupported configurations and computational limitations. Do not silently approximate or restrict the requested sampling spaces.
+
+However if you run into trouble producing samplers that work at nontrivial (at least $N=32$) sizes, you are encouraged to do research to find alternate ways of sampling that fall into the spirit of what I asked for but may not be exactly the same. I'd particularly encourage alternative, efficiently sampled mathematical families over approximate sampling of the originally requested families. The former could lead to genuinely useful new pattern families for the rug app.
+
+---
+
+Is it true we have the following tiling shape possibilities?
+
+> **Tile shapes by family**
+>
+> For exact axis periods $(N,N)$:
+>
+> | Pattern family                        | AND, OR, ADD, MUL, CLMUL | XOR     | ABSDIFF |
+> | ------------------------------------- | ------------------------ | ------- | ------- |
+> | Full, center $0$                      | Square                   | Square  | Either  |
+> | Full, center $-1/2$                   | Square                   | Either  | Either  |
+> | Odd-odd even pre-powers               | Square                   | Diamond | Square  |
+> | Mixed centers                         | Square                   | Square  | Either  |
+> | Checkerboard-opposite even pre-powers | Diamond\*                | Diamond | Diamond |
+>
+> \* Only OR and ADD from that column are currently supported by the checkerboard-opposite sampler.
+>
+> The odd-odd results assume the existing research domain of $N\ge8$. The generalized polynomial results allow arbitrary pre-precision.
+
+If this is true, why in the newest code update does XOR with center -1/2 and integer coefficients not have any square fundamental tile samples? Same with ABSDIFF and diamond.

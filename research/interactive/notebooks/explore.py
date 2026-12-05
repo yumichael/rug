@@ -429,23 +429,27 @@ display(odd_odd_view)
 # %% [markdown]
 # ## Sample symmetric pre-polynomial equality classes
 #
-# Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Choose a polynomial family and any subset of the seven **Combiners (pooled)**. Each page uses the deduplicated union for those settings. **Extra pre bits** adds bits above the smallest dyadic pre-modulus attaining the requested least axis periods. The [research report](../../theory/2026-12-02-symmetric-pre-polynomials/report.md#split-vertical-zero-and-horizontal-half-center) gives the split-period rules and exact sampler scopes.
+# Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Both polynomial families allow arbitrary degree and coefficients. Each setting draws from the deduplicated union over the selected **Combiners (pooled)** and the eligible polynomial descriptions and moduli.
 #
-# Use **Full** and **Catalogue** to keep the sampled tile and colors. **Doubled full** shows a rotated, doubled square crop of the same draw. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. Each sampled full field has the requested least periods along both axes. Higher-precision scopes exceeding the exact enumeration budget show an unavailable panel. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
+# **Pre-modulus strategy** sets the base modulus to the family minimum, the requested side $N$, or the first modulus where the chosen polynomial attains both least axis periods $N$. The polynomial-dependent strategy finds that base jointly for a split pair and its combiner. **Extra pre bits** multiplies the base by a power of two. Set the offsets shown in this control with `SYMMETRIC_PRE_EXTRA_BITS`. All three strategies require exact axis periods at the resulting modulus. **Fundamental tile shape** filters the full raw pattern. Diamonds also repeat under the diagonal half-shift.
 #
-# Both shared centers support integer-valued draws through side 4096 at zero, one and two extra pre bits with all seven combiners. Half-centered integer coefficients also reach 4096 at minimum precision. The [scaling results](../../theory/2026-12-02-symmetric-pre-polynomials/scaling.md) give the tested sides for each family and the cost of a full page. Use **Full** to display the split centers on their named axes.
+# Use **Full** and **Catalogue** to keep the sampled tile and colors. **Doubled full** shows a rotated, doubled square crop of the same draw. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
+#
+# The [comparison research](../../theory/2026-12-02-symmetric-pre-polynomials/precision-and-shape.md) describes the exact sampler scopes. Unavailable panels distinguish a proved empty space, an unsupported configuration, and a computational limit.
 #
 # %%
 SYMMETRIC_PRE_SIDE = 64
 SYMMETRIC_PRE_SEED = 0
 SYMMETRIC_PRE_DRAWS = 64
 SYMMETRIC_PRE_CONCENTRATION = 1.0
+SYMMETRIC_PRE_EXTRA_BITS = (0, 1, 2)
 
 symmetric_pre_view, symmetric_pre_specs = recipe_gallery(
     symmetric_pre_catalogue(
         seed=SYMMETRIC_PRE_SEED,
         draws=SYMMETRIC_PRE_DRAWS,
         concentration=SYMMETRIC_PRE_CONCENTRATION,
+        extra_pre_bits=SYMMETRIC_PRE_EXTRA_BITS,
     ),
     field_sizes=(SYMMETRIC_PRE_SIDE,),
     selected_samplings=("full",),

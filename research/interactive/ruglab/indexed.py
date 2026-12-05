@@ -7,6 +7,8 @@ from threading import RLock
 
 import numpy as np
 
+from .operations import combine
+
 
 @dataclass(frozen=True)
 class IndexedValues:
@@ -80,10 +82,12 @@ def combined_pairs(a, b, combiner):
 
 
 def combination_table(left, right, combiner):
-    """Index the combined values of two nonnegative 32-bit operand lists."""
-    values = combined_pairs(left[:, None], right[None, :], combiner)
+    """Index a Cartesian table, using Python integers for wide operands."""
+    a, b = left[:, None], right[None, :]
+    values = combine(combiner, a, b) if a.dtype == object or b.dtype == object else combined_pairs(a, b, combiner)
     maximum = int(values.max())
     if maximum < min(values.size, 1 << 20):
+        values = values.astype(np.intp, copy=False)
         # Small output ranges can be indexed directly without sorting pairs.
         present = np.zeros(maximum + 1, dtype=bool)
         present[values] = True

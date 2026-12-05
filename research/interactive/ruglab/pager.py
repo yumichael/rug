@@ -141,6 +141,10 @@ def _option_label(name, value):
         return exploration.ODD_STRATEGIES.get(value, exploration.STRATEGIES.get(value, str(value)))
     if name == "center":
         return exploration.CENTER_LABELS.get(value, str(value))
+    if name == "pre_modulus_strategy":
+        return exploration.PRE_MODULUS_STRATEGIES[value]
+    if name == "tile_shape":
+        return str(value).capitalize()
     if name == "m_selection":
         return {"catalogue": "Catalogue", "distinct_outputs": "Distinct outputs", "minimum_period": "Minimum period"}[
             value
@@ -191,7 +195,12 @@ def recipe_gallery(
     dimensions = {**catalogue.dimensions, **view_dimensions}
     names = tuple(dimensions)
     axis_labels = tuple(
-        {"size": "Field size", "m_selection": "M-selection"}.get(name, name.replace("_", " ").capitalize())
+        {
+            "size": "Field size",
+            "m_selection": "M-selection",
+            "pre_modulus_strategy": "Pre-modulus strategy",
+            "tile_shape": "Fundamental tile shape",
+        }.get(name, name.replace("_", " ").capitalize())
         for name in names
     )
     axis_indices = tuple(range(len(names)))
@@ -266,6 +275,7 @@ def recipe_gallery(
         "sampling": selected_samplings,
         "additional_sampling": selected_additional_samplings,
     }
+    selections.update(catalogue.default_parameters or {})
     if selected_parameters is not None:
         if set(selected_parameters) - catalogue.dimensions.keys():
             raise ValueError("Selected parameters must name catalogue dimensions")
@@ -407,6 +417,8 @@ def recipe_gallery(
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "symmetric_pre_sample" in spec:
             info = spec["symmetric_pre_sample"]
+            if info["base_K"] != spec["K"]:
+                caption += f" · base K=2^{info['base_K'].bit_length() - 1}"
             count = str(info["raw_partitions"])
             count_label = (
                 f"{info['raw_partitions']:,}" if len(count) <= 12 else f"≈{count[0]}.{count[1:3]}e{len(count) - 1}"

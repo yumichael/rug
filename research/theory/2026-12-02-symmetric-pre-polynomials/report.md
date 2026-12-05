@@ -2,6 +2,8 @@
 
 Apply one shared polynomial $P$ to both original integer coordinates and take least nonnegative residues modulo a dyadic pre-modulus $K$. Combine the residues with AND, OR, XOR, ADD, ABSDIFF, MULT, or CLMUL using ordinary unreduced outputs. The domain is a full Cartesian tile with requested least axis periods $(N,N)$, where $N=2^r$ and $r\ge1$. The reflection is either $R(x)=-x$ or $R(x)=-1-x$. A raw equality partition groups positions with exactly equal combiner outputs. Coordinates stay fixed throughout, so a translated or rotated pattern can be a different class. The gallery's post-lookup assigns one distinct level per raw group.
 
+The [pre-modulus and tile-shape comparison](precision-and-shape.md) extends these constructions to fixed or polynomial-dependent base moduli and shape-conditioned sampling.
+
 ## Axis periods and the minimum pre-modulus
 
 Write $a(x)=P(x)\bmod K$. The equivalence between identical raw rows is exactly equality of the corresponding operands. For AND, OR, ADD, MULT, and CLMUL, equal rows at $x$ and $y$, evaluated in columns $x$ and $y$, force their two diagonal values to agree by commutativity. Each of those diagonal maps is injective on nonnegative operands. For CLMUL it is squaring in $\mathbb F_2[X]$. For XOR and ABSDIFF, the comparison in column $x$ already distinguishes zero from a nonzero result. Thus the least axis periods of the raw field are the least period of $a$, for every combiner. The same holds after any injective assignment of levels. For a known period $N$, test for any difference under the shift $N/2$ to certify that $N$ is least.

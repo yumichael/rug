@@ -32,7 +32,9 @@ from .symmetric_pre import (
     CENTER_OPTIONS,
     FAMILIES,
     MAX_CELLS,
+    PRE_MODULUS_STRATEGIES,
     SYMMETRIC_STRATEGIES,
+    TILE_SHAPES,
     SymmetricPreRecipe,
     symmetric_pre_sample,
 )
@@ -138,6 +140,7 @@ class RecipeCatalogue[R: Recipe]:
     for_size: Callable[[int], RecipeCatalogue[R]] | None = None
     page_group: tuple[str, Callable] | None = None
     combiner_pool: tuple[str, ...] = ()
+    default_parameters: dict[str, tuple] | None = None
 
     def recipes(self):
         return [
@@ -282,25 +285,50 @@ def symmetric_pre_catalogue(
     if not extra_pre_bits or any(not isinstance(bits, int) or not 0 <= bits < 32 for bits in extra_pre_bits):
         raise ValueError("Choose pre-precision offsets from 0 to 31.")
 
-    def build(center, polynomial_family, extra_pre_bits, strategy, draw, combiners=ODD_COMBINERS):
+    def build(
+        center,
+        polynomial_family,
+        extra_pre_bits,
+        strategy,
+        draw,
+        combiners=ODD_COMBINERS,
+        *,
+        pre_modulus_strategy="family_minimum",
+        tile_shape="any",
+    ):
         subset = set(combiners)
         if not subset or subset.difference(ODD_COMBINERS):
             raise ValueError("Choose a nonempty subset of the seven symmetric combiners.")
         ordered = tuple(combiner for combiner in ODD_COMBINERS if combiner in subset)
+        if pre_modulus_strategy not in PRE_MODULUS_STRATEGIES or tile_shape not in TILE_SHAPES:
+            raise ValueError("Choose a known pre-modulus strategy and fundamental tile shape.")
         return SymmetricPreRecipe(
-            center, polynomial_family, extra_pre_bits, ordered, strategy, draw, seed, concentration, max_cells
+            center,
+            polynomial_family,
+            extra_pre_bits,
+            ordered,
+            strategy,
+            draw,
+            seed,
+            concentration,
+            max_cells,
+            pre_modulus_strategy,
+            tile_shape,
         )
 
     return RecipeCatalogue(
         {
             "center": CENTER_OPTIONS,
             "polynomial_family": FAMILIES,
+            "pre_modulus_strategy": tuple(PRE_MODULUS_STRATEGIES),
             "extra_pre_bits": tuple(sorted(set(extra_pre_bits))),
+            "tile_shape": TILE_SHAPES,
             "strategy": tuple(strategies),
             "draw": tuple(range(draws)),
         },
         build,
         combiner_pool=ODD_COMBINERS,
+        default_parameters={"pre_modulus_strategy": ("family_minimum",), "tile_shape": ("any",)},
     )
 
 
@@ -351,6 +379,7 @@ def recipe_description(recipe, size):
         center = CENTER_LABELS.get(recipe.center, f"Center {recipe.center}")
         return (
             f"{center} · {family} · +{recipe.extra_pre_bits} pre bits · "
+            f"{PRE_MODULUS_STRATEGIES[recipe.pre_modulus_strategy]} · {recipe.tile_shape.title()} · "
             f"{SYMMETRIC_STRATEGIES[recipe.strategy]} · draw {recipe.draw + 1}"
         )
     if isinstance(recipe, OrderClassRecipe):
@@ -867,7 +896,7 @@ def _sample_field(
         raise ValueError("minimum_post_modulus=True conflicts with the selected M policy")
     if isinstance(recipe, SymmetricPreRecipe):
         if sampling != "full" or m_selection != "catalogue":
-            raise PeriodTargetError("Choose Catalogue and full Cartesian sampling for symmetric pre-polynomials.")
+            raise PeriodTargetError("Unsupported configuration. Choose Catalogue and full Cartesian sampling.")
         try:
             base, outputs, counts, spec = symmetric_pre_sample(recipe, size)
         except sampler_comparison.ComparisonUnavailable as error:

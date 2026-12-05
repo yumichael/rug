@@ -421,6 +421,71 @@ def test_symmetric_pre_gallery_filters_and_recovers_from_unavailable_precision()
     precision["0"].value = True
     assert next(iter(specs.values())) == spec
 
+    pre_modulus = boxes(hidden.children, "Pre-modulus strategy")
+    tile_shape = boxes(hidden.children, "Fundamental tile shape")
+    tile_shape["Any"].value = False
+    tile_shape["Diamond"].value = True
+    diamond = next(iter(specs.values()))
+    assert diamond["symmetric_pre_sample"]["raw_partitions"] == 2
+    pre_modulus["Fixed at family minimum"].value = False
+    pre_modulus["Polynomial-dependent"].value = True
+    drawn = next(iter(specs.values()))
+    assert drawn["symmetric_pre_sample"]["pre_modulus_strategy"] == "polynomial_minimum"
+    assert drawn["symmetric_pre_sample"]["tile_shape"] == "diamond"
+
+
+def test_symmetric_pre_fixed_at_side_checks_the_final_modulus():
+    catalogue = exploration.symmetric_pre_catalogue()
+    args = ("0", "integer_coefficients")
+    kwargs = {"pre_modulus_strategy": "tile_side"}
+    with pytest.raises(exploration.PeriodTargetError, match="Empty sampling space"):
+        sample_field(catalogue.build(*args, 0, "equality_equal", 0, **kwargs), 8, "full")
+    field = sample_field(catalogue.build(*args, 1, "equality_equal", 0, **kwargs), 8, "full")
+    corresponding = sample_field(catalogue.build(*args, 0, "equality_equal", 0), 8, "full")
+    assert field.spec["symmetric_pre_sample"]["base_K"] == 8
+    assert field.spec["K"] == corresponding.spec["K"] == 16
+    assert studio.np.array_equal(field.values.expand(), corresponding.values.expand())
+
+
+def test_symmetric_pre_distinguishes_unavailable_sampling_spaces():
+    catalogue = exploration.symmetric_pre_catalogue()
+    args = ("split", "integer_valued", 0, "equality_equal", 0)
+    dependent = {"pre_modulus_strategy": "polynomial_minimum"}
+    for recipe, message in (
+        (catalogue.build(*args, ("xor",), tile_shape="diamond"), "Empty sampling space"),
+        (catalogue.build(*args, tile_shape="diamond", **dependent), "Computational limit"),
+        (catalogue.build(*args, **dependent), "Unsupported configuration"),
+    ):
+        with pytest.raises(exploration.PeriodTargetError, match=message):
+            sample_field(recipe, 32, "full")
+
+
+@pytest.mark.parametrize("family", ["integer_coefficients", "integer_valued"])
+def test_symmetric_pre_pooled_dependent_diamond_replays_at_side_32(family):
+    from ruglab.operations import combine
+
+    recipe = exploration.symmetric_pre_catalogue().build(
+        "-1/2", family, 2, "order_equal", 0, pre_modulus_strategy="polynomial_minimum", tile_shape="diamond"
+    )
+    field = sample_field(recipe, 32, "full", centered=True)
+    result = studio.evaluate(json.loads(json.dumps(field.spec)))
+    info = field.spec["symmetric_pre_sample"]
+    base = info["base_K"]
+    args = result.stages["A"], result.stages["B"]
+    first = combine(field.spec["combine"], *(axis % base for axis in args))
+    previous = combine(field.spec["combine"], *(axis % (base // 2) for axis in args))
+
+    def retains_axes(raw):
+        return all(not studio.np.array_equal(raw, studio.np.roll(raw, 16, axis=axis)) for axis in (0, 1))
+
+    assert field.repeat_shape == "diamond"
+    assert field.spec["K"] == 4 * base
+    assert info["raw_partitions"] == 1_060_538_293
+    assert retains_axes(first)
+    assert not retains_axes(previous)
+    assert studio.periods(result, certified_torus=True) == (32, 32)
+    assert studio.np.array_equal(result.values, field.values.expand())
+
 
 @pytest.mark.parametrize("center", ["0", "-1/2"])
 def test_symmetric_pre_multilevel_draws_keep_full_large_tiles(center):

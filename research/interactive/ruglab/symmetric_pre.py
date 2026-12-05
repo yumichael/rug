@@ -1,6 +1,6 @@
 """Exact raw partitions of shared symmetric pre-polynomials on Cartesian tiles."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import islice, permutations, product
 from math import comb, factorial, perm
@@ -28,6 +28,13 @@ SPLIT_CENTER = "split"
 CENTER_OPTIONS = (*CENTERS, SPLIT_CENTER)
 CENTER_LABELS = {SPLIT_CENTER: "Split (vertical 0, horizontal -1/2)"}
 FAMILIES = ("integer_coefficients", "integer_valued")
+PRE_MODULUS_STRATEGIES = {
+    "family_minimum": "Fixed at family minimum",
+    "tile_side": "Fixed at N",
+    "polynomial_minimum": "Polynomial-dependent",
+}
+TILE_SHAPES = ("any", "square", "diamond")
+DIAMOND_COMBINERS = frozenset(("xor", "absdiff"))
 SYMMETRIC_STRATEGIES = {
     key: label for key, label in STRATEGIES.items() if key.startswith(("equality_", "order_")) or key == "cell_mass"
 }
@@ -62,6 +69,8 @@ class SymmetricPreRecipe:
     seed: int
     concentration: float
     max_cells: int
+    pre_modulus_strategy: str = "family_minimum"
+    tile_shape: str = "any"
 
 
 def minimum_pre_modulus(size, center, family):
@@ -69,15 +78,31 @@ def minimum_pre_modulus(size, center, family):
     if size < 2 or size & (size - 1) or center not in CENTER_OPTIONS or family not in FAMILIES:
         raise ValueError("Choose a dyadic side of at least 2 and a known center and polynomial family.")
     if size == 2 and center != "0":
-        raise sampler_comparison.ComparisonUnavailable("Reflection about -1/2 rules out least period 2.")
+        raise symmetric_empty("Reflection about -1/2 rules out least period 2.")
     if family == "integer_valued" or size == 2:
         return 2
     return size if center == "-1/2" else 2 * size
 
 
+def symmetric_empty(detail):
+    return sampler_comparison.ComparisonUnavailable(f"Empty sampling space. {detail}")
+
+
+def symmetric_limit(detail):
+    return sampler_comparison.ComparisonUnavailable(f"Computational limit. {detail}")
+
+
+def symmetric_unsupported(detail):
+    return sampler_comparison.ComparisonUnavailable(f"Unsupported configuration. {detail}")
+
+
 def _reflection_indices(size, center):
     x = np.arange(size)
     return np.minimum(x, (-x - (center == "-1/2")) % size)
+
+
+def _orbit_half_shift(positions):
+    return np.roll(positions, len(positions) // 2)[: int(positions.max()) + 1]
 
 
 def _newton_values(x, center, width, modulus):
@@ -195,33 +220,36 @@ def _active_combiners(combiners):
 
 
 def _signature_budget_error():
-    return sampler_comparison.ComparisonUnavailable(
+    return symmetric_limit(
         f"Exact symmetric union exceeds the {MAX_SIGNATURE_BYTES >> 20} MiB partition budget. Choose a smaller scope."
     )
 
 
 @bounded_cache(8, lambda catalogue: catalogue.nbytes, MAX_SIGNATURE_BYTES)
-def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells):
+def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells, tile_shape="any"):
     """Enumerate the complete fixed-precision union on the reflection triangle."""
     if not 2 <= modulus <= 1 << 32 or modulus & (modulus - 1):
-        raise sampler_comparison.ComparisonUnavailable("Choose dyadic pre-precision from 1 to 32 bits.")
+        raise symmetric_limit("The fixed-modulus catalogue supports up to 32 pre bits.")
     count, batches = _operand_batches(size, center, family, modulus)
     orbits = size // 2 + (center == "0")
     half = size // 2
     contracted, _ = _operand_batches(half, center, family, modulus)
     if count == contracted:
-        raise sampler_comparison.ComparisonUnavailable("No polynomial yields the requested least axis periods.")
+        raise symmetric_empty("No polynomial yields the requested least axis periods.")
     common_parity = center == "-1/2" and family == "integer_coefficients"
     jobs = tuple(
         (c, c in _COMPLEMENT_INVARIANT, common_parity and c not in _PRODUCTS) for c in _active_combiners(combiners)
     )
     candidates = sum((count - contracted) >> (complement + parity) for _, complement, parity in jobs)
     if candidates * (orbits * (orbits + 1) // 2) > max_cells:
-        raise sampler_comparison.ComparisonUnavailable(
+        raise symmetric_limit(
             f"Exact symmetric union exceeds the {max_cells:,}-cell work limit. Choose a smaller side or fewer pre bits."
         )
     rows, cols = np.triu_indices(orbits)
     positions = _reflection_indices(size, center)
+    partner = _orbit_half_shift(positions)
+    shift_rows, shift_cols = np.minimum(partner[rows], partner[cols]), np.maximum(partner[rows], partner[cols])
+    shifted = shift_rows * (2 * orbits - shift_rows - 1) // 2 + shift_cols
     result = {}
     retained = 0
     operand_dtype = np.min_scalar_type(modulus - 1)
@@ -237,6 +265,11 @@ def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells):
             if not len(values):
                 continue
             raw = combined_pairs(values[:, rows], values[:, cols], combiner)
+            if tile_shape != "any":
+                keep = np.all(raw == raw[:, shifted], axis=1) == (tile_shape == "diamond")
+                raw, values = raw[keep], values[keep]
+                if not len(raw):
+                    continue
             canonical, counts = _canonical_tables(raw)
             for dtype, lower, upper in ((np.uint8, 0, 256), (np.uint16, 256, 65536), (np.uint32, 65536, 1 << 32)):
                 selected = np.flatnonzero((counts > lower) & (counts <= upper))
@@ -254,7 +287,7 @@ def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells):
                             raise _signature_budget_error()
                         result[key] = witness
     if not result:
-        raise sampler_comparison.ComparisonUnavailable("No polynomial yields the requested least axis periods.")
+        raise symmetric_empty("No selected combiner yields the requested tile shape and axis periods.")
     groups = {}
     for witness in result.values():
         groups.setdefault(witness.groups, []).append(witness)
@@ -289,11 +322,13 @@ def _residue_catalogue_bytes(catalogue):
 @bounded_cache(16, _residue_catalogue_bytes, MAX_SIGNATURE_BYTES)
 def _residue_tables(modulus, max_width, combiners, max_cells):
     """Complete raw tables over ordered lists of distinct operand values."""
+    if modulus > 256 or max_width * (max_width + 1) // 2 > 256:
+        raise symmetric_limit("The shared residue catalogue supports up to 256 codes and reduced table cells.")
     active = _active_combiners(combiners)
     work_per_assignment = 2 * len(active) - sum(c in _COMPLEMENT_INVARIANT for c in active)
     work = sum(perm(modulus, k) * (k * (k + 1) // 2) for k in range(2, max_width + 1))
     if work * work_per_assignment // 2 > max_cells:
-        raise sampler_comparison.ComparisonUnavailable(
+        raise symmetric_limit(
             f"Exact symmetric union exceeds the {max_cells:,}-cell work limit. Choose fewer pre bits or combiners."
         )
     operands = np.arange(modulus, dtype=np.int64)
@@ -437,47 +472,100 @@ def _half_minimum_draw(size, combiners, orders, rng):
             return Witness(operands, combiner, groups), sum(count for _, count in types)
 
 
+def _tile_combiner_pool(recipe, size, modulus):
+    """Certify which combiners can produce a diagonal half-shift."""
+    diamond = DIAMOND_COMBINERS
+    if recipe.center != "-1/2":
+        diamond = diamond - {"xor"}
+        if modulus == 2:
+            diamond = frozenset()
+    two_orbits = size == 2 or (size == 4 and recipe.center == "-1/2")
+    if two_orbits:
+        # The half-shift exchanges the two reflection orbits.
+        diamond = DIAMOND_COMBINERS
+    if recipe.tile_shape == "diamond":
+        candidates = tuple(c for c in recipe.combiners if c in diamond)
+        if not candidates:
+            raise symmetric_empty("The selected combiners cannot produce a diamond at these settings.")
+        return candidates, "diamond"
+    if recipe.tile_shape == "square" and diamond.isdisjoint(recipe.combiners):
+        return recipe.combiners, "any"
+    if recipe.tile_shape == "square" and two_orbits:
+        candidates = tuple(c for c in recipe.combiners if c not in DIAMOND_COMBINERS)
+        if not candidates:
+            raise symmetric_empty("The selected combiners yield only diamonds on these two reflection orbits.")
+        return candidates, "any"
+    return recipe.combiners, recipe.tile_shape
+
+
 def symmetric_pre_sample(recipe, size):
+    if recipe.pre_modulus_strategy not in PRE_MODULUS_STRATEGIES or recipe.tile_shape not in TILE_SHAPES:
+        raise symmetric_unsupported("Choose a known pre-modulus strategy and fundamental tile shape.")
     minimum = minimum_pre_modulus(size, recipe.center, recipe.polynomial_family)
-    modulus = minimum << recipe.extra_pre_bits
+    if recipe.pre_modulus_strategy == "polynomial_minimum":
+        from .symmetric_dependent import dependent_draw
+
+        return dependent_draw(recipe, size)
+    base = size if recipe.pre_modulus_strategy == "tile_side" else minimum
+    modulus = base << recipe.extra_pre_bits
+    if modulus < minimum:
+        raise symmetric_empty(f"Evaluation modulus {modulus} is below the family minimum {minimum}.")
+    combiners, tile_shape = _tile_combiner_pool(recipe, size, modulus)
+    if modulus > 1 << 32:
+        raise symmetric_limit("The fixed-modulus sampler supports up to 32 pre bits.")
+    if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus == size:
+        if tile_shape != "any":
+            diamond = DIAMOND_COMBINERS if size == 4 else {"xor"}
+            combiners = tuple(c for c in combiners if (c in diamond) == (tile_shape == "diamond"))
+            if not combiners:
+                raise symmetric_empty("No selected combiner gives this shape at the coefficient family minimum.")
+            tile_shape = "any"
+    effective = replace(
+        recipe, combiners=combiners, tile_shape=tile_shape, extra_pre_bits=(modulus // minimum).bit_length() - 1
+    )
     orders = recipe.strategy.startswith("order_")
     draw_key = _draw_key(recipe, size, modulus)
     rng = Random(f"symmetric-pre:{draw_key}:{orders}")
-    if recipe.polynomial_family == "integer_valued" and modulus in (4, 8):
+    if tile_shape != "any" and recipe.polynomial_family == "integer_valued":
+        from .symmetric_shapes import residue_shape_draw
+
+        operands = residue_shape_draw(effective, size, modulus, orders, rng)
+        return _sample_from_operands(recipe, size, modulus, base, draw_key, *operands)
+    if tile_shape == "any" and recipe.polynomial_family == "integer_valued" and modulus in (4, 8):
         from .residue_orbits import residue_orbit_draw
 
-        draw = residue_orbit_draw(recipe, size, modulus, orders, rng)
+        draw = residue_orbit_draw(effective, size, modulus, orders, rng)
         if draw is not None:
-            return _sample_from_operands(recipe, size, modulus, minimum, draw_key, *draw)
-    if recipe.polynomial_family == "integer_coefficients":
+            return _sample_from_operands(recipe, size, modulus, base, draw_key, *draw)
+    split_lattice = recipe.center == SPLIT_CENTER and modulus > minimum and bool({"and", "or"}.intersection(combiners))
+    if tile_shape == "any" and recipe.polynomial_family == "integer_coefficients" and not split_lattice:
         from .coefficient_orbits import coefficient_orbit_draw
 
-        draw = coefficient_orbit_draw(recipe, size, modulus, orders, rng)
+        draw = coefficient_orbit_draw(effective, size, modulus, orders, rng)
         if draw is not None:
             name, count, y, x = draw
             vertical = y[_reflection_indices(size, "0" if recipe.center == SPLIT_CENTER else recipe.center)]
             horizontal = x[_reflection_indices(size, "-1/2")] if recipe.center == SPLIT_CENTER else vertical
-            return _sample_from_operands(recipe, size, modulus, minimum, draw_key, name, count, vertical, horizontal)
+            return _sample_from_operands(recipe, size, modulus, base, draw_key, name, count, vertical, horizontal)
     if recipe.center == SPLIT_CENTER:
-        from .symmetric_split import split_pre_sample
+        from .symmetric_split import split_pre_draw
 
-        return split_pre_sample(recipe, size)
-    if modulus == 2:
-        witness, count = _binary_draw(size, recipe.center, recipe.combiners, orders, rng)
-    elif recipe.polynomial_family == "integer_valued" and modulus <= 8:
-        witness, count = _integer_valued_draw(
-            size, recipe.center, modulus, recipe.combiners, orders, recipe.max_cells, rng
-        )
+        draw = split_pre_draw(effective, size, modulus, orders, rng, split_lattice)
+        return _sample_from_operands(recipe, size, modulus, base, draw_key, *draw)
+    if modulus == 2 and tile_shape == "any":
+        witness, count = _binary_draw(size, recipe.center, combiners, orders, rng)
+    elif recipe.polynomial_family == "integer_valued":
+        witness, count = _integer_valued_draw(size, recipe.center, modulus, combiners, orders, recipe.max_cells, rng)
     elif (
         recipe.center == "-1/2"
         and recipe.polynomial_family == "integer_coefficients"
-        and recipe.extra_pre_bits == 0
-        and (size in _HALF_ORBITS or _DIRECT_HALF_COMBINERS.issuperset(recipe.combiners))
+        and modulus == size
+        and (size in _HALF_ORBITS or _DIRECT_HALF_COMBINERS.issuperset(combiners))
     ):
-        witness, count = _half_minimum_draw(size, recipe.combiners, orders, rng)
+        witness, count = _half_minimum_draw(size, combiners, orders, rng)
     else:
         catalogue = _coefficient_catalogue(
-            size, recipe.center, recipe.polynomial_family, modulus, recipe.combiners, recipe.max_cells
+            size, recipe.center, recipe.polynomial_family, modulus, combiners, recipe.max_cells, tile_shape
         )
         count = len(catalogue.partitions)
         weights = raw_weights(tuple(groups for groups, _ in catalogue.buckets)) if orders else {}
@@ -487,7 +575,7 @@ def symmetric_pre_sample(recipe, size):
         witness = Witness(tuple(map(int, word)), entry.combiner, entry.groups)
     positions = _reflection_indices(size, recipe.center)
     operands = np.asarray(witness.operands, dtype=np.int64)[positions]
-    return _sample_from_operands(recipe, size, modulus, minimum, draw_key, witness.combiner, count, operands, operands)
+    return _sample_from_operands(recipe, size, modulus, base, draw_key, witness.combiner, count, operands, operands)
 
 
 def _draw_key(recipe, size, modulus):
@@ -537,7 +625,9 @@ def _symmetric_levels(recipe, counts, draw_key):
     return levels, int(steps.sum())
 
 
-def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, count, vertical, horizontal):
+def _sample_from_operands(
+    recipe, size, modulus, base, draw_key, combiner, count, vertical, horizontal, witness_axes=None
+):
     packed_keys = None
     if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus == size:
         parity = int(vertical[0]) & 1
@@ -571,7 +661,10 @@ def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, co
             "strategy": SYMMETRIC_STRATEGIES[recipe.strategy],
             "combiners": list(recipe.combiners),
             "draw": recipe.draw,
-            "minimum_K": minimum,
+            "minimum_K": minimum_pre_modulus(size, recipe.center, recipe.polynomial_family),
+            "base_K": base,
+            "pre_modulus_strategy": recipe.pre_modulus_strategy,
+            "tile_shape": recipe.tile_shape,
             "raw_partitions": count,
             **level_statistics(levels, counts, color_modulus, offset),
         },
@@ -579,7 +672,8 @@ def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, co
     if vertical is horizontal:
         spec["pre"] = _operand_lookup(size, vertical)
     else:
-        spec["pre_axes"] = {"x": _operand_lookup(size, horizontal), "y": _operand_lookup(size, vertical)}
+        y, x = witness_axes if witness_axes is not None else (vertical, horizontal)
+        spec["pre_axes"] = {"x": _operand_lookup(len(x), x), "y": _operand_lookup(len(y), y)}
         spec["symmetric_pre_sample"]["axis_centers"] = {"x": "-1/2", "y": "0"}
     return IndexedValues(table.labels, indices), levels, counts, spec
 

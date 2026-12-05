@@ -2,12 +2,10 @@
 
 from itertools import combinations, islice, permutations, product
 from math import factorial, perm, prod
-from random import Random
 from sys import getsizeof
 
 import numpy as np
 
-from . import sampler_comparison
 from ._orders.combinatorics import pick
 from .indexed import combination_table, combined_pairs
 from .odd_odd import raw_weights
@@ -16,14 +14,14 @@ from .symmetric_pre import (
     MAX_SIGNATURE_BYTES,
     _active_combiners,
     _canonical_tables,
-    _draw_key,
     _operand_batches,
+    _orbit_half_shift,
     _partition_key,
     _reflection_indices,
-    _sample_from_operands,
     _set_partitions,
     _signature_budget_error,
-    minimum_pre_modulus,
+    symmetric_empty,
+    symmetric_limit,
 )
 
 _VERTICAL_CENTER = "0"
@@ -70,7 +68,7 @@ def _bucket_bytes(buckets):
 
 
 def _work_error(max_cells):
-    return sampler_comparison.ComparisonUnavailable(
+    return symmetric_limit(
         f"Exact split union exceeds the {max_cells:,}-cell work limit. Choose fewer pre bits, fewer combiners, "
         "or a smaller field."
     )
@@ -115,8 +113,8 @@ def _rectangle_work(modulus, nrows, ncols, combiner):
 @bounded_cache(12, lambda tables: sum(_bucket_bytes(buckets) for _, _, buckets in tables), MAX_SIGNATURE_BYTES)
 def _residue_rectangles(modulus, max_rows, max_cols, combiners, max_cells):
     """Enumerate tables over distinct effective rows and columns at small K."""
-    if modulus > 8:
-        raise sampler_comparison.ComparisonUnavailable("Split integer-valued catalogues support pre-moduli up to 8.")
+    if modulus > 256 or max_rows * max_cols > 256:
+        raise symmetric_limit("The split residue catalogue supports up to 256 codes and reduced table cells.")
     active = _active_combiners(combiners)
     shapes = tuple(product(range(2, max_rows + 1), range(2, max_cols + 1)))
     if sum(_rectangle_work(modulus, r, c, name) for r, c in shapes for name in active) > max_cells:
@@ -220,9 +218,9 @@ def _coefficient_jobs(rows, cols, modulus, combiner):
 
 
 @bounded_cache(8, _bucket_bytes, MAX_SIGNATURE_BYTES)
-def _coefficient_rectangles(size, modulus, combiners, max_cells):
+def _coefficient_rectangles(size, modulus, combiners, max_cells, tile_shape="any"):
     if modulus > 1 << 32:
-        raise sampler_comparison.ComparisonUnavailable("Choose dyadic pre-precision of at most 32 bits.")
+        raise symmetric_limit("The split coefficient catalogue supports up to 32 pre bits.")
     active = _active_combiners(combiners)
     row_count = _coefficient_count(size, _VERTICAL_CENTER, modulus)
     col_count = _coefficient_count(size, _HORIZONTAL_CENTER, modulus)
@@ -239,6 +237,7 @@ def _coefficient_rectangles(size, modulus, combiners, max_cells):
     entries = {}
     retained = 0
     row_pairs, col_pairs = _half_pairs(positions_y), _half_pairs(positions_x)
+    half_rows, half_cols = _orbit_half_shift(positions_y), _orbit_half_shift(positions_x)
     for code, name in enumerate(active):
         for left, right in _coefficient_jobs(rows, cols, modulus, name):
             pairs = len(left) * len(right)
@@ -247,7 +246,12 @@ def _coefficient_rectangles(size, modulus, combiners, max_cells):
                 a, b = left[pair // len(right)], right[pair % len(right)]
                 raw = combined_pairs(a[:, :, None], b[:, None, :], name)
                 valid = _readable_axes(raw, row_pairs, col_pairs)
+                if tile_shape != "any":
+                    diagonal = np.all(raw == raw[:, half_rows[:, None], half_cols], axis=(1, 2))
+                    valid &= diagonal == (tile_shape == "diamond")
                 count = np.count_nonzero(valid)
+                if not count:
+                    continue
                 labels, counts = _canonical_tables(raw[valid].reshape(count, width))
                 packed = np.column_stack((np.full(count, code), a[valid], b[valid])).astype(dtype)
                 retained = _store(
@@ -258,12 +262,12 @@ def _coefficient_rectangles(size, modulus, combiners, max_cells):
                     retained,
                 )
     if not entries:
-        raise sampler_comparison.ComparisonUnavailable("No selected combiner retains both requested periods.")
+        raise symmetric_empty("No selected combiner yields the requested tile shape and axis periods.")
     return _packed_buckets(entries, dtype, 1 + orbits_y + orbits_x)
 
 
-def _coefficient_draw(size, modulus, combiners, orders, max_cells, rows, cols, rng):
-    buckets = _coefficient_rectangles(size, modulus, combiners, max_cells)
+def _coefficient_draw(size, modulus, combiners, orders, max_cells, rows, cols, rng, tile_shape):
+    buckets = _coefficient_rectangles(size, modulus, combiners, max_cells, tile_shape)
     weights = raw_weights(tuple(groups for groups, _ in buckets)) if orders else {}
     tables = pick(rng, [(tables, len(tables) * weights.get(groups, 1)) for groups, tables in buckets])
     entry = tables[rng.randrange(len(tables))]
@@ -272,12 +276,74 @@ def _coefficient_draw(size, modulus, combiners, orders, max_cells, rows, cols, r
     return name, sum(len(tables) for _, tables in buckets), entry[1:split][rows], entry[split:][cols]
 
 
-def split_pre_sample(recipe, size):
-    minimum = minimum_pre_modulus(size, recipe.center, recipe.polynomial_family)
-    modulus = minimum << recipe.extra_pre_bits
-    draw_key = _draw_key(recipe, size, modulus)
-    orders = recipe.strategy.startswith("order_")
-    rng = Random(f"symmetric-pre:{draw_key}:{orders}")
+@bounded_cache(4, _bucket_bytes, MAX_SIGNATURE_BYTES)
+def _global_rectangles(size, modulus, combiners, max_cells, tile_shape):
+    """Test full raw periods even when one polynomial has a longer period."""
+    period_y, period_x = max(size, modulus // 2), modulus
+    width = (period_y // 2 + 1) * (period_x // 2)
+    if width * modulus**2 > max_cells:
+        raise _work_error(max_cells)
+    ny, y_batches = _operand_batches(period_y, _VERTICAL_CENTER, "integer_coefficients", modulus)
+    nx, x_batches = _operand_batches(period_x, _HORIZONTAL_CENTER, "integer_coefficients", modulus)
+    active = _active_combiners(combiners)
+    if ny * nx * width * len(active) > max_cells:
+        raise _work_error(max_cells)
+    y, x = np.concatenate(list(y_batches)), np.concatenate(list(x_batches))
+    iy, ix = _reflection_indices(period_y, _VERTICAL_CENTER), _reflection_indices(period_x, _HORIZONTAL_CENTER)
+    dy, dx = size // 2 + 1, size // 2
+    dy_shift = np.roll(iy, -size // 2)[:dy]
+    dx_shift = np.roll(ix, -size // 2)[:dx]
+    entries, retained = {}, 0
+    operand_dtype = np.min_scalar_type(modulus - 1)
+    labels_dtype = np.min_scalar_type(dy * dx - 1)
+    rows = np.arange(y.shape[1]) % size
+    cols = np.arange(x.shape[1]) % size
+    batch_size = max(1, min(512, 512_000 // width))
+    for code, name in enumerate(active):
+        for start in range(0, ny * nx, batch_size):
+            pairs = np.arange(start, min(start + batch_size, ny * nx))
+            a, b = y[pairs // nx], x[pairs % nx]
+            raw = combined_pairs(a[:, :, None], b[:, None, :], name)
+            # Checking every residue against its representative detects a global period.
+            valid = np.all(raw == raw[:, rows, :], axis=(1, 2))
+            valid &= np.all(raw == raw[:, :, cols], axis=(1, 2))
+            valid &= np.any(raw[:, :dy, :dx] != raw[:, dy_shift, :dx], axis=(1, 2))
+            valid &= np.any(raw[:, :dy, :dx] != raw[:, :dy, dx_shift], axis=(1, 2))
+            if tile_shape != "any":
+                diagonal = np.all(raw[:, :dy, :dx] == raw[:, dy_shift[:, None], dx_shift], axis=(1, 2))
+                valid &= diagonal == (tile_shape == "diamond")
+            count = np.count_nonzero(valid)
+            if count:
+                labels, groups = _canonical_tables(raw[valid, :dy, :dx].reshape(count, dy * dx))
+                witnesses = np.column_stack((np.full(count, code), a[valid], b[valid])).astype(operand_dtype)
+                retained = _store(
+                    entries,
+                    (_partition_key(row.tobytes()) for row in labels.astype(labels_dtype)),
+                    groups,
+                    (row.tobytes() for row in witnesses),
+                    retained,
+                )
+    if not entries:
+        raise symmetric_empty("No selected combiner yields the requested tile shape and axis periods.")
+    return _packed_buckets(entries, operand_dtype, 1 + len(iy) // 2 + 1 + len(ix) // 2)
+
+
+def _global_coefficient_draw(recipe, size, modulus, orders, rng):
+    buckets = _global_rectangles(size, modulus, recipe.combiners, recipe.max_cells, recipe.tile_shape)
+    weights = raw_weights(tuple(groups for groups, _ in buckets)) if orders else {}
+    tables = pick(rng, [(tables, len(tables) * weights.get(groups, 1)) for groups, tables in buckets])
+    entry = tables[rng.randrange(len(tables))].astype(np.int64)
+    iy = _reflection_indices(max(size, modulus // 2), _VERTICAL_CENTER)
+    ix = _reflection_indices(modulus, _HORIZONTAL_CENTER)
+    split = int(iy.max()) + 2
+    y, x = entry[1:split][iy], entry[split:][ix]
+    name = _active_combiners(recipe.combiners)[entry[0]]
+    return name, sum(len(tables) for _, tables in buckets), y[:size], x[:size], (y, x)
+
+
+def split_pre_draw(recipe, size, modulus, orders, rng, split_lattice):
+    if split_lattice and recipe.polynomial_family == "integer_coefficients":
+        return _global_coefficient_draw(recipe, size, modulus, orders, rng)
     rows = _reflection_indices(size, _VERTICAL_CENTER)
     cols = _reflection_indices(size, _HORIZONTAL_CENTER)
     if recipe.polynomial_family == "integer_valued":
@@ -286,8 +352,6 @@ def split_pre_sample(recipe, size):
         )
     else:
         name, count, vertical, horizontal = _coefficient_draw(
-            size, modulus, recipe.combiners, orders, recipe.max_cells, rows, cols, rng
+            size, modulus, recipe.combiners, orders, recipe.max_cells, rows, cols, rng, recipe.tile_shape
         )
-    return _sample_from_operands(
-        recipe, size, modulus, minimum, draw_key, name, count, vertical.astype(np.int64), horizontal.astype(np.int64)
-    )
+    return name, count, vertical.astype(np.int64), horizontal.astype(np.int64)
