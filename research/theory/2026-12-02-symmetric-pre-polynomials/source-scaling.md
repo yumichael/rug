@@ -4,7 +4,9 @@ This note documents exact source-only samplers that expand the supported domain 
 
 ## Source-only supported domain sizes
 
-All entries below report the largest dyadic side $N$ supported from source with all seven combiners checked (up to the gallery cap $N=4096$). Entries marked with an emptiness threshold certify that no qualifying field exists at or above that side.
+All entries below report the largest dyadic side $N$ supported from source under the default computation limits (`MAX_CELLS = 224,000,000` cells and `MAX_SIGNATURE_BYTES = 96 MiB`), up to the gallery cap $N=4096$ unless noted. Entries marked with an emptiness threshold certify that no qualifying field exists at or above that side.
+
+### All seven combiners (before and after)
 
 | Family               | Strategy           | Center | Shape   | Previous $(+0,+1,+2)$ | Updated $(+0,+1,+2)$            |
 | -------------------- | ------------------ | ------ | ------- | --------------------- | ------------------------------- |
@@ -28,12 +30,60 @@ All entries below report the largest dyadic side $N$ supported from source with 
 | Both families        | Polynomial-minimum | $0$    | Diamond | $(4096,4096,4096)$    | $(4096,4096,4096)$              |
 | Both families        | Polynomial-minimum | $-1/2$ | Diamond | $(32,32,32)$          | $(32,32,32)$                    |
 
-For narrow combiner subsets, several additional scopes scale further:
+### Exact default-budget limits including narrow combiner subsets
 
-- Polynomial-minimum XOR (any or square): center $0$ reaches $(16,16,16)$ (previously $(8,8,8)$), and center $-1/2$ reaches $(32,16,16)$ (previously $(16,16,16)$).
-- Fixed at $N$ integer-valued XOR (any or square): both center $0$ and center $-1/2$ reach $(16,16,16)$ (previously $(8,8,4)$ and $(8,8,8)$).
-- Zero-centered integer coefficients without MULT or CLMUL: family-minimum reaches $(64,32,32)$.
-- Integer-valued family minimum at three extra bits ($K=16$): both shared centers reach $N=4096$ for unrestricted shape and $N=32$ for squares.
+Narrower combiner selections often reach larger domain sizes than the all-seven union above. In the center $0$ integer-coefficient orbit sampler, non-product combiners eliminate most operand pairs through low-bit and complement reductions (by factors of $16$ for XOR, about $4.6$ for ADD and ABSDIFF, and $4$ for AND/OR), whereas MULT and CLMUL must scan every orbit pair. Similarly, omitting XOR removes the $N/4-1\le7$ XOR diamond kernel cap on half-centered diamonds, omitting diamond-capable combiners reduces square sampling to unrestricted sampling, and selecting XOR alone activates the dedicated kernel samplers. For any center and strategy, diamond sampling is empty whenever neither XOR nor ABSDIFF is selected.
+
+#### Integer coefficients (fixed strategies)
+
+| Pre-modulus    | Center | Shape                | Combiner selection                                                                        | Max $N$ $(+0,+1,+2)$   | Notes                                                                              |
+| -------------- | ------ | -------------------- | ----------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| Family minimum | $-1/2$ | Any, square          | All 7 (or any subset with XOR, MULT, or CLMUL)                                            | $(4096,4096,64)$       | Direct $G_0$ (`+0`), Branch A/B (`+1`), $G_0$-lifting (`+2`)                       |
+| Family minimum | $-1/2$ | Any, square          | Subset of AND, OR, ADD, ABSDIFF only                                                      | $(>4096,4096,64)$      | At `+0`, direct draw has no table cap beyond $K\le2^{32}$                          |
+| Family minimum | $-1/2$ | Diamond              | Includes XOR                                                                              | $(4096,4096,64)$       | XOR is 100% diamond at `+0` and `+1`                                               |
+| Family minimum | $-1/2$ | Diamond              | ABSDIFF only (no XOR)                                                                     | $(8,8,8)$              | Empty for $N\ge16$ ($K<2^{N/2}$)                                                   |
+| Family minimum | $0$    | Any, square          | All 7 (or any subset with MULT or CLMUL)                                                  | $(64,32,16)$           | Products lack low-bit and complement reductions                                    |
+| Family minimum | $0$    | Any, square          | All 5 non-products together (AND, OR, XOR, ADD, ABSDIFF)                                  | $(64,32,32)$           | $243.3\text{M}>224\text{M}$ at $128,+0$; $167.1\text{M}$ at $32,+2$                |
+| Family minimum | $0$    | Any, square          | Non-product subset within budget (e.g. ADD, ABSDIFF, AND/OR, AND+OR+XOR, XOR+ADD+ABSDIFF) | $(128,32,32)$          | At $128,+0$: XOR $20.3\text{M}$, ADD/ABSDIFF $71.0\text{M}$, AND/OR $81.1\text{M}$ |
+| Family minimum | $0$    | Any, square          | XOR alone                                                                                 | $(128,64,32)$          | $109.8\text{M}$ at $64,+1$; $256,+0$ exceeds $224\text{M}$                         |
+| Family minimum | $0$    | Diamond              | Includes ABSDIFF                                                                          | $(8,8,8)$              | Empty for $N\ge16$ ($K<2^{N/2}$)                                                   |
+| Family minimum | $0$    | Diamond              | XOR alone                                                                                 | $(2,2,2)$              | Empty for $N\ge4$                                                                  |
+| Fixed at $N$   | $-1/2$ | Any, square, diamond | All cases                                                                                 | Same as family minimum | Family minimum at $-1/2$ is already $N$                                            |
+| Fixed at $N$   | $0$    | Any, square          | All 7 (or any subset with MULT or CLMUL)                                                  | $(2,64,32)$            | `+0` empty for $N\ge4$; `+1/+2` match family minimum `+0/+1`                       |
+| Fixed at $N$   | $0$    | Any, square          | Non-product subset within budget (e.g. ADD, ABSDIFF, AND/OR, XOR+ADD+ABSDIFF)             | $(2,128,32)$           | `+0` empty for $N\ge4$                                                             |
+| Fixed at $N$   | $0$    | Any, square          | XOR alone                                                                                 | $(2,128,64)$           | `+0` empty for $N\ge4$                                                             |
+| Fixed at $N$   | $0$    | Diamond              | Includes ABSDIFF                                                                          | $(2,8,8)$              | Empty for $N\ge4$ (`+0`) and $N\ge16$ (`+1`, `+2`)                                 |
+
+#### Integer-valued (fixed strategies)
+
+| Pre-modulus    | Center      | Shape       | Combiner selection                                                 | Max $N$ $(+0,+1,+2)$ | Extra notes (`+3` is $K=16$ for family minimum)                                 |
+| -------------- | ----------- | ----------- | ------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------- |
+| Family minimum | $0$, $-1/2$ | Any         | All combiners                                                      | $(4096,4096,4096)$   | `+3`: $4096$ via unordered $K=16$ orbits                                        |
+| Family minimum | $0$, $-1/2$ | Square      | Non-diamond combiners (AND, OR, ADD, MULT, CLMUL; plus XOR at $0$) | $(4096,4096,4096)$   | `+3`: $4096$ (reduces to unrestricted shape)                                    |
+| Family minimum | $0$, $-1/2$ | Square      | Includes ABSDIFF (or XOR at $-1/2$)                                | $(4096,4096,4096)$   | `+3`: $32$ via per-group diamond subtraction                                    |
+| Family minimum | $0$         | Diamond     | Includes ABSDIFF                                                   | $(2,4096,4096)$      | `+0` empty for $N\ge4$; `+3`: $4096$                                            |
+| Family minimum | $-1/2$      | Diamond     | ABSDIFF alone                                                      | $(4096,4096,4096)$   | `+3`: $4096$                                                                    |
+| Family minimum | $-1/2$      | Diamond     | Includes XOR                                                       | $(4096,4096,4096)$   | `+3`: $32$ (XOR diamond kernel cap $N/4-1\le7$)                                 |
+| Fixed at $N$   | $0$         | Any, square | All 7 (or any non-XOR subset except single ADD or ABSDIFF)         | $(16,8,4)$           | $K=16$ via unordered orbits; $N=8,K=32$ exceeds $224\text{M}$                   |
+| Fixed at $N$   | $0$         | Any, square | ADD alone or ABSDIFF alone                                         | $(16,8,8)$           | Single complement-invariant combiner uses $181\text{M}\le224\text{M}$ at $8,+2$ |
+| Fixed at $N$   | $-1/2$      | Any, square | All 7 (or any non-XOR subset)                                      | $(16,8,8)$           | $N=8,K=32$ has $4$ orbits, fitting $224\text{M}$                                |
+| Fixed at $N$   | $0$, $-1/2$ | Any, square | XOR alone                                                          | $(16,16,16)$         | Fixed $K$ XOR kernels ($H$-decomposition at $0$)                                |
+| Fixed at $N$   | $0$, $-1/2$ | Diamond     | All 7 or ABSDIFF alone                                             | $(32,16,16)$         | Midpoint-distance + WL pair backtracking                                        |
+| Fixed at $N$   | $-1/2$      | Diamond     | XOR alone                                                          | $(32,32,32)$         | Works for any extra bits with $K\le2^{32}$                                      |
+| Fixed at $N$   | $0$         | Diamond     | XOR alone                                                          | $(2,2,2)$            | Empty for $N\ge4$                                                               |
+
+#### Polynomial-minimum (both polynomial families)
+
+| Center      | Shape       | Combiner selection                                | Max $N$ $(+0,+1,+2)$                    | Notes                                                                  |
+| ----------- | ----------- | ------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| $0$         | Diamond     | All 7 or ABSDIFF alone                            | $(4096,4096,4096)$ / $(4096,2048,2048)$ | Second triple is integer coefficients (Python 4300-digit string limit) |
+| $-1/2$      | Diamond     | ABSDIFF alone                                     | $(4096,4096,4096)$ / $(4096,2048,2048)$ | Same witness-lift string limit for integer coefficients                |
+| $-1/2$      | Diamond     | All 7, XOR+ABSDIFF, or XOR alone                  | $(32,32,32)$                            | XOR diamond kernel cap $N/4-1\le7$                                     |
+| $0$         | Diamond     | XOR alone                                         | $(2,2,2)$                               | Empty for $N\ge4$                                                      |
+| $-1/2$      | Any, square | XOR alone                                         | $(32,16,16)$                            | $V/U_H$ quotient at `+0`; Sidon-corrected at `+1`, `+2`                |
+| $0$         | Any, square | XOR alone                                         | $(16,16,16)$                            | $H$-decomposition with Sidon-corrected observable kernels              |
+| $0$, $-1/2$ | Any, square | Bitwise with AND/OR (AND, OR, AND+OR, AND+OR+XOR) | $(8,8,8)$                               | Bit-plane closure lattice exceeds $96\text{ MiB}$ at $N=16$            |
+| $0$, $-1/2$ | Any, square | Any subset with ADD, ABSDIFF, MULT, or CLMUL      | $(2,2,2)$ at $0$ / $(4,4,4)$ at $-1/2$  | Two-orbit case only; complete algorithm open for larger $N$            |
 
 ## Half-centered integer coefficients at one extra bit
 
