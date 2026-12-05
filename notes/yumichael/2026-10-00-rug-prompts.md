@@ -378,3 +378,9 @@ Add a "doubled full" sampling (I mean sampling the grid) strategy. It should wor
 ---
 
 Add to the symmetric pre-polynomial feature a split 0-centered -1/2-centered pre-polynomial family, displayed with vertical axis being 0-centered and horizontal axis being -1/2-centered. Do necessary research and update the existing notebook cell gallery. Make sure you can support nontrivial domain sizes.
+
+---
+
+Do research on making the symmetric pre-polynomial gallery (last cell of explore notebook) scale to larger domain sizes within reasonable computation limits, and implement the research if fruitful.
+
+I only have 45% left on my 5-hour usage limit. If you run out, schedule yourself to continue the task 5 hours later.

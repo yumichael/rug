@@ -433,7 +433,7 @@ display(odd_odd_view)
 #
 # Use **Full** and **Catalogue** to keep the sampled tile and colors. **Doubled full** shows a rotated, doubled square crop of the same draw. Uniform raw equality strategies give each partition equal weight, and nonmerging order strategies give a partition with $k$ groups weight $(k-1)!$. IID levels, equal spacing, Dirichlet gaps and cell-mass spacing assign distinct colors to all raw groups. Each sampled full field has the requested least periods along both axes. Higher-precision scopes exceeding the exact enumeration budget show an unavailable panel. The display centers original coordinate $(0,0)$ and uses `cmr.emergency` with an independent rotation. Saved specifications reproduce the sampled polynomial residues, raw groups and colors.
 #
-# The initial page shows 64 half-centered integer-coefficient draws on $64\times64$ tiles. Split integer-valued sampling supports sides through 4096 with zero or one extra pre bit and all seven combiners. At two extra bits, the same size range is available for XOR alone. Use **Full** to display the split centers on their named axes.
+# Both shared centers support integer-valued draws through side 4096 at zero, one and two extra pre bits with all seven combiners. Half-centered integer coefficients also reach 4096 at minimum precision. The [scaling results](../../theory/2026-12-02-symmetric-pre-polynomials/scaling.md) give the tested sides for each family and the cost of a full page. Use **Full** to display the split centers on their named axes.
 #
 # %%
 SYMMETRIC_PRE_SIDE = 64

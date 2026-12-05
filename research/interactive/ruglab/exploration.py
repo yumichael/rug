@@ -872,7 +872,10 @@ def _sample_field(
             base, outputs, counts, spec = symmetric_pre_sample(recipe, size)
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
-        return _finish_field(base, outputs, counts, spec, _repeat_shape(base.indices) or "smaller tile", m_selection)
+        # Every symmetric strategy assigns a distinct level to each raw group.
+        repeat = _repeat_shape(base.indices) or "smaller tile"
+        zero_fraction = int(counts[outputs == 0].sum()) / base.indices.size
+        return SampledField(IndexedValues(outputs, base.indices), spec, repeat, zero_fraction)
     if isinstance(recipe, OddOddRecipe):
         if sampling != "odd_odd" or m_selection != "catalogue":
             raise PeriodTargetError("Choose Catalogue and odd-odd sampling for these spatial classes.")

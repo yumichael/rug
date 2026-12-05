@@ -433,6 +433,44 @@ def test_symmetric_pre_multilevel_draws_keep_full_large_tiles(center):
     assert len(studio.np.unique(raw.stages["z0"])) == field.distinct_values
 
 
+def test_half_centered_pooled_orbits_and_packed_spec_replay():
+    catalogue = exploration.symmetric_pre_catalogue(max_cells=1)
+    for combiners, expected in [(("xor",), 8192), (odd_odd.ODD_COMBINERS, 1_581_056)]:
+        recipe = catalogue.build("-1/2", "integer_coefficients", 0, "equality_equal", 0, combiners)
+        field = sample_field(recipe, 128, "full")
+        assert field.spec["symmetric_pre_sample"]["raw_partitions"] == expected
+    recipe = catalogue.build("-1/2", "integer_coefficients", 0, "order_iid", 0, ("mult",))
+    field = sample_field(recipe, 256, "full", centered=True)
+    spec = json.loads(json.dumps(field.spec))
+    assert spec["post"][0][0] == "lookup_packed"
+    native = studio.evaluate(spec)
+    assert studio.np.array_equal(native.values, field.values.expand())
+    assert studio.periods(native, certified_torus=True) == (256, 256)
+    assert len(studio.np.unique(native.stages["z0"])) == field.distinct_values
+    crop = studio.evaluate({**spec, "shape": [7, 13]})
+    assert studio.np.array_equal(crop.values, native.values[:7, :13])
+
+
+@pytest.mark.parametrize(
+    ("center", "family", "side", "extra", "expected"),
+    [
+        ("0", "integer_coefficients", 8, 0, 226),
+        ("-1/2", "integer_coefficients", 8, 2, 96),
+        ("split", "integer_coefficients", 8, 0, 6_479),
+        ("0", "integer_valued", 8, 2, 8_023),
+        ("-1/2", "integer_valued", 8, 2, 601),
+        ("split", "integer_valued", 4, 2, 177),
+    ],
+)
+def test_symmetric_orbit_unions_replay(center, family, side, extra, expected):
+    recipe = exploration.symmetric_pre_catalogue().build(center, family, extra, "order_equal", 3)
+    field = sample_field(recipe, side, "full", centered=True)
+    assert field.spec["symmetric_pre_sample"]["raw_partitions"] == expected
+    native = studio.evaluate(field.spec)
+    assert studio.periods(native, certified_torus=True) == (side, side)
+    assert studio.np.array_equal(native.values, field.values.expand())
+
+
 @pytest.mark.parametrize(
     ("size", "family", "extra_bits", "modulus"),
     [(8, "integer_coefficients", 0, 16), (128, "integer_valued", 1, 4)],

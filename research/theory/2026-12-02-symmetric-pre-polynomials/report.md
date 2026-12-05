@@ -65,7 +65,7 @@ The identical-row relation of a raw field recovers its partition of the reflecti
 
 Let $S(q,k)$ denote the Stirling number of the second kind. There are $S(q,k)-S(q',k)$ exact-period operand partitions with $k$ blocks, where $q'$ identifies the orbit representatives paired by the half-shift. If $C_{k,g}$ is the number of distinct combiner tables on $k$ blocks with $g$ raw groups, the number of field partitions in that row is $(S(q,k)-S(q',k))C_{k,g}$. Choose a row with this weight, multiplied by $(g-1)!$ in the circular order modes. Choose a uniform combiner table in that row. Draw the spatial partition by generating independent uniform labels in $[0,k)$ on the reflection orbits, conditioning on using every label and detecting the half-shift, and renaming labels by first occurrence. Every eligible operand partition has exactly $k!$ labeled realizations in this proposal. Inclusion–exclusion counts the operand partitions without enumerating the spatial words.
 
-The implementation builds the small combiner tables at $K=4$ and $K=8$ in vectorized batches and stores one packed operand assignment per triangle partition. Catalogue work depends on the precision rather than the tile side once there are at least $K$ reflection orbits. This is why the integer-valued gallery can offer every configured precision and combiner selection at large sides.
+In the precomputed catalogue experiment at $K=4$ and $K=8$, the builder stores one witness per combiner and table orbit under permutations of the operand blocks. The [scaling investigation](scaling.md) derives the orbit weights for shared and split centers. The ordered-table enumeration remains a small-domain verification method and a fallback for custom work budgets.
 
 ### Direct half-centered draws at minimum K
 
@@ -73,7 +73,7 @@ For integer coefficients at $K=N$ and center $-1/2$, put $T=N/2$ and $A=x(x+1)/2
 
 For pooled AND, OR, ADD, and ABSDIFF at this precision there is a direct sampler. The common parity bit leaves these four partitions invariant. Two AND maps with the same raw partition can differ only by a Boolean lattice automorphism of the code bits, since the diagonal defines the relabeling and the off-diagonal preserves meet. The relabeling is an isometry, and comparing singleton bits with zero forces their positions to be fixed. The same proof uses join for OR, and complementation identifies their two supports. For ADD, equalities between pairs $(i,1)$ and $(i+1,0)$ force a relabeling to be an arithmetic progression on consecutive codes. For ABSDIFF, equal consecutive distances force it to be a monotone progression, since reversing a step repeats a code. In both cases the only two relabelings are the identity and the full reversal. Each ADD partition has $2T-1$ groups. AND, OR, and ABSDIFF have $T$, with ABSDIFF's constant diagonal distinguishing it from the lattice partitions.
 
-The mixed-radix integer-coefficient coordinates give a uniform word. Half the words have full period, by the odd-slope criterion. Removing the common parity bit divides the count by two, and the ADD and ABSDIFF quotient divides it by two again. Weight the three disjoint supports by their resulting partition counts and use the uniform word for the selected combiner. This avoids enumeration for every checked subset of those four combiners in the stated domain.
+The mixed-radix integer-coefficient coordinates give a uniform word. Half the words have full period, by the odd-slope criterion. Removing the common parity bit divides the count by two, and the ADD and ABSDIFF quotient divides it by two again. Weight the three disjoint supports by their resulting partition counts and use the uniform word for the selected combiner. This avoids enumeration for every checked subset of those four combiners in the stated domain. The [full seven-combiner construction](scaling.md#the-half-centered-minimum) computes the XOR and product contributions for sides 32 through 4096.
 
 ### Levels and circular orders
 
@@ -105,25 +105,25 @@ If $q\le5$, every vector of $V$ is a difference of pair sums, so all subspaces a
 
 ## Computational limits and verification
 
-The default complete catalogue budget is 224 million candidate triangle cells and a 96 MiB partition-storage estimate. Integer-coefficient enumeration processes independent modular coordinates in vectorized batches, counts eligible exact-period candidates before building the catalogue, and stores packed witnesses with losslessly compressed signatures. For half-centered integer polynomials the operand parity is constant. Removing that common low bit preserves the five non-product partitions, so only one parity is enumerated for them. The integer-valued catalogue at $K=4$ or $K=8$ applies its cell budget to the small combiner tables. The requested tile itself still takes space to render. An over-budget scope produces an unavailable panel.
+The on-demand enumerator has a budget of 224 million candidate triangle cells and a 96 MiB partition-storage estimate. The gallery also uses the direct samplers and finite orbit catalogues described in the [scaling investigation](scaling.md). Integer-coefficient enumeration processes independent modular coordinates in vectorized batches, counts eligible exact-period candidates before building the catalogue, and stores packed witnesses with losslessly compressed signatures. For half-centered integer polynomials the operand parity is constant. Removing that common low bit preserves the five non-product partitions, so only one parity is enumerated for them. The integer-valued catalogue at $K=4$ or $K=8$ applies its cell budget to the small combiner tables. The requested tile itself still takes space to render. An over-budget scope produces an unavailable panel.
 
-With all seven combiners checked, representative exact union sizes are:
+The following exact counts include scopes measured with the optional experimental catalogues. See the [source-only limits](scaling.md#source-only-gallery) for notebook availability.
 
-| Side | Center | Family               | Minimum $K$ |  +1 bit |     +2 bits |
-| ---- | ------ | -------------------- | ----------: | ------: | ----------: |
-| 8    | $0$    | Integer coefficients |         226 |     985 |         985 |
-| 8    | $0$    | Integer-valued       |          48 |   1,010 |       8,023 |
-| 8    | $-1/2$ | Integer coefficients |          26 |      34 |          96 |
-| 8    | $-1/2$ | Integer-valued       |          24 |     203 |         601 |
-| 16   | $0$    | Integer coefficients |       4,653 |  26,416 |           — |
-| 16   | $0$    | Integer-valued       |         960 | 388,120 | 104,207,636 |
-| 16   | $-1/2$ | Integer coefficients |         322 |     931 |       2,545 |
-| 16   | $-1/2$ | Integer-valued       |         480 |  92,260 |  10,958,678 |
-| 32   | $0$    | Integer coefficients |     175,704 |       — |           — |
-| 32   | $-1/2$ | Integer coefficients |       6,160 |  26,736 |      89,535 |
-| 64   | $-1/2$ | Integer coefficients |      98,560 |       — |           — |
+| Side | Center | Family               | Minimum $K$ |    +1 bit |     +2 bits |
+| ---- | ------ | -------------------- | ----------: | --------: | ----------: |
+| 8    | $0$    | Integer coefficients |         226 |       985 |         985 |
+| 8    | $0$    | Integer-valued       |          48 |     1,010 |       8,023 |
+| 8    | $-1/2$ | Integer coefficients |          26 |        34 |          96 |
+| 8    | $-1/2$ | Integer-valued       |          24 |       203 |         601 |
+| 16   | $0$    | Integer coefficients |       4,653 |    26,416 |      33,451 |
+| 16   | $0$    | Integer-valued       |         960 |   388,120 | 104,207,636 |
+| 16   | $-1/2$ | Integer coefficients |         322 |       931 |       2,545 |
+| 16   | $-1/2$ | Integer-valued       |         480 |    92,260 |  10,958,678 |
+| 32   | $0$    | Integer coefficients |     175,704 | 1,888,817 |           — |
+| 32   | $-1/2$ | Integer coefficients |       6,160 |    26,736 |      89,535 |
+| 64   | $-1/2$ | Integer coefficients |      98,560 |   583,296 |   5,653,070 |
 
-Dashes mark scopes above the default work or storage budget. Integer-valued sampling supports side 4096, the largest Field size option, at all three configured precisions for both centers and all seven combiners. The direct half-centered minimum-modulus sampler for AND, OR, ADD and ABSDIFF also bypasses the coefficient catalogue limits. The least axis periods are certified on the full Cartesian tile. Some classes have a shorter diagonal translation as well, as the preview's tile-shape label indicates.
+Dashes mark scopes above the default work or storage budget. Integer-valued sampling supports side 4096, the largest Field size option, at all three configured precisions for both centers and all seven combiners. At the half-centered coefficient minimum, the direct sampler covers the full pooled union through side 4096. The least axis periods are certified on the full Cartesian tile. Some classes have a shorter diagonal translation as well, as the preview's tile-shape label indicates.
 
 An efficient general ranker for the unrestricted union remains open. The finite bound is a termination proof, and repeated class counts over adjacent precisions do not establish saturation. Obtaining smaller sharp bounds, counting overlap across combiners and across feasible multilevel operand assignments, and direct sampling of larger fixed-precision scopes are useful next problems. The checkerboard restrictions require separate period and equivalence arguments.
 
@@ -173,9 +173,9 @@ For AND, OR, XOR and ADD, the low bits contribute either a constant label or a s
 
 ### Gallery sizes and verification
 
-The opening page uses side 64, the shared center $-1/2$, and 64 draws in four rows of 16. To browse split draws at that size with all seven combiners, select **Split**, **Integer valued**, and one extra pre bit for $K=4$. Saved split specifications record independent pre-operation lists for the horizontal and vertical operands and retain the exact attained raw groups through an injective level lookup.
+Split specifications record independent horizontal and vertical pre-operation lists and an injective lookup on the attained raw groups. In the Cartesian view, these preserve both named reflection centers and both least axis periods.
 
-The split integer-valued catalogue supports both $K=2$ and $K=4$ through side 4096 with all seven combiners, and $K=8$ through side 4096 for XOR alone. With all seven checked, $K=8$ currently fits at side 4. At minimum integer-coefficient precision the complete pooled catalogue fits at side 8 with 6,479 raw partitions. Selecting AND, OR, XOR and ADD together at side 16 gives 310,512 raw partitions at minimum precision. The coefficient catalogue is bounded by candidate rectangle work and packed signature storage. Exceeding either limit reports the scope as unavailable. Efficient full unions for larger split coefficient spaces and three-bit mixtures involving the other combiners remain open.
+In the source-only gallery, all seven split integer-valued combiners reach side 4096 at $K=2,4$ and side 4 at $K=8$. At minimum integer-coefficient precision the seven-combiner split union has 6,479 raw partitions at side 8, 5,268,168 at side 16 and 5,010,853,632 at side 32. The [scaling results](scaling.md) give the verified precision ranges, sampling algorithms, measurements and remaining limits.
 
 Run [verify_split.py](verify_split.py) for independent small-domain exhaustions, exact gallery evaluations and large-side checks.
 

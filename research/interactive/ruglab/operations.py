@@ -1,10 +1,13 @@
 """Exact integer operations extracted and adapted from the symbols experiments."""
 
 import math
+from base64 import b64decode, b64encode
 from collections.abc import Sequence
 from typing import SupportsIndex, SupportsInt
 
 import numpy as np
+
+PACKED_LOOKUP_MIN_ENTRIES = 4096
 
 
 def elementwise(function, *arrays) -> np.ndarray:
@@ -49,9 +52,45 @@ def combine(name, a, b):
     return elementwise(functions[name], a, b)
 
 
+def pack_lookup_column(values):
+    width = np.min_scalar_type(int(values.max())).itemsize
+    data = values.astype(f"<u{width}", copy=False).tobytes()
+    return [width, b64encode(data).decode("ascii")]
+
+
+def lookup_step(keys, outputs, packed_keys=None):
+    """Serialize a sorted nonnegative lookup, packing large tables for gallery pages."""
+    if len(keys) < PACKED_LOOKUP_MIN_ENTRIES:
+        return ["lookup", {str(key): hex(int(value)) for key, value in zip(keys, outputs, strict=True)}]
+
+    key_column = list(packed_keys) if packed_keys is not None else pack_lookup_column(keys)
+    return ["lookup_packed", [key_column, pack_lookup_column(outputs)]]
+
+
+def _packed_lookup(values, arg):
+    def unpack(column):
+        width, data = column
+        if width not in (1, 2, 4, 8):
+            raise ValueError("Packed lookup columns require unsigned integers of 1, 2, 4 or 8 bytes.")
+        return np.frombuffer(b64decode(data, validate=True), dtype=f"<u{width}")
+
+    keys, outputs = map(unpack, arg)
+    if not len(keys) or len(keys) != len(outputs) or np.any(keys[1:] <= keys[:-1]):
+        raise ValueError("Packed lookup requires increasing keys and one output per key.")
+    if np.any(values < 0) or np.any(values > int(keys[-1])):
+        raise KeyError("Input outside the packed lookup.")
+    inputs = np.asarray(values, dtype=keys.dtype)
+    positions = np.searchsorted(keys, inputs)
+    if np.any(keys[positions] != inputs):
+        raise KeyError("Input missing from the packed lookup.")
+    return outputs[positions].astype(object)
+
+
 def operation(
     values, name, arg: SupportsInt | SupportsIndex | str | Sequence | np.ndarray | dict = 0, *, width=None, modulus=None
 ) -> np.ndarray:
+    if name == "lookup_packed":
+        return _packed_lookup(values, arg)
     if name == "lookup":
         if not isinstance(arg, dict):
             raise ValueError("Lookup operations require a table of integer inputs and hexadecimal outputs")

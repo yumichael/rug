@@ -13,8 +13,9 @@ import numpy as np
 from . import sampler_comparison
 from ._orders.combinatorics import pick
 from ._orders.coordinates import diagonalize, image
-from .indexed import IndexedValues, combination_table, combined_pairs
+from .indexed import IndexedValues, byte_lru, combination_table, combined_pairs
 from .odd_odd import raw_weights
+from .operations import PACKED_LOOKUP_MIN_ENTRIES, lookup_step, pack_lookup_column
 from .sampler_comparison import (
     STRATEGIES,
     bounded_cache,
@@ -35,6 +36,19 @@ MAX_SIGNATURE_BYTES = 96 << 20
 _DIRECT_HALF_COMBINERS = frozenset(("and", "or", "add", "absdiff"))
 _PRODUCTS = ("mult", "clmul")
 _COMPLEMENT_INVARIANT = ("xor", "absdiff")
+
+# Finite orbit certificates from the symmetric pre-polynomial report's verify_orbits.py.
+# Side -> (XOR stabilizer, ordinary product groups by parity, carryless product groups by parity).
+_HALF_ORBITS = {
+    32: (64, (90, 123), (79, 103)),
+    64: (64, (340, 446), (272, 378)),
+    128: (32, (1238, 1689), (991, 1386)),
+    256: (64, (4647, 6436), (3587, 5271)),
+    512: (64, (17578, 24962), (13499, 20056)),
+    1024: (64, (67592, 96502), (50838, 77250)),
+    2048: (64, (259768, 375379), (194251, 298760)),
+    4096: (64, (1004348, 1465621), (745754, 1160993)),
+}
 
 
 @dataclass(frozen=True)
@@ -389,37 +403,65 @@ def _binary_draw(size, center, combiners, orders, rng):
 def _half_minimum_draw(size, combiners, orders, rng):
     bits, generators = coefficient_space(size, "-1/2", size)
     width = size // 2
-    # Half the words have full period, and the common low bit leaves these
-    # four partitions invariant. ADD and ABSDIFF also identify complements.
     code_count = 1 << (sum(bits) - 2)
     types = []
-    for combiner in combiners:
-        if combiner == "or" and "and" in combiners:
-            continue
-        groups = 2 * width - 1 if combiner == "add" else width
-        count = code_count if combiner in ("and", "or") else code_count // 2
-        types.append(((combiner, groups), count))
-    weights = raw_weights(tuple(sorted({groups for (_, groups), _ in types}))) if orders else {}
-    combiner, groups = pick(rng, [(entry, count * weights.get(entry[1], 1)) for entry, count in types])
+    for combiner in _active_combiners(combiners):
+        if combiner in _PRODUCTS:
+            _, mult, clmul = _HALF_ORBITS[size]
+            groups_by_parity = mult if combiner == "mult" else clmul
+            types.extend(((combiner, groups, parity), code_count) for parity, groups in enumerate(groups_by_parity))
+        else:
+            stabilizer = 2 if combiner in ("add", "absdiff") else 1
+            if combiner == "xor":
+                stabilizer = _HALF_ORBITS[size][0]
+            groups = 2 * width - 1 if combiner == "add" else width
+            types.append(((combiner, groups, 0), code_count // stabilizer))
+    if orders and not _DIRECT_HALF_COMBINERS.issuperset(combiners):
+        # Accept with probability (groups-1)! / (largest-1)!. The first
+        # failed factor ends the trial, even for million-group product tables.
+        largest = max(entry[1] for entry, _ in types)
+        while True:
+            combiner, groups, parity = pick(rng, types)
+            if all(rng.randrange(k) == 0 for k in range(largest - 1, groups - 1, -1)):
+                break
+    else:
+        weights = raw_weights(tuple(sorted({entry[1] for entry, _ in types}))) if orders else {}
+        combiner, groups, parity = pick(rng, [(entry, count * weights.get(entry[1], 1)) for entry, count in types])
     matrix = np.asarray(generators, dtype=np.int64)
     while True:
         coefficients = np.asarray([rng.getrandbits(b) for b in bits])
         word = (coefficients @ matrix) % size
         # The half-shift toggles the top bit of every code or of none.
         if word[0] != word[-1]:
-            return Witness(tuple(int(v) & ~1 for v in word), combiner, groups), sum(count for _, count in types)
+            operands = tuple((int(v) & ~1) + parity for v in word)
+            return Witness(operands, combiner, groups), sum(count for _, count in types)
 
 
 def symmetric_pre_sample(recipe, size):
-    if recipe.center == SPLIT_CENTER:
-        from .symmetric_split import split_pre_sample
-
-        return split_pre_sample(recipe, size)
     minimum = minimum_pre_modulus(size, recipe.center, recipe.polynomial_family)
     modulus = minimum << recipe.extra_pre_bits
     orders = recipe.strategy.startswith("order_")
     draw_key = _draw_key(recipe, size, modulus)
     rng = Random(f"symmetric-pre:{draw_key}:{orders}")
+    if recipe.polynomial_family == "integer_valued" and modulus in (4, 8):
+        from .residue_orbits import residue_orbit_draw
+
+        draw = residue_orbit_draw(recipe, size, modulus, orders, rng)
+        if draw is not None:
+            return _sample_from_operands(recipe, size, modulus, minimum, draw_key, *draw)
+    if recipe.polynomial_family == "integer_coefficients":
+        from .coefficient_orbits import coefficient_orbit_draw
+
+        draw = coefficient_orbit_draw(recipe, size, modulus, orders, rng)
+        if draw is not None:
+            name, count, y, x = draw
+            vertical = y[_reflection_indices(size, "0" if recipe.center == SPLIT_CENTER else recipe.center)]
+            horizontal = x[_reflection_indices(size, "-1/2")] if recipe.center == SPLIT_CENTER else vertical
+            return _sample_from_operands(recipe, size, modulus, minimum, draw_key, name, count, vertical, horizontal)
+    if recipe.center == SPLIT_CENTER:
+        from .symmetric_split import split_pre_sample
+
+        return split_pre_sample(recipe, size)
     if modulus == 2:
         witness, count = _binary_draw(size, recipe.center, recipe.combiners, orders, rng)
     elif recipe.polynomial_family == "integer_valued" and modulus <= 8:
@@ -430,7 +472,7 @@ def symmetric_pre_sample(recipe, size):
         recipe.center == "-1/2"
         and recipe.polynomial_family == "integer_coefficients"
         and recipe.extra_pre_bits == 0
-        and _DIRECT_HALF_COMBINERS.issuperset(recipe.combiners)
+        and (size in _HALF_ORBITS or _DIRECT_HALF_COMBINERS.issuperset(recipe.combiners))
     ):
         witness, count = _half_minimum_draw(size, recipe.combiners, orders, rng)
     else:
@@ -454,20 +496,64 @@ def _draw_key(recipe, size, modulus):
     return f"{recipe.seed}:{size}:{scope}:{recipe.draw}"
 
 
+@bounded_cache(12, lambda result: result[0].nbytes + result[1].nbytes, 64 << 20)
+def _half_pair_table(size, combiner, parity):
+    operands = np.arange(parity, size, 2)
+    table = combination_table(operands, operands, combiner)
+    # Each code occurs twice on each spatial axis.
+    return table, 4 * np.bincount(table.indices.ravel())
+
+
+@byte_lru(16, 32 << 20, lambda column: len(column[1]))
+def _half_lookup_keys(size, combiner, parity):
+    table, _ = _half_pair_table(size, combiner, parity)
+    return pack_lookup_column(table.labels)
+
+
+def _symmetric_levels(recipe, counts, draw_key):
+    rng = Random(f"symmetric-levels:{draw_key}")
+    k = len(counts)
+    if k < 4096:
+        return group_levels(recipe.strategy, counts, rng, recipe.concentration)
+    generator = np.random.Generator(np.random.PCG64(rng.getrandbits(128)))
+    modulus = 1 << 53
+    if recipe.strategy.endswith("_equal"):
+        return generator.permutation(k), k
+    if recipe.strategy.endswith("_iid"):
+        return generator.choice(modulus, k, replace=False), modulus
+    if recipe.strategy == "cell_mass":
+        order = generator.permutation(k)
+        weights = counts[order]
+        levels = np.empty(k, dtype=np.int64)
+        levels[order] = 2 * np.cumsum(weights) - weights
+        return levels, 2 * int(counts.sum())
+    gaps = generator.gamma(recipe.concentration, size=k)
+    total = gaps.sum()
+    if not total or not np.isfinite(total):
+        raise sampler_comparison.ComparisonUnavailable("Dirichlet concentration is below useful numerical precision.")
+    steps = np.maximum(1, (gaps / total * (modulus - k)).astype(np.int64))
+    levels = np.cumsum(steps) - steps
+    generator.shuffle(levels)
+    return levels, int(steps.sum())
+
+
 def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, count, vertical, horizontal):
-    rows, row_codes = np.unique(vertical, return_inverse=True)
-    if vertical is horizontal:
-        cols, col_codes = rows, row_codes
+    packed_keys = None
+    if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus == size:
+        parity = int(vertical[0]) & 1
+        table, counts = _half_pair_table(size, combiner, parity)
+        if len(table.labels) >= PACKED_LOOKUP_MIN_ENTRIES:
+            packed_keys = _half_lookup_keys(size, combiner, parity)
+        row_codes = col_codes = vertical >> 1
     else:
-        cols, col_codes = np.unique(horizontal, return_inverse=True)
-    table = combination_table(rows, cols, combiner)
+        rows, row_codes = np.unique(vertical, return_inverse=True)
+        cols, col_codes = (rows, row_codes) if vertical is horizontal else np.unique(horizontal, return_inverse=True)
+        table = combination_table(rows, cols, combiner)
+        populations = np.multiply.outer(np.bincount(row_codes), np.bincount(col_codes))
+        counts = np.zeros(len(table.labels), dtype=np.int64)
+        np.add.at(counts, table.indices.ravel(), populations.ravel())
     indices = table.indices[row_codes[:, None], col_codes]
-    populations = np.multiply.outer(np.bincount(row_codes), np.bincount(col_codes))
-    counts = np.zeros(len(table.labels), dtype=np.int64)
-    np.add.at(counts, table.indices.ravel(), populations.ravel())
-    levels, color_modulus = group_levels(
-        recipe.strategy, counts, Random(f"symmetric-levels:{draw_key}"), recipe.concentration
-    )
+    levels, color_modulus = _symmetric_levels(recipe, counts, draw_key)
     levels = (levels - levels[indices[0, 0]]) % color_modulus
     offset = Random(f"symmetric-rotation:{draw_key}").random()
     spec = {
@@ -476,7 +562,7 @@ def _sample_from_operands(recipe, size, modulus, minimum, draw_key, combiner, co
         "M": color_modulus,
         "combine": combiner,
         "sampling": "full",
-        "post": [["lookup", {str(z): hex(int(value)) for z, value in zip(table.labels, levels, strict=True)}]],
+        "post": [lookup_step(table.labels, levels, packed_keys)],
         "color": "cmr.emergency",
         "color_offset": offset,
         "symmetric_pre_sample": {

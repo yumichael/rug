@@ -6,10 +6,9 @@ from random import Random
 
 import numpy as np
 from ruglab import evaluate, periods
-from ruglab.exploration import sample_field, symmetric_pre_catalogue
+from ruglab.exploration import PeriodTargetError, sample_field, symmetric_pre_catalogue
 from ruglab.odd_odd import ODD_COMBINERS
 from ruglab.operations import combine
-from ruglab.sampler_comparison import ComparisonUnavailable
 from ruglab.symmetric_pre import (
     CENTERS,
     FAMILIES,
@@ -288,19 +287,15 @@ def verify_sample_fields():
 
 
 def print_counts():
+    catalogue = symmetric_pre_catalogue()
     print("side,center,family,+0 bits,+1 bit,+2 bits")
     for size, center, family in product((4, 8, 16), CENTERS, FAMILIES):
         results = []
         for offset in range(3):
-            modulus = minimum_pre_modulus(size, center, family) << offset
             try:
-                if family == "integer_valued" and modulus > 2:
-                    _, count = _integer_valued_draw(
-                        size, center, modulus, ODD_COMBINERS, False, MAX_CELLS, Random(0)
-                    )
-                else:
-                    count = len(partition_pool(size, center, family, modulus, ODD_COMBINERS, MAX_CELLS))
-            except ComparisonUnavailable:
+                field = sample_field(catalogue.build(center, family, offset, "equality_equal", 0), size, "full")
+                count = field.spec["symmetric_pre_sample"]["raw_partitions"]
+            except PeriodTargetError:
                 results.append("over budget")
             else:
                 results.append(str(count))

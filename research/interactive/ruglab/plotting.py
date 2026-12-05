@@ -44,7 +44,12 @@ def colorize(result, mode="values", cmap=None):
 
 def indexed_value_palette(values, cmap, modulus, *, offset=0):
     """Map final residues directly through the colormap at v/M."""
-    normalized = np.fromiter((int(value) / modulus for value in values.labels), dtype=float, count=len(values.labels))
+    if values.labels.dtype == np.int64 and modulus <= 1 << 53:
+        normalized = values.labels / modulus
+    else:
+        normalized = np.fromiter(
+            (int(value) / modulus for value in values.labels), dtype=float, count=len(values.labels)
+        )
     if offset:
         normalized = (normalized + offset) % 1
     colors = _colormap(cmap)(normalized)

@@ -732,6 +732,17 @@ def group_levels(strategy, counts, rng, concentration):
 
 
 def level_statistics(values, counts, modulus, offset):
+    if values.dtype == np.int64 and modulus <= 1 << 53:
+        levels = np.sort(values)
+        levels = levels[np.r_[True, levels[1:] != levels[:-1]]]
+        gaps = np.diff(levels, append=levels[0] + modulus)
+        indices = (((values / modulus + offset) % 1) * 16).astype(np.intp)
+        bins = np.bincount(indices, weights=counts, minlength=16)
+        return {
+            "min_gap_ratio": int(gaps.min()) * len(levels) / modulus,
+            "max_gap_ratio": int(gaps.max()) * len(levels) / modulus,
+            "largest_bin_fraction": int(bins.max()) / int(counts.sum()),
+        }
     levels = sorted(set(map(int, values)))
     gaps = [b - a for a, b in zip(levels, [*levels[1:], levels[0] + modulus], strict=True)]
     bins = [0] * 16
