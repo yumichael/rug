@@ -1,9 +1,10 @@
 """Exact unions over polynomial-dependent dyadic pre-moduli."""
 
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from functools import lru_cache
 from itertools import combinations, permutations, product
-from math import comb, factorial, prod
+from math import comb, factorial, gcd
 from operator import and_, or_, xor
 from random import Random
 
@@ -105,7 +106,7 @@ def _bitwise_catalogue(sy, sx, split, combiners, extra, tile_shape, max_cells):
     r, c = len(sy), len(sx)
     width = r * c
     work = len(combiners) * width * (1 << (r + c if split else r))
-    limit = min(max_cells, 8_000_000)
+    limit = min(max_cells, 32_000_000)
     if work > limit:
         raise symmetric_limit("The exact bit-plane union exceeds the work limit.")
     dy, dx, diagonal = _raw_tests(sy, sx)
@@ -113,26 +114,38 @@ def _bitwise_catalogue(sy, sx, split, combiners, extra, tile_shape, max_cells):
     catalogue = {}
     for name in combiners:
         planes = _bit_planes(name, r, c, split)
+        low_planes = planes if split else {k: v for k, v in planes.items() if not _moves(k, dy)}
+        high_planes = None if split else {k: v for k, v in planes.items() if _moves(k, dy)}
         low = {constant: (0, (0,) * r, (0,) * c)}
         high = {}
         frontier = [constant]
         while frontier:
             old, frontier = frontier, []
-            work += len(old) * len(planes) * width
+            work += len(old) * len(low_planes) * width
             if work > limit:
                 raise symmetric_limit("The exact bit-plane union exceeds the work limit.")
             for key in old:
                 bits, y, x = low[key]
-                for plane, codes in planes.items():
+                for plane, codes in low_planes.items():
                     refined = _signature(zip(key, plane, strict=True))
                     if refined in low or refined in high:
                         continue
                     yn, xn = _attach_bits(y, x, codes, bits)
-                    if _moves(refined, dy) and _moves(refined, dx):
+                    if split and _moves(refined, dy) and _moves(refined, dx):
                         high[refined] = (1 << (bits + 1), yn, xn)
                     else:
                         low[refined] = (bits + 1, yn, xn)
                         frontier.append(refined)
+        if high_planes is not None:
+            work += len(low) * len(high_planes) * width
+            if work > limit:
+                raise symmetric_limit("The exact bit-plane union exceeds the work limit.")
+            for key, (bits, y, x) in low.items():
+                for plane, codes in high_planes.items():
+                    refined = _signature(zip(key, plane, strict=True))
+                    if refined not in high:
+                        yn, xn = _attach_bits(y, x, codes, bits)
+                        high[refined] = (1 << (bits + 1), yn, xn)
         frontier = list(high)
         for step in range(extra):
             old, frontier = frontier, []
@@ -241,7 +254,7 @@ def _xor_choices(sy, sx, split, extra, tile_shape, max_cells):
     hy = _basis(a[i] ^ a[j] for i, j in enumerate(sy))
     hx = _basis(b[i] ^ b[j] for i, j in enumerate(sx))
     work = 0
-    choices = defaultdict(list)
+    seen = {}
     for kernel, span in _subspaces(n):
         work += len(span) + len(pair_codes)
         if work > max_cells:
@@ -250,14 +263,17 @@ def _xor_choices(sy, sx, split, extra, tile_shape, max_cells):
         rx = {_reduce(v, kernel) for v in hx}
         if not any(ry) or not any(rx) or min(len(_basis(ry)), len(_basis(rx))) > extra + 1:
             continue
-        if len(_basis(v for v in span if v in differences)) < len(kernel):
+        u_obs = _basis(v for v in span if v in differences)
+        if u_obs in seen:
             continue
         if tile_shape != "any":
             shifts = {_reduce(a[i] ^ a[j], kernel) for i, j in enumerate(sy)}
             shifts.update(_reduce(b[i] ^ b[j], kernel) for i, j in enumerate(sx))
             if (len(shifts) == 1) != (tile_shape == "diamond"):
                 continue
-        groups = len({_reduce(v, kernel) for v in pair_codes})
+        seen[u_obs] = (len({_reduce(v, kernel) for v in pair_codes}), kernel)
+    choices = defaultdict(list)
+    for groups, kernel in seen.values():
         choices[groups].append(kernel)
     return a, b, n, tuple(choices.items())
 
@@ -269,22 +285,351 @@ def _xor_diamond_choices(pair_count, max_cells):
         raise symmetric_limit("The exact diamond XOR kernel enumeration exceeds seven independent pair directions.")
     a = (0, *(1 << j for j in range(n)))
     pairs = {x ^ y for x, y in product(a, repeat=2)}
-    choices = defaultdict(list)
+    best_super = {}
     work = 0
     for kernel, span in _subspaces(n):
         work += len(span) + len(pairs)
         if work > max_cells:
             raise symmetric_limit("The exact diamond XOR kernel enumeration exceeds the work limit.")
-        if len(_basis(v for v in span if v.bit_count() <= 4)) == len(kernel):
-            groups = 2 * len({_reduce(v, kernel) for v in pairs})
-            choices[groups].append(kernel)
+        u_obs = _basis(v for v in span if v.bit_count() <= 4)
+        prev = best_super.get(u_obs)
+        if prev is None or len(kernel) > len(prev):
+            best_super[u_obs] = kernel
+    choices = defaultdict(list)
+    for u_obs, u_super in best_super.items():
+        groups = 2 * len({_reduce(v, u_obs) for v in pairs})
+        choices[groups].append((u_obs, u_super))
     return a, n, tuple(choices.items())
+
+
+@lru_cache(maxsize=8)
+def _xor_zero_h_choices(sy, extra, max_cells):
+    """Exact H-decomposition for shared center-0 XOR kernels with up to 4 pairs (N <= 16)."""
+    source_fixed, source_pairs = _cycles(sy)
+    t = len(source_pairs)
+    if len(source_fixed) != 1 or t > 4:
+        raise symmetric_limit("The exact XOR kernel enumeration exceeds four independent pair directions.")
+    h_mask = (1 << t) - 1
+    formal = [0] * len(sy)
+    for k, (i, j) in enumerate(source_pairs):
+        formal[i] = 1 << (t + k)
+        formal[j] = (1 << (t + k)) | (1 << k)
+    formal_t = tuple(formal)
+    pair_codes = tuple(sorted({x ^ y for x in formal_t for y in formal_t}))
+    seen = {}
+    work = 0
+    for uh_basis, uh_span in _subspaces(t):
+        d = t - len(uh_basis)
+        if not 1 <= d <= extra + 1:
+            continue
+        uh_pivs = {row.bit_length() - 1 for row in uh_basis}
+        h_free = tuple(i for i in range(t) if i not in uh_pivs)
+        hf_vecs = [0]
+        for bit in h_free:
+            hf_vecs += [v | (1 << bit) for v in hf_vecs]
+        for w_basis, _ in _subspaces(t):
+            w_dim = len(w_basis)
+            w_shifted = tuple(row << t for row in w_basis)
+
+            def lift(idx, cur_basis, cur_span, dim=w_dim, shifted=w_shifted, hvs=hf_vecs):
+                nonlocal work
+                if idx == dim:
+                    work += len(cur_span) + len(pair_codes)
+                    if work > max_cells:
+                        raise symmetric_limit("The exact XOR kernel enumeration exceeds the work limit.")
+                    u_obs = _basis(
+                        v for v in cur_span if (v >> t).bit_count() + 2 * ((v & h_mask) & ~(v >> t)).bit_count() <= 4
+                    )
+                    if u_obs not in seen:
+                        groups = len({_reduce(v, cur_basis) for v in pair_codes})
+                        seen[u_obs] = (groups, cur_basis)
+                    return
+                base_row = shifted[idx]
+                for hv in hvs:
+                    row = base_row | hv
+                    lift(idx + 1, (row, *cur_basis), cur_span + tuple(v ^ row for v in cur_span), dim, shifted, hvs)
+
+            lift(0, uh_basis, uh_span)
+    choices = defaultdict(list)
+    for groups, kernel in seen.values():
+        choices[groups].append(kernel)
+    return formal_t, 2 * t, tuple(choices.items())
+
+
+@lru_cache(maxsize=8)
+def _xor_extra0_half_choices(pair_count, tile_shape, max_cells):
+    """Exact V / U_H quotient enumeration for half-centered polynomial-minimum XOR at extra=0."""
+    n = pair_count - 1
+    if n > 7:
+        raise symmetric_limit("The exact XOR kernel enumeration exceeds seven independent pair directions.")
+    valid_w = []
+    work = 0
+    for wb, wspan in _subspaces(n):
+        work += len(wspan)
+        if work > max_cells:
+            raise symmetric_limit("The exact XOR kernel enumeration exceeds the work limit.")
+        if len(_basis(x for x in wspan if ((x << 1) | (x.bit_count() & 1)).bit_count() <= 4)) == len(wb):
+            valid_w.append((wb, wspan))
+    a_vecs = [0 if i == 0 else (1 << (i - 1)) for i in range(pair_count)]
+    by_groups = defaultdict(list)
+    for w in range(1, pair_count + 1):
+        is_dia = w == pair_count
+        if (tile_shape == "diamond" and not is_dia) or (tile_shape == "square" and is_dia):
+            continue
+        c_mask = (1 << w) - 1
+        mult = comb(pair_count, w)
+        both_pairs = sorted(
+            {a_vecs[i] ^ a_vecs[j] for i in range(pair_count) for j in range(i, pair_count) if i < w or j < w}
+        )
+        inact_pairs = [a_vecs[i] ^ a_vecs[j] for i in range(w, pair_count) for j in range(i + 1, pair_count)]
+        if is_dia:
+            for wb, _ in valid_w:
+                g = 2 * len({_reduce(x, wb) for x in both_pairs})
+                by_groups[g].append(((w, wb, (), 0), mult * (1 << len(wb))))
+            continue
+        for wb, wspan in valid_w:
+            work += len(both_pairs) + len(wspan)
+            if work > max_cells:
+                raise symmetric_limit("The exact XOR kernel enumeration exceeds the work limit.")
+            k = len(wb)
+            good_x = []
+            zero_x = []
+            for x in wspan:
+                if not x:
+                    continue
+                fx = (x << 1) | (x.bit_count() & 1)
+                wt = fx.bit_count()
+                if wt == 2 or (wt == 4 and (fx & c_mask) != 0):
+                    good_x.append(x)
+                elif wt == 4:
+                    zero_x.append(x)
+            good_basis = _basis(good_x)
+            all_good = len(good_basis) == k
+            a_both = {_reduce(x, wb) for x in both_pairs}
+            by_coset = defaultdict(list)
+            for v in inact_pairs:
+                r = _reduce(v, wb)
+                if r not in a_both:
+                    by_coset[r].append(v)
+            conn_lists = []
+            fixed_zero_cosets = 0
+            for vecs in by_coset.values():
+                v0 = vecs[0]
+                diffs = _basis(v ^ v0 for v in vecs[1:])
+                if diffs:
+                    conn_lists.append(diffs)
+                else:
+                    fixed_zero_cosets += 1
+            base_g = 2 * len(a_both) + fixed_zero_cosets
+            if all_good and not conn_lists:
+                by_groups[base_g].append(((w, wb, (), 0), mult * (1 << k)))
+                continue
+            rel_vecs = list(zero_x) if not all_good else []
+            for diffs in conn_lists:
+                rel_vecs.extend(diffs)
+            z_basis = _basis(rel_vecs)
+            z_dim = len(z_basis)
+            free_mult = mult * (1 << (k - z_dim))
+            z_pivs = [row.bit_length() - 1 for row in z_basis]
+
+            def to_z_mask(v, zb=z_basis, zp=z_pivs):
+                mask = 0
+                for idx_z, (row, piv) in enumerate(zip(zb, zp, strict=True)):
+                    if (v >> piv) & 1:
+                        v ^= row
+                        mask |= 1 << idx_z
+                return mask
+
+            conn_masks = [tuple(to_z_mask(v) for v in diffs) for diffs in conn_lists]
+            zero_items = () if all_good else tuple((x, to_z_mask(x)) for x in zero_x)
+            for z_lam in range(1 << z_dim):
+                if not all_good:
+                    kept = list(good_basis)
+                    for x, zm in zero_items:
+                        if ((z_lam & zm).bit_count() & 1) == 0:
+                            kept.append(x)
+                    if len(_basis(kept)) < k:
+                        continue
+                extra_g = sum(2 if any((z_lam & dm).bit_count() & 1 for dm in dmasks) else 1 for dmasks in conn_masks)
+                by_groups[base_g + extra_g].append(((w, wb, z_basis, z_lam), free_mult))
+    packed = []
+    total = 0
+    for g, items in sorted(by_groups.items()):
+        entries = tuple(it for it, _ in items)
+        cumulative = np.cumsum([wt for _, wt in items], dtype=object)
+        total += int(cumulative[-1])
+        packed.append((g, entries, cumulative))
+    return n, tuple(packed), total
+
+
+def _sample_xor_extra0_half(sy, tile_shape, orders, max_cells, rng):
+    source_pairs = [(i, j) for i, j in enumerate(sy) if i < j]
+    t = len(source_pairs)
+    n, buckets, total = _xor_extra0_half_choices(t, tile_shape, max_cells)
+    if not total:
+        raise symmetric_empty("XOR cannot yield the requested shape and axis periods.")
+    entries, cumulative = pick(
+        rng, [((ent, cum), int(cum[-1]) * (factorial(g - 1) if orders else 1)) for g, ent, cum in buckets]
+    )
+    w, wb, z_basis, z_lam = entries[bisect_right(cumulative, rng.randrange(int(cumulative[-1])))]
+    # Extend z_lam on z_basis uniformly to all of W = span(wb).
+    cur_rows = list(z_basis)
+    cur_basis = _basis(cur_rows)
+    bits_list = [(z_lam >> i) & 1 for i in range(len(z_basis))]
+    for row in wb:
+        if _reduce(row, cur_basis):
+            cur_rows.append(row)
+            cur_basis = _basis(cur_rows)
+            bits_list.append(rng.getrandbits(1))
+    full_b = _basis(((row << 1) | bit) for row, bit in zip(cur_rows, bits_list, strict=True))
+    free = tuple(i for i in range(1, n + 1) if all(row.bit_length() - 1 != i for row in full_b))
+    delta = 1 << len(free)
+    active = sorted(rng.sample(range(t), w))
+    active_set = set(active)
+    order = active + [i for i in range(t) if i not in active_set]
+    word = [0] * (2 * t)
+    for pos, pair_idx in enumerate(order):
+        v = 0 if pos == 0 else (1 << (pos - 1))
+        reduced = _reduce(v << 1, full_b)
+        code = _packed_quotient(reduced, (), free) | ((reduced & 1) * delta)
+        i, j = source_pairs[pair_idx]
+        word[i] = code
+        word[j] = code ^ delta if pos < w else code
+    return 2 * delta, tuple(word), total
+
+
+@lru_cache(maxsize=8)
+def _xor_fixed_choices(sy, max_bits, tile_shape, max_cells):
+    """Exact fixed-K canonical XOR kernels for shared centers (dim <= 7)."""
+    a = (0, *(1 << j for j in range(len(sy) - 1)))
+    n = len(sy) - 1
+    if n > 7:
+        raise symmetric_limit("The exact fixed-K XOR kernel enumeration exceeds seven independent directions.")
+    pair_codes = {x ^ y for x, y in product(a, repeat=2)}
+    differences = {x ^ y for x, y in product(pair_codes, repeat=2)}
+    hy = _basis(a[i] ^ a[j] for i, j in enumerate(sy))
+    work = 0
+    seen = {}
+    for kernel, span in _subspaces(n):
+        work += len(span) + len(pair_codes)
+        if work > max_cells:
+            raise symmetric_limit("The exact fixed-K XOR kernel enumeration exceeds the work limit.")
+        if n - len(kernel) > max_bits:
+            continue
+        if not any(_reduce(v, kernel) for v in hy):
+            continue
+        u_obs = _basis(v for v in span if v in differences)
+        if u_obs in seen:
+            continue
+        if tile_shape != "any":
+            shifts = {_reduce(a[i] ^ a[j], kernel) for i, j in enumerate(sy)}
+            if (len(shifts) == 1) != (tile_shape == "diamond"):
+                continue
+        seen[u_obs] = (len({_reduce(v, kernel) for v in pair_codes}), kernel)
+    choices = defaultdict(list)
+    for groups, kernel in seen.values():
+        choices[groups].append(kernel)
+    return a, n, tuple(choices.items())
+
+
+@lru_cache(maxsize=8)
+def _xor_zero_fixed_choices(sy, max_bits, max_cells):
+    """Exact H-decomposition for fixed-K center-0 XOR kernels with up to 4 pairs (N <= 16)."""
+    source_fixed, source_pairs = _cycles(sy)
+    t = len(source_pairs)
+    if len(source_fixed) != 1 or t > 4:
+        raise symmetric_limit("The exact fixed-K XOR kernel enumeration exceeds four independent pair directions.")
+    h_mask = (1 << t) - 1
+    formal = [0] * len(sy)
+    for k, (i, j) in enumerate(source_pairs):
+        formal[i] = 1 << (t + k)
+        formal[j] = (1 << (t + k)) | (1 << k)
+    formal_t = tuple(formal)
+    pair_codes = tuple(sorted({x ^ y for x in formal_t for y in formal_t}))
+    seen = {}
+    work = 0
+    for uh_basis, uh_span in _subspaces(t):
+        d = t - len(uh_basis)
+        if not 1 <= d <= max_bits:
+            continue
+        uh_pivs = {row.bit_length() - 1 for row in uh_basis}
+        h_free = tuple(i for i in range(t) if i not in uh_pivs)
+        hf_vecs = [0]
+        for bit in h_free:
+            hf_vecs += [v | (1 << bit) for v in hf_vecs]
+        min_w = max(0, t + d - max_bits)
+        for w_basis, _ in _subspaces(t):
+            w_dim = len(w_basis)
+            if w_dim < min_w:
+                continue
+            w_shifted = tuple(row << t for row in w_basis)
+
+            def lift(idx, cur_basis, cur_span, dim=w_dim, shifted=w_shifted, hvs=hf_vecs):
+                nonlocal work
+                if idx == dim:
+                    work += len(cur_span) + len(pair_codes)
+                    if work > max_cells:
+                        raise symmetric_limit("The exact fixed-K XOR kernel enumeration exceeds the work limit.")
+                    u_obs = _basis(
+                        v for v in cur_span if (v >> t).bit_count() + 2 * ((v & h_mask) & ~(v >> t)).bit_count() <= 4
+                    )
+                    if u_obs not in seen:
+                        groups = len({_reduce(v, cur_basis) for v in pair_codes})
+                        seen[u_obs] = (groups, cur_basis)
+                    return
+                base_row = shifted[idx]
+                for hv in hvs:
+                    row = base_row | hv
+                    lift(idx + 1, (row, *cur_basis), cur_span + tuple(v ^ row for v in cur_span), dim, shifted, hvs)
+
+            lift(0, uh_basis, uh_span)
+    choices = defaultdict(list)
+    for groups, kernel in seen.values():
+        choices[groups].append(kernel)
+    return formal_t, 2 * t, tuple(choices.items())
+
+
+def fixed_xor_draw(size, center, modulus, tile_shape, orders, rng, max_cells):
+    """Exact fixed-modulus draw for integer-valued XOR using canonical linear kernels."""
+    rows = _reflection_indices(size, center)
+    sy = tuple(map(int, _orbit_half_shift(rows)))
+    max_bits = modulus.bit_length() - 1
+    if center == "0" and len(sy) == 9 and tile_shape != "diamond":
+        a, n, buckets = _xor_zero_fixed_choices(sy, max_bits, max_cells)
+    else:
+        a, n, buckets = _xor_fixed_choices(sy, max_bits, tile_shape, max_cells)
+    count = sum(len(kernels) for _, kernels in buckets)
+    if not count:
+        raise symmetric_empty("XOR cannot yield the requested shape and axis periods at this precision.")
+    kernels = pick(rng, [(ks, len(ks) * (factorial(g - 1) if orders else 1)) for g, ks in buckets])
+    kernel = rng.choice(kernels)
+    free = tuple(i for i in range(n) if all(row.bit_length() - 1 != i for row in kernel))
+    word = tuple(_packed_quotient(v, kernel, free) for v in a)
+    operands = np.asarray(word, dtype=np.int64)[rows]
+    return "xor", count, operands, operands
+
+
+def _xor_diamond_fixed_population(shift, max_bits, max_cells, orders):
+    """Count fixed-K half-centered XOR diamonds realizing a superspace of codimension <= max_bits - 1."""
+    source_pairs = [(i, j) for i, j in enumerate(shift) if i < j]
+    formal, n, buckets = _xor_diamond_choices(len(source_pairs), max_cells)
+    weighted = []
+    for groups, entries in buckets:
+        eligible = [(u_obs, u_super) for u_obs, u_super in entries if n - len(u_super) <= max_bits - 1]
+        if eligible:
+            weighted.append((groups, eligible, sum(1 << len(u_obs) for u_obs, _ in eligible)))
+    total = sum(count for _, _, count in weighted)
+    mass = sum(count * (factorial(groups - 1) if orders else 1) for groups, _, count in weighted)
+    return total, mass, (source_pairs, formal, n, weighted)
 
 
 def _xor_diamond_population(shift, max_cells, orders):
     source_pairs = [(i, j) for i, j in enumerate(shift) if i < j]
     formal, n, buckets = _xor_diamond_choices(len(source_pairs), max_cells)
-    weighted = [(groups, kernels, sum(1 << len(kernel) for kernel in kernels)) for groups, kernels in buckets]
+    weighted = [
+        (groups, [(u_obs, u_obs) for u_obs, _ in entries], sum(1 << len(u_obs) for u_obs, _ in entries))
+        for groups, entries in buckets
+    ]
     total = sum(count for _, _, count in weighted)
     mass = sum(count * (factorial(groups - 1) if orders else 1) for groups, _, count in weighted)
     return total, mass, (source_pairs, formal, n, weighted)
@@ -292,11 +637,18 @@ def _xor_diamond_population(shift, max_cells, orders):
 
 def _sample_xor_diamond(data, orders, rng):
     source_pairs, formal, n, weighted = data
-    kernels = pick(
-        rng, [(kernels, count * (factorial(groups - 1) if orders else 1)) for groups, kernels, count in weighted]
+    entries = pick(
+        rng, [(entries, count * (factorial(groups - 1) if orders else 1)) for groups, entries, count in weighted]
     )
-    kernel = pick(rng, [(kernel, 1 << len(kernel)) for kernel in kernels])
-    full = tuple((row << 1) | rng.getrandbits(1) for row in kernel)
+    u_obs, u_super = pick(rng, [(entry, 1 << len(entry[0])) for entry in entries])
+    full_rows = [(row << 1) | rng.getrandbits(1) for row in u_obs]
+    if len(u_super) > len(u_obs):
+        cur = u_obs
+        for row in u_super:
+            if _reduce(row, cur):
+                cur = _basis((*cur, row))
+                full_rows.append(row << 1)
+    full = _basis(full_rows)
     free = tuple(i for i in range(1, n + 1) if all(row.bit_length() - 1 != i for row in full))
     delta = 1 << len(free)
     word = [0] * (2 * len(source_pairs))
@@ -305,16 +657,6 @@ def _sample_xor_diamond(data, orders, rng):
         word[i] = _packed_quotient(reduced, (), free) | ((reduced & 1) * delta)
         word[j] = word[i] ^ delta
     return "xor", 2 * delta, tuple(word), tuple(word)
-
-
-def _is_shared_xor(raw, size):
-    formal = (0, *(1 << k for k in range(size - 1)))
-    first, equations = {}, []
-    for value, (a, b) in zip(raw, product(formal, repeat=2), strict=True):
-        code = a ^ b
-        equations.append(code ^ first.setdefault(value, code))
-    kernel = _basis(equations)
-    return len({_reduce(code, kernel) for code in first.values()}) == len(first)
 
 
 def _distance_code_count(width, limit, step, divisor):
@@ -335,25 +677,132 @@ def _distance_codes(width, limit, step, divisor):
 
 
 def _distance_orbit(raw, width, budget):
-    """Canonicalize a shared distance table up to vertex permutations."""
+    """Canonicalize a symmetric distance table via WL-refined pair backtracking.
+
+    Input raw is a flattened width x width distance matrix whose indices
+    (0, 1), ..., (2p-2, 2p-1) are reflection pairs and 2p (for odd width) is the midpoint.
+    Returns (canonical_key, groups, automorphisms, nodes_used).
+    """
+    p = width // 2
+    has_mid = width % 2
     sizes = Counter(raw)
-    vertex_classes = defaultdict(list)
-    for i in range(width):
-        signature = tuple(sorted(sizes[d] for d in raw[i * width : (i + 1) * width]))
-        vertex_classes[signature].append(i)
-    order = [vertex_classes[signature] for signature in sorted(vertex_classes)]
-    work = width**2 * prod(factorial(len(group)) for group in order)
-    if work > budget:
+    groups = len(sizes)
+    max_g = 1 + p + 2 * comb(p, 2) + p * has_mid
+    if groups == max_g:
+        # Collision-free symmetric distance table: unique canonical class per width.
+        return (-1, width), groups, factorial(p) * (1 << p), width * width
+
+    mat = [raw[i * width : (i + 1) * width] for i in range(width)]
+    sigs = [tuple(sorted(sizes[d] for d in mat[i])) for i in range(width)]
+    uniq = {s: idx for idx, s in enumerate(sorted(set(sigs)))}
+    col = [uniq[s] for s in sigs]
+    for _ in range(2):
+        nsigs = [(col[i], tuple(sorted((sizes[mat[i][j]], col[j]) for j in range(width)))) for i in range(width)]
+        nuniq = {s: idx for idx, s in enumerate(sorted(set(nsigs)))}
+        ncol = [nuniq[s] for s in nsigs]
+        if len(nuniq) == len(uniq):
+            break
+        col, uniq = ncol, nuniq
+
+    pair_classes = defaultdict(list)
+    for k in range(p):
+        pair_classes[col[2 * k]].append(k)
+    slot_pool = [blk for c in sorted(pair_classes) for blk in (pair_classes[c],) for _ in blk]
+
+    best = None
+    best_gen = 0
+    ties = 0
+    nodes = 0
+    used = [False] * p
+    placed = [0] * width
+    if has_mid:
+        placed[width - 1] = 2 * p
+    sig_buf = [0] * (width * (width - 1) // 2)
+
+    def place_vertex(b, v, label_map, nxt, rel, gen):
+        row = mat[v]
+        offset = b * (b - 1) // 2
+        if best is not None and gen != best_gen:
+            rel = 0
+            for idx_p in range(offset):
+                if sig_buf[idx_p] != best[idx_p]:
+                    if sig_buf[idx_p] > best[idx_p]:
+                        return None
+                    rel = -1
+                    break
+            gen = best_gen
+        added = []
+        for a in range(b):
+            val = row[placed[a]]
+            lbl = label_map.get(val)
+            if lbl is None:
+                lbl = nxt
+                label_map[val] = lbl
+                added.append(val)
+                nxt += 1
+            if rel == 0 and best is not None:
+                bv = best[offset + a]
+                if lbl > bv:
+                    for key in added:
+                        del label_map[key]
+                    return None
+                if lbl < bv:
+                    rel = -1
+            sig_buf[offset + a] = lbl
+        placed[b] = v
+        return nxt, rel, gen, added
+
+    def dfs(pos, label_map, nxt, rel, gen):
+        nonlocal best, best_gen, ties, nodes
+        nodes += 1
+        if nodes > budget:
+            return
+        if pos == p:
+            if has_mid:
+                res = place_vertex(2 * p, 2 * p, label_map, nxt, rel, gen)
+                if res is None:
+                    return
+                _, rel, gen, added = res
+                for key in added:
+                    del label_map[key]
+            elif best is not None and gen != best_gen:
+                rel = 0
+                for idx_p, val in enumerate(sig_buf):
+                    if val != best[idx_p]:
+                        rel = -1 if val < best[idx_p] else 1
+                        break
+            if best is None or rel < 0:
+                best = tuple(sig_buf)
+                best_gen += 1
+                ties = 1
+            elif rel == 0:
+                ties += 1
+            return
+        b0 = 2 * pos
+        b1 = b0 + 1
+        for k in slot_pool[pos]:
+            if used[k]:
+                continue
+            used[k] = True
+            orientations = ((2 * k, 2 * k + 1),) if pos == 0 else ((2 * k, 2 * k + 1), (2 * k + 1, 2 * k))
+            for u, v in orientations:
+                r0 = place_vertex(b0, u, label_map, nxt, rel, gen)
+                if r0 is not None:
+                    nxt0, rel0, gen0, add0 = r0
+                    r1 = place_vertex(b1, v, label_map, nxt0, rel0, gen0)
+                    if r1 is not None:
+                        nxt1, rel1, gen1, add1 = r1
+                        dfs(pos + 1, label_map, nxt1, rel1, gen1)
+                        for key in add1:
+                            del label_map[key]
+                    for key in add0:
+                        del label_map[key]
+            used[k] = False
+
+    dfs(0, {}, 0, 0, 0)
+    if nodes > budget or best is None:
         raise symmetric_limit("Canonicalizing the diamond distance tables exceeds the work limit.")
-    canonical, automorphisms = (), 0
-    for blocks in product(*(permutations(group) for group in order)):
-        indices = tuple(i for block in blocks for i in block)
-        key = _signature(raw[i * width + j] for i, j in product(indices, repeat=2))
-        if not canonical or key < canonical:
-            canonical, automorphisms = key, 1
-        elif key == canonical:
-            automorphisms += 1
-    return canonical, automorphisms, work
+    return best, groups, ties * (2 if p >= 1 else 1), nodes
 
 
 def _shared_distance_choices(size, center, extra, exclude_xor, max_cells):
@@ -367,15 +816,16 @@ def _shared_distance_choices(size, center, extra, exclude_xor, max_cells):
     for width in range(2, min(len(shift), 2 * magnitude + 1) + 1):
         if len(source_fixed) > 0 and width % 2 == 0:
             continue
+        # For width >= 3, reflection-pair distances are distinct (or midpoint distances tie),
+        # so an ABSDIFF diamond table is never realizable by XOR.
+        if exclude_xor and width == 2:
+            continue
         count = _distance_code_count(width, magnitude, 1, 2)
         if count * width**2 > budget:
             raise symmetric_limit("The exact diamond distance catalogue exceeds the reduced-table work limit.")
         for codes in _distance_code_sets(width, magnitude, 1, 2):
             raw = tuple(abs(a - b) for a, b in product(codes, repeat=2))
-            if exclude_xor and _is_shared_xor(raw, width):
-                budget -= width**2
-                continue
-            key, automorphisms, work = _distance_orbit(raw, width, budget)
+            key, groups, automorphisms, work = _distance_orbit(raw, width, budget)
             budget -= work
             if key in seen:
                 continue
@@ -386,9 +836,125 @@ def _shared_distance_choices(size, center, extra, exclude_xor, max_cells):
             if equivariant:
                 assert equivariant % automorphisms == 0
                 mass = equivariant // automorphisms
-                choices.append((("absdiff", max(key) + 1, (width,), codes, codes, ((action, equivariant),)), mass))
+                choices.append((("absdiff", groups, (width,), codes, codes, ((action, equivariant),)), mass))
                 total += mass
     return (4, ((positions,), (shift,), choices, total)) if total else None
+
+
+@lru_cache(maxsize=8)
+def _fixed_distance_choices(size, center, modulus, exclude_xor, max_cells):
+    """Exact fixed-K ABSDIFF diamond orbit catalogue for shared centers."""
+    positions = _reflection_indices(size, center)
+    shift = tuple(map(int, _orbit_half_shift(positions)))
+    source_fixed, source_pairs = _cycles(shift)
+    has_fixed = len(source_fixed) > 0
+    t = len(source_pairs)
+    budget = min(max_cells, 20_000_000)
+    m_even = modulus // 2 - 1
+    half_k = modulus // 2
+    est = sum(comb(m_even, p) * (2 * p + 1) ** 2 for p in range(1, min(t, m_even) + 1))
+    if not has_fixed:
+        est += sum(comb(half_k, p) * (2 * p) ** 2 for p in range(1, min(t, half_k) + 1))
+    if est > budget:
+        raise symmetric_limit("The exact fixed-K diamond distance catalogue exceeds the reduced-table work limit.")
+    choices, seen = [], set()
+    total = 0
+    for p in range(1, min(t, m_even) + 1):
+        for include_mid in (True,) if has_fixed else (False, True):
+            width = 2 * p + int(include_mid)
+            if exclude_xor and width == 2:
+                continue
+            for mags in combinations(range(1, m_even + 1), p):
+                if gcd(*mags) > 1:
+                    continue
+                codes = tuple(m_even + sign * j for j in mags for sign in (-1, 1))
+                if include_mid:
+                    codes = (*codes, m_even)
+                raw = tuple(abs(a - b) for a, b in product(codes, repeat=2))
+                key, groups, automorphisms, work = _distance_orbit(raw, width, budget)
+                budget -= work
+                if key in seen:
+                    continue
+                seen.add(key)
+                action = next(_actions("absdiff", codes, codes))
+                equivariant = _equivariant_count(len(source_fixed), t, int(include_mid), p)
+                if equivariant:
+                    assert equivariant % automorphisms == 0
+                    mass = equivariant // automorphisms
+                    choices.append((("absdiff", groups, (width,), codes, codes, ((action, equivariant),)), mass))
+                    total += mass
+    if not has_fixed:
+        for p in range(1, min(t, half_k) + 1):
+            width = 2 * p
+            if exclude_xor and width == 2:
+                continue
+            for odds in combinations(range(1, modulus, 2), p):
+                if gcd(*odds) > 1:
+                    continue
+                codes = tuple(v for d in odds for v in (half_k - 1 - (d - 1) // 2, half_k + (d - 1) // 2))
+                raw = tuple(abs(a - b) for a, b in product(codes, repeat=2))
+                key, groups, automorphisms, work = _distance_orbit(raw, width, budget)
+                budget -= work
+                if key in seen:
+                    continue
+                seen.add(key)
+                action = next(_actions("absdiff", codes, codes))
+                equivariant = _equivariant_count(0, t, 0, p)
+                if equivariant:
+                    assert equivariant % automorphisms == 0
+                    mass = equivariant // automorphisms
+                    choices.append((("absdiff", groups, (width,), codes, codes, ((action, equivariant),)), mass))
+                    total += mass
+    return ((positions,), (shift,), choices, total) if total else None
+
+
+def fixed_diamond_group_counts(size, center, modulus, combiners, max_cells):
+    """Exact per-group-count diamond populations for shared centers at fixed modulus."""
+    rows = _reflection_indices(size, center)
+    sy = tuple(map(int, _orbit_half_shift(rows)))
+    by_groups = defaultdict(int)
+    xor_selected = "xor" in combiners and center == "-1/2"
+    if xor_selected:
+        _, _, (_, _, _, weighted) = _xor_diamond_fixed_population(sy, modulus.bit_length() - 1, max_cells, False)
+        for groups, _, count in weighted:
+            by_groups[groups] += count
+    if "absdiff" in combiners:
+        distance = _fixed_distance_choices(size, center, modulus, xor_selected, max_cells)
+        if distance is not None:
+            for item, weight in distance[2]:
+                by_groups[item[1]] += weight
+    return dict(by_groups)
+
+
+def fixed_diamond_draw(recipe, size, modulus, orders, rng):
+    """Exact fixed-modulus draw for shared-center integer-valued diamonds."""
+    rows = _reflection_indices(size, recipe.center)
+    sy = tuple(map(int, _orbit_half_shift(rows)))
+    combiners = recipe.combiners
+    choices = []
+    total = 0
+    xor_selected = "xor" in combiners and recipe.center == "-1/2"
+    if xor_selected:
+        count, mass, data = _xor_diamond_fixed_population(sy, modulus.bit_length() - 1, recipe.max_cells, orders)
+        if count:
+            choices.append((("xor", data), mass))
+            total += count
+    if "absdiff" in combiners:
+        distance = _fixed_distance_choices(size, recipe.center, modulus, xor_selected, recipe.max_cells)
+        if distance is not None:
+            _, _, tables, count = distance
+            mass = sum(weight * (factorial(item[1] - 1) if orders else 1) for item, weight in tables)
+            choices.append((("absdiff", distance), mass))
+            total += count
+    if not total:
+        raise symmetric_empty("No selected combiner yields a diamond with the requested axis periods.")
+    name, data = pick(rng, choices)
+    if name == "xor":
+        _, _, word, _ = _sample_xor_diamond(data, orders, rng)
+        operands = np.asarray(word, dtype=np.int64)[rows]
+        return "xor", total, operands, operands
+    _, _, y, x = _draw_shape(data, "diamond", orders, rng)
+    return "absdiff", total, y, x
 
 
 @lru_cache(maxsize=8)
@@ -491,16 +1057,29 @@ def dependent_draw(recipe, size):
         if name == "xor":
             y, x = np.asarray(y)[rows], np.asarray(x)[cols]
     elif combiners == ("xor",):
-        a, b, n, buckets = _xor_choices(
-            sy, sx, rows is not cols, recipe.extra_pre_bits, recipe.tile_shape, recipe.max_cells
-        )
-        count = sum(len(kernels) for _, kernels in buckets)
-        if not count:
-            raise symmetric_empty("XOR cannot yield the requested shape and axis periods.")
-        kernels = pick(rng, [(ks, len(ks) * (factorial(g - 1) if orders else 1)) for g, ks in buckets])
-        kernel = rng.choice(kernels)
-        base, y, x = _xor_minimum_codes(a, b, sy, sx, kernel, n)
-        name, y, x = "xor", np.asarray(y)[rows], np.asarray(x)[cols]
+        if rows is cols and recipe.center == "-1/2" and recipe.extra_pre_bits == 0 and len(sy) > 8:
+            base, word, count = _sample_xor_extra0_half(sy, recipe.tile_shape, orders, recipe.max_cells, rng)
+            name, y, x = "xor", np.asarray(word)[rows], np.asarray(word)[cols]
+        elif rows is cols and recipe.center == "0" and len(sy) == 9:
+            a, n, buckets = _xor_zero_h_choices(sy, recipe.extra_pre_bits, recipe.max_cells)
+            count = sum(len(kernels) for _, kernels in buckets)
+            if not count:
+                raise symmetric_empty("XOR cannot yield the requested shape and axis periods.")
+            kernels = pick(rng, [(ks, len(ks) * (factorial(g - 1) if orders else 1)) for g, ks in buckets])
+            kernel = rng.choice(kernels)
+            base, y, x = _xor_minimum_codes(a, a, sy, sy, kernel, n)
+            name, y, x = "xor", np.asarray(y)[rows], np.asarray(x)[cols]
+        else:
+            a, b, n, buckets = _xor_choices(
+                sy, sx, rows is not cols, recipe.extra_pre_bits, recipe.tile_shape, recipe.max_cells
+            )
+            count = sum(len(kernels) for _, kernels in buckets)
+            if not count:
+                raise symmetric_empty("XOR cannot yield the requested shape and axis periods.")
+            kernels = pick(rng, [(ks, len(ks) * (factorial(g - 1) if orders else 1)) for g, ks in buckets])
+            kernel = rng.choice(kernels)
+            base, y, x = _xor_minimum_codes(a, b, sy, sx, kernel, n)
+            name, y, x = "xor", np.asarray(y)[rows], np.asarray(x)[cols]
     elif _BITWISE.keys() >= set(combiners):
         catalogue = _bitwise_catalogue(
             sy,

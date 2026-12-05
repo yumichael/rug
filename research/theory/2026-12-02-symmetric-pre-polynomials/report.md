@@ -2,7 +2,7 @@
 
 Apply one shared polynomial $P$ to both original integer coordinates and take least nonnegative residues modulo a dyadic pre-modulus $K$. Combine the residues with AND, OR, XOR, ADD, ABSDIFF, MULT, or CLMUL using ordinary unreduced outputs. The domain is a full Cartesian tile with requested least axis periods $(N,N)$, where $N=2^r$ and $r\ge1$. The reflection is either $R(x)=-x$ or $R(x)=-1-x$. A raw equality partition groups positions with exactly equal combiner outputs. Coordinates stay fixed throughout, so a translated or rotated pattern can be a different class. The gallery's post-lookup assigns one distinct level per raw group.
 
-The [pre-modulus and tile-shape comparison](precision-and-shape.md) extends these constructions to fixed or polynomial-dependent base moduli and shape-conditioned sampling.
+The [pre-modulus and tile-shape comparison](precision-and-shape.md) extends these constructions to fixed or polynomial-dependent base moduli and shape-conditioned sampling, and [source-only exact scaling](source-scaling.md) documents the source-only group-orbit, unordered-residue, diamond, and XOR-quotient samplers for the shared centers.
 
 ## Axis periods and the minimum pre-modulus
 

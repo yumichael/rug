@@ -4,7 +4,7 @@ The domain is a full Cartesian tile with least horizontal and vertical periods e
 
 ## Source-only gallery
 
-With all seven combiners selected, the largest coefficient sides at zero, one and two extra bits are $(32,16,8)$ for center zero, $(4096,32,32)$ for the half center and $(8,4,4)$ for split. Shared integer-valued draws reach 4096 at all three precisions. Split integer-valued draws reach $(4096,4096,4)$. The notebook builds and caches its small tables on demand. At side 4096, two extra bits added about 1.1 seconds to the first shared integer-valued draw on the benchmark machine. Subsequent draws took about 50–60 ms.
+With all seven combiners selected, the largest source-only coefficient sides at zero, one and two extra bits are $(64,32,16)$ for center zero, $(4096,4096,64)$ for the half center and $(8,4,4)$ for split. Shared integer-valued draws reach 4096 at all three precisions (and at three extra bits, $K=16$). Split integer-valued draws reach $(4096,4096,4)$. The notebook builds and caches its small tables on demand. See [source-only exact scaling](source-scaling.md) for the direct group-orbit constructions, unordered residue orbits, fixed-modulus diamond samplers, and Sidon-set XOR kernel results that establish these bounds without checked-in binary archives.
 
 ## Experiment with precomputed catalogues
 

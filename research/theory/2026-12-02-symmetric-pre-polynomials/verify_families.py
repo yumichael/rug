@@ -86,9 +86,9 @@ def check_coefficients(side, center, extra):
 
 
 def check_gallery(archives=False):
-    bounds = {"0": (64, 32, 16), "-1/2": (4096, 128, 64), "split": (32, 16, 8)}
+    bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (32, 16, 8)}
     if not archives:
-        bounds = {"0": (32, 16, 8), "-1/2": (4096, 32, 32), "split": (8, 4, 4)}
+        bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (8, 4, 4)}
     catalogue = symmetric_pre_catalogue()
     for center, family, extra in product(bounds, ("integer_coefficients", "integer_valued"), range(3)):
         side = 4096 if family == "integer_valued" else bounds[center][extra]
@@ -175,7 +175,9 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--archives", action="store_true", help="Verify the locally regenerated experimental catalogues.")
+    parser.add_argument(
+        "--archives", action="store_true", help="Verify the locally regenerated experimental catalogues."
+    )
     archives = parser.parse_args().archives
     if archives:
         check_residues(4, False, 4, 4)

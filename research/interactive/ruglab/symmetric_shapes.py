@@ -142,6 +142,20 @@ def _table_shape_choices(size, center, modulus, combiners, max_cells, tile_shape
 
 
 def residue_shape_draw(recipe, size, modulus, orders, rng):
+    if recipe.center != SPLIT_CENTER and recipe.tile_shape == "diamond" and modulus > 8:
+        from .symmetric_dependent import fixed_diamond_draw
+
+        return fixed_diamond_draw(recipe, size, modulus, orders, rng)
+    if recipe.center != SPLIT_CENTER and recipe.combiners == ("xor",) and modulus > 8:
+        from .symmetric_dependent import fixed_xor_draw
+
+        return fixed_xor_draw(size, recipe.center, modulus, recipe.tile_shape, orders, rng, recipe.max_cells)
+    if recipe.center != SPLIT_CENTER and recipe.tile_shape == "square" and modulus == 16 and size <= 32:
+        from .residue_orbits import unordered_residue_draw
+
+        return unordered_residue_draw(
+            size, recipe.center, modulus, recipe.combiners, "square", orders, rng, recipe.max_cells
+        )
     data = _shape_choices(size, recipe.center, modulus, recipe.combiners, recipe.max_cells, recipe.tile_shape)
     return _draw_shape(data, recipe.tile_shape, orders, rng)
 

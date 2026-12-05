@@ -42,7 +42,7 @@ MAX_CELLS = 224_000_000
 MAX_SIGNATURE_BYTES = 96 << 20
 _DIRECT_HALF_COMBINERS = frozenset(("and", "or", "add", "absdiff"))
 _PRODUCTS = ("mult", "clmul")
-_COMPLEMENT_INVARIANT = ("xor", "absdiff")
+_COMPLEMENT_INVARIANT = ("xor", "add", "absdiff")
 
 # Finite orbit certificates from the symmetric pre-polynomial report's verify_orbits.py.
 # Side -> (XOR stabilizer, ordinary product groups by parity, carryless product groups by parity).
@@ -479,6 +479,8 @@ def _tile_combiner_pool(recipe, size, modulus):
         diamond = diamond - {"xor"}
         if modulus == 2:
             diamond = frozenset()
+    if modulus is not None and recipe.polynomial_family == "integer_coefficients" and modulus < (1 << (size // 2)):
+        diamond = diamond - {"absdiff"}
     two_orbits = size == 2 or (size == 4 and recipe.center == "-1/2")
     if two_orbits:
         # The half-shift exchanges the two reflection orbits.
@@ -513,12 +515,14 @@ def symmetric_pre_sample(recipe, size):
     combiners, tile_shape = _tile_combiner_pool(recipe, size, modulus)
     if modulus > 1 << 32:
         raise symmetric_limit("The fixed-modulus sampler supports up to 32 pre bits.")
-    if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus == size:
-        if tile_shape != "any":
-            diamond = DIAMOND_COMBINERS if size == 4 else {"xor"}
-            combiners = tuple(c for c in combiners if (c in diamond) == (tile_shape == "diamond"))
+    if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus in (size, 2 * size):
+        if tile_shape == "square":
+            combiners = tuple(c for c in combiners if c != "xor")
             if not combiners:
-                raise symmetric_empty("No selected combiner gives this shape at the coefficient family minimum.")
+                raise symmetric_empty("No selected combiner gives a square at this coefficient precision.")
+            if modulus < (1 << (size // 2)) or "absdiff" not in combiners:
+                tile_shape = "any"
+        elif tile_shape == "diamond" and combiners == ("xor",):
             tile_shape = "any"
     effective = replace(
         recipe, combiners=combiners, tile_shape=tile_shape, extra_pre_bits=(modulus // minimum).bit_length() - 1
@@ -531,11 +535,15 @@ def symmetric_pre_sample(recipe, size):
 
         operands = residue_shape_draw(effective, size, modulus, orders, rng)
         return _sample_from_operands(recipe, size, modulus, base, draw_key, *operands)
-    if tile_shape == "any" and recipe.polynomial_family == "integer_valued" and modulus in (4, 8):
-        from .residue_orbits import residue_orbit_draw
+    if tile_shape == "any" and recipe.polynomial_family == "integer_valued" and modulus in (4, 8, 16):
+        from .residue_orbits import residue_orbit_draw, unordered_residue_draw
 
-        draw = residue_orbit_draw(effective, size, modulus, orders, rng)
-        if draw is not None:
+        if modulus in (4, 8):
+            draw = residue_orbit_draw(effective, size, modulus, orders, rng)
+            if draw is not None:
+                return _sample_from_operands(recipe, size, modulus, base, draw_key, *draw)
+        if recipe.center != SPLIT_CENTER:
+            draw = unordered_residue_draw(size, recipe.center, modulus, combiners, "any", orders, rng, recipe.max_cells)
             return _sample_from_operands(recipe, size, modulus, base, draw_key, *draw)
     split_lattice = recipe.center == SPLIT_CENTER and modulus > minimum and bool({"and", "or"}.intersection(combiners))
     if tile_shape == "any" and recipe.polynomial_family == "integer_coefficients" and not split_lattice:
@@ -555,6 +563,11 @@ def symmetric_pre_sample(recipe, size):
     if modulus == 2 and tile_shape == "any":
         witness, count = _binary_draw(size, recipe.center, combiners, orders, rng)
     elif recipe.polynomial_family == "integer_valued":
+        if combiners == ("xor",) and modulus > 8:
+            from .symmetric_dependent import fixed_xor_draw
+
+            operands = fixed_xor_draw(size, recipe.center, modulus, tile_shape, orders, rng, recipe.max_cells)
+            return _sample_from_operands(recipe, size, modulus, base, draw_key, *operands)
         witness, count = _integer_valued_draw(size, recipe.center, modulus, combiners, orders, recipe.max_cells, rng)
     elif (
         recipe.center == "-1/2"
@@ -563,6 +576,57 @@ def symmetric_pre_sample(recipe, size):
         and (size in _HALF_ORBITS or _DIRECT_HALF_COMBINERS.issuperset(combiners))
     ):
         witness, count = _half_minimum_draw(size, combiners, orders, rng)
+    elif (
+        recipe.center == "-1/2"
+        and recipe.polynomial_family == "integer_coefficients"
+        and modulus == 2 * size
+        and size >= 32
+    ):
+        from .symmetric_coefficients import half_plus1_draw, half_plus1_supported
+
+        if half_plus1_supported(size):
+            witness, count = half_plus1_draw(size, combiners, orders, rng)
+        else:
+            raise symmetric_limit("The direct half-centered +1 sampler supports sides up to 4096.")
+    elif (
+        recipe.center == "-1/2"
+        and recipe.polynomial_family == "integer_coefficients"
+        and modulus == 4 * size
+        and size >= 32
+    ):
+        from .symmetric_coefficients import half_plus2_draw, half_plus2_supported
+
+        if half_plus2_supported(size, tile_shape):
+            witness, count = half_plus2_draw(size, combiners, tile_shape, orders, rng, recipe.max_cells)
+        else:
+            raise symmetric_limit(
+                f"Exact symmetric union exceeds the {recipe.max_cells:,}-cell work limit. Choose a smaller side or fewer pre bits."
+            )
+    elif (
+        recipe.center == "0"
+        and recipe.polynomial_family == "integer_coefficients"
+        and tile_shape == "any"
+        and size >= 16
+        and effective.extra_pre_bits <= 2
+    ):
+        from .symmetric_coefficients import center0_orbit_draw, center0_orbit_supported
+
+        if center0_orbit_supported(size, effective.extra_pre_bits):
+            witness, count = center0_orbit_draw(
+                size, effective.extra_pre_bits, combiners, orders, rng, recipe.max_cells
+            )
+        else:
+            catalogue = _coefficient_catalogue(
+                size, recipe.center, recipe.polynomial_family, modulus, combiners, recipe.max_cells, tile_shape
+            )
+            count = len(catalogue.partitions)
+            weights = raw_weights(tuple(groups for groups, _ in catalogue.buckets)) if orders else {}
+            entries = pick(
+                rng, [(entries, len(entries) * weights.get(groups, 1)) for groups, entries in catalogue.buckets]
+            )
+            entry = entries[rng.randrange(len(entries))]
+            word = np.frombuffer(entry.operands, dtype=np.min_scalar_type(modulus - 1))
+            witness = Witness(tuple(map(int, word)), entry.combiner, entry.groups)
     else:
         catalogue = _coefficient_catalogue(
             size, recipe.center, recipe.polynomial_family, modulus, combiners, recipe.max_cells, tile_shape
@@ -585,16 +649,15 @@ def _draw_key(recipe, size, modulus):
 
 
 @bounded_cache(12, lambda result: result[0].nbytes + result[1].nbytes, 64 << 20)
-def _half_pair_table(size, combiner, parity):
-    operands = np.arange(parity, size, 2)
+def _half_pair_table(width, step, residue, combiner, cell_weight):
+    operands = residue + step * np.arange(width, dtype=np.int64)
     table = combination_table(operands, operands, combiner)
-    # Each code occurs twice on each spatial axis.
-    return table, 4 * np.bincount(table.indices.ravel())
+    return table, cell_weight * np.bincount(table.indices.ravel())
 
 
 @byte_lru(16, 32 << 20, lambda column: len(column[1]))
-def _half_lookup_keys(size, combiner, parity):
-    table, _ = _half_pair_table(size, combiner, parity)
+def _half_lookup_keys(width, step, residue, combiner, cell_weight):
+    table, _ = _half_pair_table(width, step, residue, combiner, cell_weight)
     return pack_lookup_column(table.labels)
 
 
@@ -629,12 +692,33 @@ def _sample_from_operands(
     recipe, size, modulus, base, draw_key, combiner, count, vertical, horizontal, witness_axes=None
 ):
     packed_keys = None
-    if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus == size:
+    if (
+        recipe.center == "-1/2"
+        and recipe.polynomial_family == "integer_coefficients"
+        and recipe.pre_modulus_strategy != "polynomial_minimum"
+        and modulus == size
+    ):
         parity = int(vertical[0]) & 1
-        table, counts = _half_pair_table(size, combiner, parity)
+        table, counts = _half_pair_table(size // 2, 2, parity, combiner, 4)
         if len(table.labels) >= PACKED_LOOKUP_MIN_ENTRIES:
-            packed_keys = _half_lookup_keys(size, combiner, parity)
+            packed_keys = _half_lookup_keys(size // 2, 2, parity, combiner, 4)
         row_codes = col_codes = vertical >> 1
+    elif (
+        recipe.center == "-1/2"
+        and recipe.polynomial_family == "integer_coefficients"
+        and recipe.pre_modulus_strategy != "polynomial_minimum"
+        and modulus == 2 * size
+        and size >= 8
+    ):
+        is_branch_b = ((int(vertical[1]) - int(vertical[0])) & 4) == 0
+        if is_branch_b:
+            residue, step, width, weight, shift = int(vertical[0]) & 7, 8, size // 4, 16, 3
+        else:
+            residue, step, width, weight, shift = int(vertical[0]) & 3, 4, size // 2, 4, 2
+        table, counts = _half_pair_table(width, step, residue, combiner, weight)
+        if len(table.labels) >= PACKED_LOOKUP_MIN_ENTRIES:
+            packed_keys = _half_lookup_keys(width, step, residue, combiner, weight)
+        row_codes = col_codes = vertical >> shift
     else:
         rows, row_codes = np.unique(vertical, return_inverse=True)
         cols, col_codes = (rows, row_codes) if vertical is horizontal else np.unique(horizontal, return_inverse=True)

@@ -429,3 +429,7 @@ Is it true we have the following tiling shape possibilities?
 > The odd-odd results assume the existing research domain of $N\ge8$. The generalized polynomial results allow arbitrary pre-precision.
 
 If this is true, why in the newest code update does XOR with center -1/2 and integer coefficients not have any square fundamental tile samples? Same with ABSDIFF and diamond.
+
+---
+
+For the "Sample symmetric pre-polynomial equality classes" gallery in the `explore` notebook, find ways to increase the supported domain sizes for the families to as high as possible, especially trying to bring the max supported size of all of them to at least 32x32. Focus most of your efforts on the 0-centered and -1/2-centered families rather than the split-symmetric families. Add any additional new research results needed to `research/theory/2026-12-02-symmetric-pre-polynomials`.

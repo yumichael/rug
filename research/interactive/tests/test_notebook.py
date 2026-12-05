@@ -537,6 +537,65 @@ def test_symmetric_orbit_unions_replay(center, family, side, extra, expected):
 
 
 @pytest.mark.parametrize(
+    ("center", "family", "strategy_pre", "side", "extra", "shape", "combiners", "expected"),
+    [
+        ("-1/2", "integer_coefficients", "family_minimum", 64, 1, "any", None, 583_296),
+        ("-1/2", "integer_coefficients", "family_minimum", 32, 2, "square", None, 89_423),
+        ("-1/2", "integer_coefficients", "family_minimum", 32, 2, "diamond", None, 112),
+        ("0", "integer_coefficients", "family_minimum", 32, 0, "any", None, 175_704),
+        ("0", "integer_coefficients", "family_minimum", 16, 2, "any", None, 33_451),
+        ("0", "integer_valued", "tile_side", 16, 0, "diamond", None, 10_770),
+        ("-1/2", "integer_valued", "tile_side", 16, 0, "diamond", None, 9_989),
+        ("0", "integer_valued", "tile_side", 16, 0, "square", ("xor",), 308_926),
+        ("-1/2", "integer_valued", "tile_side", 16, 0, "square", ("xor",), 26_350),
+        ("0", "integer_valued", "polynomial_minimum", 16, 0, "any", ("xor",), 4_601),
+        ("0", "integer_valued", "polynomial_minimum", 16, 1, "any", ("xor",), 68_672),
+        ("-1/2", "integer_valued", "polynomial_minimum", 32, 0, "square", ("xor",), 97_264_208),
+    ],
+)
+def test_symmetric_source_scaling_counts_and_replay(
+    center, family, strategy_pre, side, extra, shape, combiners, expected
+):
+    catalogue = exploration.symmetric_pre_catalogue(draws=1)
+    kwargs = {"pre_modulus_strategy": strategy_pre, "tile_shape": shape}
+    if combiners is None:
+        recipe = catalogue.build(center, family, extra, "order_equal", 0, **kwargs)
+    else:
+        recipe = catalogue.build(center, family, extra, "order_equal", 0, combiners, **kwargs)
+    field = sample_field(recipe, side, "full", centered=True)
+    assert field.spec["symmetric_pre_sample"]["raw_partitions"] == expected
+    native = studio.evaluate(field.spec)
+    assert studio.periods(native, certified_torus=True) == (side, side)
+    assert studio.np.array_equal(native.values, field.values.expand())
+
+
+def test_symmetric_source_scaling_large_and_empty_bounds():
+    catalogue = exploration.symmetric_pre_catalogue(draws=1)
+    half_plus1 = catalogue.build("-1/2", "integer_coefficients", 1, "equality_equal", 0)
+    field = sample_field(half_plus1, 4096, "full", centered=True)
+    assert field.spec["symmetric_pre_sample"]["raw_partitions"] == 685_673_043_267_158_016
+    crop = studio.evaluate({**field.spec, "origin": [0, 0], "shape": [8, 8]})
+    tile = field.values.indices
+    assert studio.np.array_equal(field.values.labels[tile[2048:2056, 2048:2056]], crop.values)
+
+    # Center-0 integer-coefficient diamonds are mathematically empty for N >= 16 at +0/+1/+2.
+    empty_dia = catalogue.build("0", "integer_coefficients", 2, "equality_equal", 0, tile_shape="diamond")
+    with pytest.raises(exploration.PeriodTargetError, match=r"^Empty sampling space"):
+        sample_field(empty_dia, 16, "full")
+
+    # Source-only unordered residue orbits support K=16 up to N=16 (tile_side) and N=4096 (family_minimum +3).
+    tile16 = catalogue.build("-1/2", "integer_valued", 0, "equality_equal", 0, pre_modulus_strategy="tile_side")
+    f16 = sample_field(tile16, 16, "full", centered=True)
+    assert f16.spec["symmetric_pre_sample"]["raw_partitions"] == 789_886_709
+    sq16 = catalogue.build(
+        "-1/2", "integer_valued", 0, "order_equal", 0, pre_modulus_strategy="tile_side", tile_shape="square"
+    )
+    fsq16 = sample_field(sq16, 16, "full", centered=True)
+    assert fsq16.spec["symmetric_pre_sample"]["raw_partitions"] == 789_876_720
+    assert studio.np.array_equal(studio.evaluate(fsq16.spec).values, fsq16.values.expand())
+
+
+@pytest.mark.parametrize(
     ("size", "family", "extra_bits", "modulus"),
     [(8, "integer_coefficients", 0, 16), (128, "integer_valued", 1, 4)],
 )
