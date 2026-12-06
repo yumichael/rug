@@ -3,6 +3,8 @@
 from functools import lru_cache
 from random import Random
 
+from ._preview_work import check_preview_cancelled
+
 # Interleave the strata so a small scan includes both parities and several precisions.
 POST_STRATA = (
     ("odd power", 0),
@@ -45,6 +47,7 @@ def _newton_basis(domain, modulus, family, valuation):
     depth = 0
     spacing_depth = spacing.bit_length() - 1
     for k in range(domain // 2):
+        check_preview_cancelled()
         if depth >= width:
             break
         # All nonconstant Newton columns vanish at input 1. The initial
@@ -118,6 +121,7 @@ def draw_post_polynomial(domain, family, valuation, seed, draw):
     # spanning list has relations. For sums the first coefficient sets the
     # period bit. For other polynomials condition on both half-shift tests.
     while True:
+        check_preview_cancelled()
         coefficients = [0] * len(columns[-1][0])
         for index, (generator, width) in enumerate(columns):
             coefficient = rng.randrange(1, 1 << width, 2) if same_valuation and index == 0 else rng.getrandbits(width)

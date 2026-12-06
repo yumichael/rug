@@ -13,6 +13,7 @@ import numpy as np
 from . import sampler_comparison
 from ._orders.combinatorics import pick
 from ._orders.coordinates import diagonalize, image
+from ._preview_work import check_preview_cancelled
 from .indexed import IndexedValues, byte_lru, combination_table, combined_pairs
 from .odd_odd import raw_weights
 from .operations import PACKED_LOOKUP_MIN_ENTRIES, lookup_step, pack_lookup_column
@@ -259,6 +260,7 @@ def _coefficient_catalogue(size, center, family, modulus, combiners, max_cells, 
     retained = 0
     operand_dtype = np.min_scalar_type(modulus - 1)
     for batch in batches:
+        check_preview_cancelled()
         words = batch[np.any(batch[:, positions[:half]] != batch[:, positions[half:]], axis=1)]
         for combiner, complement, parity in jobs:
             values = words
@@ -341,11 +343,13 @@ def _residue_tables(modulus, max_width, combiners, max_cells):
     catalogue = []
     retained = 0
     for k in range(2, max_width + 1):
+        check_preview_cancelled()
         left, right = np.triu_indices(k)
         result = {}
         work_bytes = 0
         assignments = permutations(range(modulus), k)
         while block := list(islice(assignments, 1024)):
+            check_preview_cancelled()
             words = np.asarray(block)
             for code, (combiner, table) in enumerate(tables.items()):
                 # Complement pairs contain exactly one assignment in this half.
@@ -401,6 +405,7 @@ def _integer_valued_draw(size, center, modulus, combiners, orders, max_cells, rn
     code, *operands = map(int, entries[rng.randrange(len(entries))])
     active = _active_combiners(combiners)
     while True:
+        check_preview_cancelled()
         labels = [rng.randrange(width) for _ in range(orbit_count)]
         if len(set(labels)) == width and any(labels[a] != labels[b] for a, b in pairs):
             break
@@ -429,6 +434,7 @@ def _binary_draw(size, center, combiners, orders, rng):
         rng, [(item, item[2] * (factorial(item[1] - 1) if orders else 1)) for item in types]
     )
     while True:
+        check_preview_cancelled()
         bits = rng.getrandbits(orbits - 1) << 1
         if any(
             (bits >> a ^ bits >> b) & 1
@@ -469,6 +475,7 @@ def _half_minimum_draw(size, combiners, orders, rng):
         combiner, groups, parity = pick(rng, [(entry, count * weights.get(entry[1], 1)) for entry, count in types])
     matrix = np.asarray(generators, dtype=np.int64)
     while True:
+        check_preview_cancelled()
         coefficients = np.asarray([rng.getrandbits(b) for b in bits])
         word = (coefficients @ matrix) % size
         # The half-shift toggles the top bit of every code or of none.
@@ -570,6 +577,7 @@ def _residue_diamond_draw(size, center, modulus, combiners, rng):
     pair_count = sum(map(len, pairs))
     maximum = (modulus - has_fixed) ** pair_count
     for _ in range(4096):
+        check_preview_cancelled()
         name = pick(rng, choices)
         if name == "xor":
             action = rng.randrange(1, modulus)
@@ -617,6 +625,7 @@ def _uniform_operand_draw(recipe, size, modulus, rng):
     # Reject whole proposals so conditioning also weights each combiner by its
     # probability of keeping the requested periods and shape.
     for _ in range(4096):
+        check_preview_cancelled()
         combiner = rng.choice(combiners)
         y = y_draw(rng)
         x = x_draw(rng) if split else y

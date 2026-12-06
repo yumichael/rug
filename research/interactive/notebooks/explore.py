@@ -34,6 +34,8 @@ from ruglab.studio import *
 #
 # The pager remembers the first plot of the last page you navigated to. Filters, dimension order, and layout changes keep that plot as the anchor. When a filter removes the anchor value, the pager substitutes a remaining value in that dimension while preserving the other parameter values. A temporarily empty selection retains the anchor, so either order of checking and unchecking works. The page containing that anchor is shown.
 #
+# Changing a gallery option cancels the current preview and starts preparing the new selection. Click **Cancel preview** to stop preparation and keep the last completed preview and its specifications.
+#
 # The compact status bar below the paging controls and immediately above the preview keeps the same height during updates. Hover to read any clipped details. Amber **Preparing preview…** shows that Python is calculating or encoding the preview. Green **Preview prepared** shows the update number and **Python** preparation time. The timer measures Python preparation rather than frontend delivery and display. **Preview unchanged** confirms that Python produced the same picture. Empty selections, oversized pages, failures, and interruptions show their own status.
 #
 # Use the wrap control to set how many entries fit per row or column. Set it to 0 for a single block.

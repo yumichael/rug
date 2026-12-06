@@ -1,13 +1,13 @@
 """Fast raster contact sheets for browsing arbitrary groups of fields."""
 
 from dataclasses import dataclass
-from functools import lru_cache
 from io import BytesIO
 from itertools import zip_longest
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from ._preview_work import check_preview_cancelled
 from .plotting import indexed_order_palette
 
 
@@ -37,6 +37,7 @@ def palette_preview(indices, palette, pixels):
         # strips, then resize vertically without a full-size RGB raster.
         image = Image.new("RGBX", (pixels, height))
         for start in range(0, height, 128):
+            check_preview_cancelled()
             block = indices[start : start + 128]
             strip = _packed_image(block, palette).resize((pixels, len(block)), Image.Resampling.BILINEAR)
             image.paste(strip, (0, start))
@@ -48,9 +49,10 @@ def palette_preview(indices, palette, pixels):
     return image.convert("RGB")
 
 
-@lru_cache(maxsize=2)
-def _font(size):
-    return ImageFont.load_default(size)
+class _PreviewBuffer(BytesIO):
+    def write(self, data):
+        check_preview_cancelled()
+        return super().write(data)
 
 
 def _heading_lines(heading, width, font):
@@ -78,8 +80,8 @@ def _heading_lines(heading, width, font):
 def preview_grid(rows, pixels=384, *, transpose=False, wrap_after=0):
     """Encode recipe rows as a PNG, optionally wrapping them into bands."""
     padding = 8
-    heading_font = _font(20)
-    caption_font = _font(16)
+    heading_font = ImageFont.load_default(20)
+    caption_font = ImageFont.load_default(16)
     band_size = min(wrap_after or len(rows), len(rows))
     band_count = (len(rows) + band_size - 1) // band_size
     sampling_count = max(len(panels) for _, panels in rows)
@@ -103,6 +105,7 @@ def preview_grid(rows, pixels=384, *, transpose=False, wrap_after=0):
     row_height = heading_height + caption_height + pixels + 2 * padding
     band_height = column_heading_height + row_count * row_height
     width, height = (band_width, band_height * band_count) if transpose else (band_width * band_count, band_height)
+    check_preview_cancelled()
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
 
@@ -118,6 +121,7 @@ def preview_grid(rows, pixels=384, *, transpose=False, wrap_after=0):
                     (offset_x + band_width // 2, top + line * 22), text, anchor="mt", font=heading_font, fill="black"
                 )
             for col_index, (panel_image, caption_lines) in enumerate(panels):
+                check_preview_cancelled()
                 left = offset_x + padding + col_index * (pixels + padding)
                 for line, text in enumerate(caption_lines):
                     draw.text(
@@ -145,6 +149,6 @@ def preview_grid(rows, pixels=384, *, transpose=False, wrap_after=0):
             draw_band(transposed, column_headings[start : start + band_size], 0, index * band_height)
         else:
             draw_band(band, (), index * band_width, 0)
-    with BytesIO() as output:
+    with _PreviewBuffer() as output:
         image.save(output, format="PNG", compress_level=1)
         return output.getvalue()

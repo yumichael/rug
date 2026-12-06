@@ -1,9 +1,12 @@
 import json
 import os
 import sys
+from asyncio import Event as AsyncEvent
+from asyncio import get_running_loop, run, wait_for
 from importlib import util
 from io import BytesIO
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -20,6 +23,7 @@ from nbclient import NotebookClient
 from nbformat.v4 import new_code_cell
 from PIL import Image
 from ruglab import exploration, odd_odd, pager, sampler_comparison, studio
+from ruglab._preview_work import PreviewCancelled, check_preview_cancelled
 from ruglab.exploration import PatternRecipe, RecipeCatalogue, sample_field
 from ruglab.pager import recipe_gallery
 from ruglab.plotting import colorize
@@ -79,6 +83,73 @@ def test_gallery_displays_native_png_and_updates_it_when_paging_or_filtering():
     selected.value = True
     assert isinstance(updates[-1], NotebookImage)
     assert updates[-1].data == bytes(preview.value)
+
+
+def test_gallery_replaces_and_cancels_live_preview_requests(monkeypatch):
+    async def scenario():
+        loop = get_running_loop()
+        monkeypatch.setattr(pager, "_kernel_io_loop", lambda: SimpleNamespace(asyncio_loop=loop))
+        powers = (2, 4, 8, 16)
+        catalogue = RecipeCatalogue({"pre_power": powers}, lambda pre_power: PatternRecipe("or", pre_power, 0, 1))
+        started = {power: AsyncEvent() for power in (2, 8)}
+        stopped = {power: AsyncEvent() for power in started}
+        release = {power: Event() for power in started}
+
+        def sample(recipe, *args, **kwargs):
+            power = recipe.pre_power
+            if power in started:
+                loop.call_soon_threadsafe(started[power].set)
+                if not release[power].wait(5):
+                    raise TimeoutError("Test did not release render")
+                try:
+                    check_preview_cancelled()
+                except PreviewCancelled:
+                    loop.call_soon_threadsafe(stopped[power].set)
+                    raise
+            return sample_field(recipe, *args, **kwargs)
+
+        monkeypatch.setattr(pager, "sample_field", sample)
+        gallery, specs = recipe_gallery(
+            catalogue, field_sizes=(8,), selected_samplings=("full",), page_size=1, preview_pixels=64
+        )
+        controls, preview = gallery.children
+        status = controls.children[-1]
+        paging = controls.children[-2]
+        page = paging.children[2]
+        cancel = next(control for control in paging.children if control.description == "Cancel preview")
+        image_updated = AsyncEvent()
+        preview.observe(lambda change: image_updated.set(), names="value")
+        try:
+            await wait_for(started[2].wait(), 2)
+            assert not cancel.disabled
+            page.value = 2
+            await wait_for(image_updated.wait(), 2)
+            assert set(specs) == {(2, 8, "catalogue", "full", "full")}
+            assert cancel.disabled
+            previous = bytes(preview.value)
+            release[2].set()
+            await wait_for(stopped[2].wait(), 2)
+            assert bytes(preview.value) == previous
+
+            page.value = 3
+            await wait_for(started[8].wait(), 2)
+            cancel.click()
+            assert cancel.disabled and "Preview canceled" in status.value
+            release[8].set()
+            await wait_for(stopped[8].wait(), 2)
+            assert bytes(preview.value) == previous
+            assert set(specs) == {(2, 8, "catalogue", "full", "full")}
+
+            image_updated.clear()
+            page.value = 4
+            await wait_for(image_updated.wait(), 2)
+            assert set(specs) == {(4, 8, "catalogue", "full", "full")}
+            assert cancel.disabled and "Preview prepared" in status.value
+        finally:
+            for gate in release.values():
+                gate.set()
+
+    run(scenario())
 
 
 def test_gallery_loads_preview_then_visible_controls_then_hidden_filters_automatically():
@@ -172,7 +243,7 @@ def test_gallery_reorders_dimensions_and_keeps_the_navigated_plot():
     )
     controls, preview = gallery.children
     dimension, slower, faster, grouped, _ = controls.children[-3].children
-    _, _, page, density, transpose, wrap, _, status = controls.children[-2].children
+    _, _, page, density, transpose, wrap, _, _, status = controls.children[-2].children
     assert "8 plots" in status.value
     assert grouped.value == 0
     assert dimension.options[0][0] == "Field size"

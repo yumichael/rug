@@ -10,6 +10,7 @@ from sys import getsizeof
 import numpy as np
 
 from . import sampler_comparison
+from ._preview_work import check_preview_cancelled
 from .engine import Result
 from .head_families import head_family_cases
 from .indexed import IndexedValues, byte_lru, combination_table
@@ -461,6 +462,7 @@ def _distinct_powers(inputs, power):
         modulus = 1 << high
         residues = np.asarray([pow(z, power, modulus) for z in reduced.tolist()], dtype=object)
     while low < high:
+        check_preview_cancelled()
         middle = (low + high) // 2
         mask = (1 << middle) - 1
         masked = residues & mask
@@ -483,6 +485,7 @@ def _power_uint64(values, power):
     base = values.astype(np.uint64)
     result = np.ones_like(base)
     while power:
+        check_preview_cancelled()
         if power & 1:
             result *= base
         power >>= 1
@@ -587,6 +590,7 @@ def _minimum_period_values(base, outputs, spec):
     # Reducing a polynomial result only adds periods. The upper residues
     # therefore suffice for every smaller candidate modulus.
     while high - low > 1:
+        check_preview_cancelled()
         middle = (low + high) // 2
         if _has_full_axis_periods(base.indices, outputs & ((1 << middle) - 1)):
             high = middle
@@ -601,6 +605,7 @@ def _minimum_group_values(outputs, modulus):
     labels = np.unique(outputs)
     low, high = 0, modulus.bit_length() - 1
     while low < high:
+        check_preview_cancelled()
         middle = (low + high) // 2
         if np.unique(labels & ((1 << middle) - 1)).size == labels.size:
             high = middle
@@ -671,6 +676,7 @@ def _identity_xor(size, sampling):
         phase = int(sampling == "checkerboard_opposite")
         indices = np.empty((size, size), dtype=dtype)
         for start in range(0, size, _BLOCK_ROWS):
+            check_preview_cancelled()
             stop = min(start + _BLOCK_ROWS, size)
             x, y = _checker_block(size, period, sampling, start, stop)
             indices[start:stop] = (x ^ y) >> 1
@@ -724,6 +730,7 @@ def _base_field(q, twist, K, combiner, size, sampling):
     else:
         counts = np.zeros(len(labels), dtype=np.intp)
         for start in range(0, size, _BLOCK_ROWS):
+            check_preview_cancelled()
             block_counts = np.bincount(indices[start : start + _BLOCK_ROWS].ravel())
             counts[: block_counts.size] += block_counts
     present = counts != 0
@@ -814,6 +821,7 @@ def _distinct_polynomial(inputs, coefficients):
     values = {*outputs, 0}
     low, high = 0, int(outputs[-1]).bit_length()
     while low < high:
+        check_preview_cancelled()
         middle = (low + high) // 2
         mask = (1 << middle) - 1
         if len({value & mask for value in values}) == len(values):
@@ -1006,6 +1014,7 @@ def sample_field(
         labels = field.values.labels
         counts = np.zeros(len(labels), dtype=np.int64)
         for start in range(0, size, _BLOCK_ROWS):
+            check_preview_cancelled()
             counts += np.bincount(indices[start : start + _BLOCK_ROWS].ravel(), minlength=len(labels))
         active = counts != 0
         if not np.all(active):

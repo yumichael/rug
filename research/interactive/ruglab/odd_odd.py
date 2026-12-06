@@ -11,6 +11,7 @@ from . import sampler_comparison
 from ._orders.combinatorics import pick
 from ._orders.core import poly
 from ._orders.odd_pre import OddPreSpace
+from ._preview_work import check_preview_cancelled
 from .indexed import IndexedValues, byte_lru, combination_table
 from .order_classes import _map_structure, _model, component_levels
 from .sampler_comparison import (
@@ -135,6 +136,7 @@ def _partition_pool(period, combiners, residue, max_cells):
     result = {}
     work = 0
     for combiner in combiners:
+        check_preview_cancelled()
         active = spaces if combiner in _PRODUCTS else pre_spaces(period)
         for space in active:
             table = code_table(period, 1 << space.s, combiner)
@@ -146,6 +148,7 @@ def _partition_pool(period, combiners, residue, max_cells):
                     return f"Exact odd-odd union exceeds the {max_cells:,}-cell work limit. Choose a smaller field."
                 dtype = np.min_scalar_type(count - 1)
                 for rank in range(candidates):
+                    check_preview_cancelled()
                     q, twist = space.unrank(rank)
                     witness = Witness(q, twist, combiner, modulus)
                     codes = witness.codes(period)
@@ -217,6 +220,7 @@ def _coarsening_plans(period, combiners, max_cells, strategy):
     rows, cols = np.triu_indices(period)
     plans = []
     for key, item in partition_pool(period, combiners, False, max_cells).items():
+        check_preview_cancelled()
         groups = item.groups
         labels = np.frombuffer(key, dtype=np.min_scalar_type(groups - 1))
         # First-occurrence positions let us check membership in a source partition.
@@ -245,6 +249,7 @@ def _coarsening_levels(table, strategy, rng):
         return np.asarray(values), modulus
     ordered = strategy == "polynomial_all_orders"
     while True:
+        check_preview_cancelled()
         rank = partition_draw(count, rng, ordered)
         if full_period(rank[table.indices]):
             return rank, 1 << int(rank.max()).bit_length()
@@ -273,6 +278,7 @@ def coarsening_draw(period, recipe, rng):
     weights = [(i, plan[3]) for i, plan in enumerate(plans)]
     rows, cols = np.triu_indices(period)
     while True:
+        check_preview_cancelled()
         source = pick(rng, weights)
         witness = plans[source][0]
         table = witness.tile(period)

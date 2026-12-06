@@ -7,6 +7,7 @@ from threading import RLock
 
 import numpy as np
 
+from ._preview_work import check_preview_cancelled
 from .operations import combine
 
 
@@ -38,8 +39,14 @@ def byte_lru(max_entries, max_bytes, measure):
                 if args in entries:
                     entries.move_to_end(args)
                     return entries[args][0]
-                result = function(*args)
-                cost = measure(result)
+            # A superseded render can still be finishing a native operation.
+            # Keep cache access available to its replacement while it runs.
+            result = function(*args)
+            cost = measure(result)
+            with lock:
+                if args in entries:
+                    entries.move_to_end(args)
+                    return entries[args][0]
                 if cost <= max_bytes:
                     while entries and (retained + cost > max_bytes or len(entries) >= max_entries):
                         _, (_, removed) = entries.popitem(last=False)
@@ -57,6 +64,7 @@ def _clmul_table(left, right):
     values = np.zeros(np.broadcast_shapes(left.shape, right.shape), dtype=np.int64)
     bits = int(np.bitwise_or.reduce(right, axis=None))
     while bits:
+        check_preview_cancelled()
         bit = bits & -bits
         shift = bit.bit_length() - 1
         np.bitwise_xor(values, left << shift, out=values, where=(right & bit) != 0)

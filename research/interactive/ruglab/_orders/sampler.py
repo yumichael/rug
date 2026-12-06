@@ -5,6 +5,7 @@ from itertools import pairwise
 from math import comb, factorial
 from threading import Lock
 
+from .._preview_work import check_preview_cancelled
 from .combinatorics import admissible, pick
 
 _STIRLING_ROWS = [[1]]
@@ -14,6 +15,7 @@ _STIRLING_LOCK = Lock()
 def stirling(n):
     with _STIRLING_LOCK:
         for i in range(len(_STIRLING_ROWS), n + 1):
+            check_preview_cancelled()
             previous = _STIRLING_ROWS[-1]
             _STIRLING_ROWS.append([0, *(previous[k - 1] + k * previous[k] for k in range(1, i)), 1])
         return _STIRLING_ROWS[: n + 1]
@@ -22,6 +24,7 @@ def stirling(n):
 def symmetric(weights):
     result = [1] + [0] * len(weights)
     for i, weight in enumerate(weights):
+        check_preview_cancelled()
         for b in range(i + 1, 0, -1):
             result[b] += weight * result[b - 1]
     return result
@@ -35,6 +38,7 @@ def _sequence_rows(components):
     rows = {k: [1] for k in range(1, components + 1)}
     counts = [1] * (2 * components + 1)
     for n in range(1, components):
+        check_preview_cancelled()
         counts = [j * (a + b) for j, (a, b) in enumerate(pairwise(counts))]
         for k in range(1, components - n + 1):
             rows[k].append(counts[2 * k])
@@ -53,6 +57,7 @@ class OrderSampler:
         self.A, self.R = _sequence_rows(C), {}
         self.sequence_cache = {}
         for k in range(1, C + 1):
+            check_preview_cancelled()
             self.R[k] = self.factorials[k] * sum(
                 self.elementary[b] * self.S[b][k] * self.A[k][C - b] for b in range(k, C + 1)
             )

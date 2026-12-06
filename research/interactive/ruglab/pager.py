@@ -1,12 +1,16 @@
 """Shared controls and pager for Cartesian recipe galleries."""
 
+from asyncio import Task
 from bisect import bisect_left
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from functools import lru_cache
+from dataclasses import dataclass
+from functools import lru_cache, partial
 from html import escape
 from itertools import product
 from math import prod
 from sys import getsizeof
+from threading import Event
 from time import perf_counter
 
 import ipywidgets as widgets
@@ -18,6 +22,7 @@ from ipywidgets.widgets.widget_bool import CheckboxStyle
 from PIL import Image
 
 from . import exploration
+from ._preview_work import PreviewCancelled, check_preview_cancelled, run_preview_work
 from .exploration import FIELD_SIZES, M_SELECTIONS, RecipeCatalogue, recipe_description, sample_field
 from .indexed import byte_lru
 from .plotting import indexed_value_palette
@@ -26,10 +31,12 @@ from .sampling import resample_view
 from .specs import ADDITIONAL_SAMPLINGS, SAMPLINGS
 
 
+def _kernel_io_loop():
+    return getattr(getattr(get_ipython(), "kernel", None), "io_loop", None)
+
+
 def _schedule_stage(callback):
-    shell = get_ipython()
-    kernel = getattr(shell, "kernel", None)
-    loop = getattr(kernel, "io_loop", None)
+    loop = _kernel_io_loop()
     if loop is None:
         callback()
     else:
@@ -160,6 +167,13 @@ def _option_label(name, value):
     return str(value).replace("_", " ")
 
 
+@dataclass(eq=False, frozen=True)
+class _RecipeDimensions:
+    """Keep recipe positions tied to the catalogue used to plan the render."""
+
+    values: tuple
+
+
 def _prepared_field_bytes(result):
     field, palette = result
     labels = field.values.labels
@@ -196,6 +210,7 @@ def recipe_gallery(
     if view_dimensions.keys() & catalogue.dimensions.keys():
         raise ValueError("Size and sampling dimensions are supplied by the gallery")
     dimensions = {**catalogue.dimensions, **view_dimensions}
+    recipe_dimensions = _RecipeDimensions(tuple(catalogue.dimensions.values()))
     names = tuple(dimensions)
     axis_labels = tuple(
         {
@@ -215,7 +230,6 @@ def recipe_gallery(
     else:
         order = [size_axis, *(i for i in axis_indices if i != size_axis)]
     options = tuple(tuple(range(len(values))) for values in dimensions.values())
-    recipe_options = options[: len(catalogue.dimensions)]
     displayed_specs = {}
     # Static presentation models are shared; each checkbox keeps its own value.
     checkbox_layout = widgets.Layout(width="auto")
@@ -234,6 +248,10 @@ def recipe_gallery(
     )
     page_anchor = None
     update_number = 0
+    loop = getattr(_kernel_io_loop(), "asyncio_loop", None)
+    # Let the replacement start while a canceled render exits its current operation.
+    executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="rug-preview") if loop is not None else None
+    pending: tuple[Event, Task] | None = None
     activity_status = widgets.HTML(
         layout=widgets.Layout(
             width="100%", height="30px", min_height="30px", max_height="30px", margin="0", overflow="hidden"
@@ -247,6 +265,7 @@ def recipe_gallery(
             "waiting": ("#eef2f6", "#475569", "Choose a selection"),
             "warning": ("#fff3cd", "#a66a00", "Page too large"),
             "error": ("#fee2e2", "#a61b1b", "Update failed"),
+            "cancelled": ("#eef2f6", "#475569", "Preview canceled"),
             "interrupted": ("#fff3cd", "#a66a00", "Update interrupted"),
         }
         background, accent, label = colors[state]
@@ -334,6 +353,7 @@ def recipe_gallery(
     )
     back_button = widgets.Button(description="Back", layout=widgets.Layout(width="auto"))
     next_button = widgets.Button(description="Next", layout=widgets.Layout(width="auto"))
+    cancel_button = widgets.Button(description="Cancel preview", disabled=True, layout=widgets.Layout(width="auto"))
     page_status = widgets.HTML()
     page_preview = _NativePreviewImage(format="png", layout=widgets.Layout(max_width="100%", align_self="flex-start"))
 
@@ -355,20 +375,20 @@ def recipe_gallery(
         layout=widgets.Layout(width="145px"),
     )
 
-    unavailable_sizes = {}
-
     @lru_cache(maxsize=128)
     def catalogue_at(size):
         try:
-            return catalogue.for_size(size) if catalogue.for_size else catalogue
+            return (catalogue.for_size(size) if catalogue.for_size else catalogue), None
         except exploration.CatalogueUnavailable as error:
-            unavailable_sizes[size] = str(error)
-            return None
+            return None, str(error)
 
     @lru_cache(maxsize=128)
-    def recipe_at(position, size, combiners):
-        parameters = {name: dimensions[name][index] for name, index in zip(catalogue.dimensions, position, strict=True)}
-        current = catalogue_at(size)
+    def recipe_at(position, size, combiners, recipe_dimensions):
+        parameters = {
+            name: values[index]
+            for name, values, index in zip(catalogue.dimensions, recipe_dimensions.values, position, strict=True)
+        }
+        current, _ = catalogue_at(size)
         if current is None:
             return None
         if catalogue.for_size is not None:
@@ -384,6 +404,7 @@ def recipe_gallery(
     @byte_lru(84, 128 << 20, _prepared_field_bytes)
     def prepared_field(recipe, size, sampling, m_selection):
         field = sample_field(recipe, size, sampling, m_selection=m_selection, centered=True)
+        check_preview_cancelled()
         return field, indexed_value_palette(
             field.values, field.spec["color"], field.spec["M"], offset=field.spec.get("color_offset", 0)
         )
@@ -396,6 +417,7 @@ def recipe_gallery(
             detail = str(error).replace(" at K=", "\nat K=")
             caption = f"{sampling.replace('_', ' ')} · unavailable\n{detail}"
             return PreviewPanel(Image.new("RGB", (preview_pixels, preview_pixels), "#f4f4f4"), caption), None
+        check_preview_cancelled()
         indices = resample_view(field.values.indices, additional_sampling)
         spec = field.spec
         k, m = (spec[key].bit_length() - 1 for key in ("K", "M"))
@@ -448,33 +470,35 @@ def recipe_gallery(
             caption += f"\n↳ {additional_name} · {width}x{height}"
         return PreviewPanel(palette_preview(indices, palette, preview_pixels), caption), spec
 
-    def render_page(entries, transpose, wrap, group_wrap, combiners):
+    def render_page(entries, transpose, wrap, group_wrap, combiners, recipe_dimensions):
+        recipe_options = tuple(range(len(values)) for values in recipe_dimensions.values)
         rows = []
         specs = {}
         for cases in entries:
             headings = []
             panels = []
             for case in cases:
+                check_preview_cancelled()
                 recipe_position = case[: len(recipe_options)]
                 number = _product_rank(recipe_options, recipe_position) + 1
                 size_index, m_index, sampling_index, additional_index = case[len(recipe_options) :]
                 m_selection = M_SELECTIONS[m_index]
                 size = FIELD_SIZES[size_index]
-                recipe = recipe_at(recipe_position, size, combiners)
+                recipe = recipe_at(recipe_position, size, combiners, recipe_dimensions)
                 if recipe is None:
                     headings.append(
                         (
                             f"{size}x{size}",
                             " · ".join(
-                                str(dimensions[name][index])
-                                for name, index in zip(catalogue.dimensions, recipe_position, strict=True)
+                                str(values[index])
+                                for values, index in zip(recipe_dimensions.values, recipe_position, strict=True)
                             ),
                         )
                     )
                     panels.append(
                         PreviewPanel(
                             Image.new("RGB", (preview_pixels, preview_pixels), "#f4f4f4"),
-                            unavailable_sizes.get(size, "No configured bases in this family at this size."),
+                            catalogue_at(size)[1] or "No configured bases in this family at this size.",
                         )
                     )
                     continue
@@ -511,15 +535,24 @@ def recipe_gallery(
 
     rebuilt_sizes = None
 
-    def rebuild_catalogue():
-        nonlocal rebuilt_sizes, options, recipe_options, initial_choices, page_anchor
+    def sizes_to_rebuild():
         if catalogue.for_size is None:
-            return
+            return ()
         sizes = tuple(FIELD_SIZES[i] for i, box in enumerate(boxes[size_axis]) if box.value)
-        if not sizes or sizes == rebuilt_sizes:
-            return
+        return sizes if sizes != rebuilt_sizes else ()
+
+    def load_catalogues(sizes):
+        catalogues = []
+        for size in sizes:
+            check_preview_cancelled()
+            current, _ = catalogue_at(size)
+            if current is not None:
+                catalogues.append(current)
+        return catalogues
+
+    def rebuild_catalogue(sizes, catalogues):
+        nonlocal rebuilt_sizes, initial_choices, page_anchor, recipe_dimensions
         rebuilt_sizes = sizes
-        catalogues = [current for size in sizes if (current := catalogue_at(size)) is not None]
         if not catalogues:
             return
         for axis, name in enumerate(catalogue.dimensions):
@@ -551,14 +584,10 @@ def recipe_gallery(
             if page_anchor is not None:
                 index = next((i for i, v in enumerate(values) if str(v) == anchor_label), choices[0] if choices else 0)
                 page_anchor = tuple(index if i == axis else v for i, v in enumerate(page_anchor))
-        options = tuple(tuple(range(len(values))) for values in dimensions.values())
-        recipe_options = options[: len(catalogue.dimensions)]
-        recipe_at.cache_clear()
-        cached_page.cache_clear()
+        recipe_dimensions = _RecipeDimensions(tuple(dimensions[name] for name in catalogue.dimensions))
 
-    def update_page(change=None):
+    def plan_page(change):
         nonlocal page_anchor
-        rebuild_catalogue()
 
         page_size = density_control.value
         transpose = transpose_control.value
@@ -663,7 +692,8 @@ def recipe_gallery(
             page_status.value += f" · {message}"
             page_preview.layout.display = "none"
             page_preview.value = b""
-            return ("waiting" if not entry_count else "warning"), message
+            set_activity("waiting" if not entry_count else "warning", message)
+            return None
 
         panel_positions = tuple(product(*panel_options))
         page_entries = []
@@ -675,37 +705,93 @@ def recipe_gallery(
         render = cached_page if page_panels <= 21 else render_page
         # The renderer puts entries in columns to fill a flat page across rows.
         entries_as_columns = transpose if grouped else not transpose
-        png, specs = render(
+        return page_panels, partial(
+            prepare_page,
+            render,
             tuple(page_entries),
             entries_as_columns,
             wrap_control.value,
             group_wrap_control.value if grouped else 0,
             combiners,
+            recipe_dimensions,
         )
+
+    def prepare_page(render, *args):
+        png, specs = render(*args)
+        check_preview_cancelled()
+        return png, deepcopy(specs)
+
+    def publish_page(png, specs, page_panels, started):
         unchanged = page_preview.layout.display != "none" and page_preview.value == png
         if len(specs) < page_panels:
             page_status.value += f" · {page_panels - len(specs)} unavailable"
         displayed_specs.clear()
-        displayed_specs.update(deepcopy(specs))
+        displayed_specs.update(specs)
         page_preview.value = png
         page_preview.layout.display = ""
-        return "ready", "Preview unchanged." if unchanged else "Preview updated."
+        set_activity("ready", "Preview unchanged." if unchanged else "Preview updated.", perf_counter() - started)
+
+    def stop_preview(button=None):
+        nonlocal pending
+        if pending is not None:
+            event, task = pending
+            pending = None
+            event.set()
+            task.cancel()
+            cancel_button.disabled = True
+            if button is not None:
+                set_activity("cancelled", "The last completed preview is kept.")
+
+    async def refresh(event, started, sizes, change, plan):
+        nonlocal pending
+        assert loop is not None and executor is not None
+        try:
+            if sizes:
+                catalogues = await loop.run_in_executor(executor, run_preview_work, event, load_catalogues, sizes)
+                rebuild_catalogue(sizes, catalogues)
+                plan = plan_page(change)
+            if plan is not None:
+                panel_count, prepare = plan
+                png, specs = await loop.run_in_executor(executor, run_preview_work, event, prepare)
+                publish_page(png, specs, panel_count, started)
+        except PreviewCancelled:
+            pass
+        except Exception as error:  # noqa: BLE001 - Report background failures in the gallery.
+            set_activity("error", f"{type(error).__name__}: {error}", perf_counter() - started)
+        finally:
+            if pending is not None and pending[0] is event:
+                pending = None
+                cancel_button.disabled = True
 
     def redraw(change=None):
-        nonlocal update_number
+        nonlocal pending, update_number
+        stop_preview()
         update_number += 1
         started = perf_counter()
         set_activity("busy", "The previous preview may remain visible below until this update finishes.")
         try:
-            state, detail = update_page(change)
+            sizes = sizes_to_rebuild()
+            if loop is not None and sizes:
+                plan = None
+            else:
+                if sizes:
+                    rebuild_catalogue(sizes, load_catalogues(sizes))
+                plan = plan_page(change)
+            if loop is not None:
+                if sizes or plan is not None:
+                    event = Event()
+                    pending = event, loop.create_task(refresh(event, started, sizes, change, plan))
+                    cancel_button.disabled = False
+            elif plan is not None:
+                panel_count, prepare = plan
+                png, specs = prepare()
+                publish_page(png, specs, panel_count, started)
         except KeyboardInterrupt:
             set_activity("interrupted", "The requested update did not finish.", perf_counter() - started)
             raise
         except Exception as error:
             set_activity("error", f"{type(error).__name__}: {error}", perf_counter() - started)
             raise
-        else:
-            set_activity(state, detail, perf_counter() - started)
 
     def update_order_controls(change=None):
         selected_axis = dimension_control.value
@@ -811,6 +897,7 @@ def recipe_gallery(
         redraw()
 
     page_by_control.observe(change_page_unit, names="value")
+    cancel_button.on_click(stop_preview)
     back_button.on_click(lambda button: setattr(page_control, "value", page_control.value - 1))
     next_button.on_click(lambda button: setattr(page_control, "value", page_control.value + 1))
     slower_button.on_click(lambda button: move_dimension(-1))
@@ -842,6 +929,7 @@ def recipe_gallery(
                     transpose_control,
                     wrap_control,
                     group_wrap_control,
+                    cancel_button,
                     page_status,
                 ],
                 layout=row_layout,
@@ -850,6 +938,6 @@ def recipe_gallery(
         ]
     )
     update_order_controls()
-    redraw()
     gallery_view = _GalleryView(controls, page_preview, load_hidden)
+    redraw()
     return gallery_view, displayed_specs

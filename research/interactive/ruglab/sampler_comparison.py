@@ -13,6 +13,7 @@ from ._orders.combinatorics import pick
 from ._orders.coordinates import image, twist_space
 from ._orders.core import Basic, interpolation_depth, nu, pre_values, twist_degree_bound
 from ._orders.sampler import stirling
+from ._preview_work import check_preview_cancelled
 from .indexed import IndexedValues, byte_lru, combination_table
 from .order_classes import ORDER_COMBINERS, _interpolated_targets, _map_structure, _model, head_powers, tail_power
 
@@ -235,8 +236,10 @@ def base_pool(size, group, max_bases, tail_twists=False, *, combiners=ORDER_COMB
         )
     all_bases, partitions = [], {}
     for q, bits, transform in spaces:
+        check_preview_cancelled()
         K = size * (q & -q)
         for coordinate in product(*(range(1 << b) for b in bits)):
+            check_preview_cancelled()
             Q = tuple(sum(a * transform[j][i] for i, a in enumerate(coordinate)) % K for j in range(len(transform)))
             odd, even = domain.operands(Basic(size, q, Q, combiners[0]))
             for c in combiners:
@@ -266,6 +269,7 @@ def _component_profile(entry, half_rows):
     # Repeatedly hook the larger root to the smaller root of each edge and
     # compress paths until the connected-component labels stop changing.
     while True:
+        check_preview_cancelled()
         before = parent.copy()
         np.minimum.at(parent, before[labels], before[partners])
         parent = parent[parent]
@@ -295,6 +299,7 @@ def draw_union(entries, domain, profiles, rng):
     totals = {profile: _model(profile).total for profile in dict.fromkeys(profiles)}
     weights = list(enumerate(totals[profile] for profile in profiles))
     while True:
+        check_preview_cancelled()
         i = pick(rng, weights)
         source = entries[i]
         basic = source.basic
@@ -347,6 +352,7 @@ def draw_all_precision(entries, domain, profiles, rng, ordered):
         for i, (e, profile) in enumerate(zip(entries, profiles, strict=True))
     ]
     while True:
+        check_preview_cancelled()
         source = entries[pick(rng, weights)]
         basic = source.basic
         # Rejection conditions the uniform partition draw on full period.
@@ -414,6 +420,7 @@ def isometric_equalities(size, group, max_bases, *, combiners=ORDER_COMBINERS):
     domain = _pair_domain(size, group.powers)
     result, retained = {}, 0
     for basic in bases:
+        check_preview_cancelled()
         table = domain.table(basic)
         nodes = table.labels.astype(np.int64, copy=False)
         first = domain.minimum_bits(nodes[table.indices])
@@ -516,6 +523,7 @@ def _isometric_jobs(size, group, max_bases, limit, offsets, combiners):
     buckets, partitions, checked, seen, orbits = [], {}, [], set(), set()
     retained = 0
     for basic in bases:
+        check_preview_cancelled()
         table = domain.table(basic)
         indices = table.indices
         nodes = table.labels.astype(np.int64, copy=False)
@@ -591,6 +599,7 @@ def _enumerate_orders(jobs):
     retained = 0
     orders = {}
     for job in jobs:
+        check_preview_cancelled()
         groups = len(job.base)
         rank_dtype = np.min_scalar_type(groups - 1)
         value_dtype = np.min_scalar_type(job.modulus - 1)
@@ -598,6 +607,7 @@ def _enumerate_orders(jobs):
         base = job.base.astype(np.int64)
         coefficients = product(*(range(1 << b) for b in job.bits))
         while batch := list(islice(coefficients, 512)):
+            check_preview_cancelled()
             values = (base + np.array(batch, dtype=np.int64) @ matrix) % job.modulus
             ranks = np.argsort(np.argsort(values, axis=1), axis=1)
             ranks = ((ranks - ranks[:, :1]) % groups).astype(rank_dtype)
@@ -641,6 +651,7 @@ def _draw_isometric(entries, size, recipe, offsets, rng):
     # The buckets have disjoint equality partitions. Propose using an upper
     # bound on each bucket's order count, then accept exactly its occupied ranks.
     while True:
+        check_preview_cancelled()
         index = pick(rng, weights)
         if index < len(entries):
             return _nonmerging_isometry(entries[index].basic, rng)

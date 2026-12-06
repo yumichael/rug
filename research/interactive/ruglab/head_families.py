@@ -5,6 +5,7 @@ from functools import lru_cache, reduce
 from operator import or_
 from random import Random
 
+from ._preview_work import check_preview_cancelled
 from .order_classes import ORDER_COMBINERS, OrderClassRecipe, _basic, head_powers
 
 PROPOSALS = {
@@ -107,6 +108,7 @@ def head_family_cases(size=64, seed=0, twists=((), (1,), (3, -2, 1)), proposals=
     for proposal in proposals:
         groups = {}
         for base in bases:
+            check_preview_cancelled()
             category = head_family_keys(size, *base)[proposal]
             groups.setdefault(category, []).append(base)
 
