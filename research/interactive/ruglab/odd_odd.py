@@ -14,6 +14,7 @@ from ._orders.odd_pre import OddPreSpace
 from .indexed import IndexedValues, byte_lru, combination_table
 from .order_classes import _map_structure, _model, component_levels
 from .sampler_comparison import (
+    PRE_FUNCTION_STRATEGIES,
     STRATEGIES,
     _pre_polynomial,
     canonical_partition,
@@ -31,6 +32,7 @@ ODD_STRATEGIES = {
         for key in ("isometric_equalities", "polynomial_equalities", "polynomial_all_orders", "polynomial_orders")
     },
     "residue_orders": "Residue partitions / uniform circular orders",
+    **PRE_FUNCTION_STRATEGIES,
 }
 _PRODUCTS = ("mult", "clmul")
 _DIRECT_RAW = ("and", "or", "add", "absdiff")
@@ -172,11 +174,7 @@ def raw_draw(period, recipe, rng):
     combiners = recipe.combiners
     if not residue and len(combiners) == 1 and combiners[0] in _DIRECT_RAW:
         # All maps in this scope have the same number of groups, so use their direct rank.
-        spaces = pre_spaces(period)
-        count = sum(space.count for space in spaces)
-        space = pick(rng, [(space, space.count) for space in spaces])
-        q, twist = space.unrank(rng.randrange(space.count))
-        return Witness(q, twist, combiners[0]), count
+        return pre_function_draw(period, combiners[0], rng)
     pool = tuple(partition_pool(period, combiners, residue, recipe.max_cells).values())
     if recipe.strategy.startswith("order_") or recipe.strategy == "residue_orders":
         weights = raw_weights(tuple(sorted({item.groups for item in pool})))
@@ -184,6 +182,13 @@ def raw_draw(period, recipe, rng):
     else:
         entry = pool[rng.randrange(len(pool))]
     return entry.witness, len(pool)
+
+
+def pre_function_draw(period, combiner, rng):
+    spaces = pre_spaces(period, product_tail=combiner in _PRODUCTS)
+    space = pick(rng, [(space, space.count) for space in spaces])
+    q, twist = space.unrank(rng.randrange(space.count))
+    return Witness(q, twist, combiner), sum(space.count for space in spaces)
 
 
 def _components(indices, groups):
@@ -286,9 +291,11 @@ def odd_odd_sample(recipe, size):
         )
     period = size // 2
     scope = ",".join(recipe.combiners)
-    rng = Random(f"odd-odd:{recipe.seed}:{size}:{scope}:{recipe.strategy}:{recipe.draw}")
-    offset = Random(f"odd-odd-rotation:{recipe.seed}:{size}:{scope}:{recipe.draw}").random()
     strategy = recipe.strategy
+    direct = strategy in PRE_FUNCTION_STRATEGIES
+    draw_key = f"{recipe.seed}:{size}:{scope}:{'pre_function' if direct else strategy}:{recipe.draw}"
+    rng = Random(f"odd-odd:{draw_key}")
+    offset = Random(f"odd-odd-rotation:{recipe.seed}:{size}:{scope}:{recipe.draw}").random()
     multiplicity = 1
     if strategy in _COARSENINGS:
         witness, table, values, modulus, source_count, multiplicity = coarsening_draw(period, recipe, rng)
@@ -296,7 +303,12 @@ def odd_odd_sample(recipe, size):
         if strategy == "polynomial_equalities":
             targets = np.asarray(rng.sample(range(len(targets)), len(targets)))
     else:
-        witness, source_count = raw_draw(period, recipe, rng)
+        if direct:
+            witness, _ = pre_function_draw(period, rng.choice(recipe.combiners), rng)
+            rng = Random(f"odd-odd-levels:{draw_key}")
+            source_count = None
+        else:
+            witness, source_count = raw_draw(period, recipe, rng)
         table = witness.tile(period)
         if witness.modulus is None:
             targets, assignment = table.labels, np.arange(len(table.labels))
@@ -327,8 +339,7 @@ def odd_odd_sample(recipe, size):
             "strategy": ODD_STRATEGIES[strategy],
             "combiners": list(recipe.combiners),
             "draw": recipe.draw,
-            "source_partitions": source_count,
-            "multiplicity": multiplicity,
+            **({"source_partitions": source_count, "multiplicity": multiplicity} if source_count is not None else {}),
             "pre_power": witness.q,
             "twist": list(witness.twist),
             **level_statistics(targets, counts, modulus, offset),

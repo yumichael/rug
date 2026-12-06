@@ -433,3 +433,88 @@ If this is true, why in the newest code update does XOR with center -1/2 and int
 ---
 
 For the "Sample symmetric pre-polynomial equality classes" gallery in the `explore` notebook, find ways to increase the supported domain sizes for the families to as high as possible, especially trying to bring the max supported size of all of them to at least 32x32. Focus most of your efforts on the 0-centered and -1/2-centered families rather than the split-symmetric families. Add any additional new research results needed to `research/theory/2026-12-02-symmetric-pre-polynomials`.
+
+---
+
+Are there any overlap in patters between checkerboard-opposite head patterns (which always have diamond-shaped tiles) and diamond-shaped tile -1/2-centered symmetric polynomial patterns, which have compatible center patterns?
+
+Are there any redundancies between the combiners for symmetric-polynomial families? Dive into each granular case and check.
+
+---
+
+Add the following simplified sampling methods to the existing explore notebook galleries. Make sure to independently verify that these methods work as stated.
+
+**## Symmetric pre-polynomials — Uniform operand functions**
+
+Instead of sampling uniformly from distinct raw spatial equality partitions, this strategy samples uniformly from distinct modular operand functions, followed by a uniform choice of combiner.
+
+**### Integer-coefficient polynomials**
+
+Every symmetric integer-coefficient polynomial can be expressed as `G(x²)` for center 0 or `G(x(x+1))` for center −1/2, where `G` is an integer-coefficient polynomial.
+
+For the selected pre-modulus `K`, independently sample the coordinates of the modular polynomial-function space using the existing `coefficient_space` construction. This guarantees uniform sampling over distinct symmetric operand functions whose periods divide `N`, without enumerating them.
+
+Reject functions invariant under a half-period shift of `N/2`, ensuring that the least period is exactly `N`.
+
+**### Integer-valued polynomials**
+
+Assign an independent uniform integer from `0` through `K−1` to each reflection orbit of the coordinate domain. Coordinates belonging to the same reflection orbit receive the same value.
+
+Reject assignments invariant under a half-period shift of `N/2`.
+
+Every resulting assignment is realizable by a symmetric integer-valued polynomial, so constructing or evaluating an actual polynomial is unnecessary.
+
+**### Common properties**
+
+Both strategies retain complete coverage of the raw equality partitions at the selected pre-modulus, but do not sample those partitions uniformly. Partitions realizable by more operand functions or combiners receive greater probability.
+
+The same operand function is used on both axes for shared-center families. For split-center families, the two operand functions are sampled independently, and the combined pattern is checked for the required least periods along both axes.
+
+Shape-specific sampling additionally conditions on the requested fundamental tile shape.
+
+**## Checkerboard-opposite head — Uniform pre-functions**
+
+Instead of enumerating all distinct raw spatial equality partitions within a selected pre-power group, this strategy independently samples a pre-power, a combiner, and a shared pre-twist.
+
+The pre-power is sampled uniformly from the powers belonging to the selected group, and the combiner is sampled uniformly from the selected combiners.
+
+The pre-twist has the existing form:
+
+`f(t) = t + 2t(t−1)Q(t)`
+
+For pre-power `q`, let `v` be its 2-valuation, `K = N · 2^v`, and `k = log₂ K`. The finite-twist theorem guarantees that it is sufficient to sample `Q` with degree strictly less than `a + b`, where:
+
+- `a = max(0, ceil((k−1)/q) − 1)`
+- `b = max(0, ceil((k−1)/(v+2)) − 1)`
+
+Each coefficient is sampled independently and uniformly modulo `K`. If `a + b = 0`, the twist is the identity.
+
+This samples distinct pre-functions uniformly conditional on the pre-power. It retains complete coverage of the raw equality partitions without enumerating or deduplicating them, although the partitions themselves are not sampled uniformly.
+
+The construction automatically preserves the required least axis periods. The tail continues to use its existing canonical raw equality partition.
+
+**## Odd-odd — Uniform pre-functions**
+
+Instead of sampling uniformly from distinct raw spatial equality partitions, this strategy samples a combiner uniformly from the selected combiners, followed by a uniform pre-function draw from the finite pre-function spaces applicable to that combiner.
+
+Use the existing `OddPreSpace` rank-based construction and finite valuation ranges in `pre_spaces`. Select a valuation row with probability proportional to its number of pre-functions, then sample a uniform rank within that row. Retain the additional high-precision row for product combiners, as in the existing raw equality sampler.
+
+This retains complete coverage of the raw equality partitions without enumerating or deduplicating them. Partitions realizable by more sampling witnesses may receive greater probability.
+
+Every resulting raw pattern automatically retains the required least axis periods, so no period rejection is necessary.
+
+**## Level assignment**
+
+Finish the sampling with the same four level-assignment strategies available in the “Sample symmetric pre-polynomial equality classes” gallery cell of the explore notebook: IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing. Expose a separate strategy for each combination of the new sampler and level-assignment method, without changing the underlying operand-function or pre-function sampling distribution.
+
+**## Gallery scope**
+
+There are three galleries to add the new samplings to in `research/interactive/notebooks/explore.py`:
+
+| Gallery title                                        | New sampling approach                                                              |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **Compare checkerboard samplers**                    | Uniform pre-functions for the head; canonical partition for the tail               |
+| **Sample odd-odd equality and order classes**        | Uniform pre-functions                                                              |
+| **Sample symmetric pre-polynomial equality classes** | Uniform operand functions for both integer-coefficient and integer-valued families |
+
+Each new sampler should have four level-assignment variants: IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing.

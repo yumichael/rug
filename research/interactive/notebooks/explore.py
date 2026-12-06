@@ -336,7 +336,9 @@ display(head_family_view)
 # %% [markdown]
 # ## Compare checkerboard samplers
 #
-# Check any subset of OR, XOR, ADD, and ABSDIFF under **Combiners (pooled)**. All four start checked. Each strategy draws from the deduplicated spatial classes across the checked combiners and all admissible twists for the selected power group. The power groups rebuild with Field size. At side 64 they are Pre 2, Pre 4, Pre 6 & 8, and Tail.
+# Check any subset of OR, XOR, ADD, and ABSDIFF under **Combiners (pooled)**. All four start checked. The class strategies draw from deduplicated spatial classes across the checked combiners and all admissible twists for the selected power group. The power groups rebuild with Field size. At side 64 they are Pre 2, Pre 4, Pre 6 & 8, and Tail.
+#
+# **Uniform pre-functions** draws a power and a checked combiner uniformly, then draws a shared pre-function uniformly for that power. Tail uses its canonical raw partition. The four level variants share the same raw draw and differ in how they place colors.
 #
 # The complete isometric tail strategies use a finite valuation reduction across all erased powers and twists. The separate precision-window strategy uses the canonical tail pre-power and its full twist set. The [comparison report](../../theory/2026-11-15-sampler-comparison/report.md) defines the class spaces, weighting, and work limits.
 #
@@ -368,6 +370,10 @@ COMPARISON_STRATEGIES = (
     "isometric_window",
     "polynomial_all_orders",
     "polynomial_equalities",
+    "pre_function_iid",
+    "pre_function_equal",
+    "pre_function_dirichlet",
+    "pre_function_cell_mass",
 )
 
 comparison_view, comparison_specs = recipe_gallery(
@@ -382,6 +388,7 @@ comparison_view, comparison_specs = recipe_gallery(
         max_isometry_tables=COMPARISON_MAX_ISOMETRY_TABLES,
     ),
     field_sizes=(COMPARISON_SIDE,),
+    selected_parameters={"strategy": ("equality_iid",)},
     selected_samplings=("checkerboard_opposite",),
     selected_m_selections=("catalogue",),
     page_size=1,
@@ -395,7 +402,9 @@ display(comparison_view)
 # %% [markdown]
 # ## Sample odd-odd equality and order classes
 #
-# Check any subset of AND, OR, XOR, ADD, ABSDIFF, MULT, and CLMUL under **Combiners (pooled)**. Every draw uses one deduplicated class space across the checked combiners, even pre-powers, and shared twists. All seven start checked. Draws are with replacement.
+# Check any subset of AND, OR, XOR, ADD, ABSDIFF, MULT, and CLMUL under **Combiners (pooled)**. The class strategies use one deduplicated class space across the checked combiners, even pre-powers, and shared twists. All seven start checked. Draws are with replacement.
+#
+# **Uniform pre-functions** first draws a checked combiner uniformly, then draws uniformly from its finite pre-function space. Product combiners include the additional precision row. All four level variants share the same raw draw.
 #
 # **Strategy** chooses the class distribution and color spacing. The raw equality modes give each distinct partition equal weight. The nonmerging order modes weight a partition with $k$ groups by $(k-1)!$, then choose a uniform circular order. IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing use the same rules as the checkerboard comparison. The optional polynomial modes allow mergers that preserve both axis periods. With MULT or CLMUL checked, the all-precision modes can produce any symmetric merger on the unordered pairs, including highly irregular patterns. Minimum M uses the existing antipodal-component spacing. Isometric equalities use the identity polynomial at the selected modulus. **Residue partitions / uniform circular orders** gives those same partitions factorial weights and assigns freely permuted levels.
 #
@@ -416,7 +425,7 @@ odd_odd_view, odd_odd_specs = recipe_gallery(
         max_cells=ODD_ODD_MAX_CELLS,
     ),
     field_sizes=(ODD_ODD_SIDE,),
-    # selected_parameters={"strategy": ("equality_iid",)},
+    selected_parameters={"strategy": ("equality_iid",)},
     selected_samplings=("odd_odd",),
     selected_m_selections=("catalogue",),
     page_size=1,
@@ -429,7 +438,9 @@ display(odd_odd_view)
 # %% [markdown]
 # ## Sample symmetric pre-polynomial equality classes
 #
-# Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Both polynomial families allow arbitrary degree and coefficients. Each setting draws from the deduplicated union over the selected **Combiners (pooled)** and the eligible polynomial descriptions and moduli.
+# Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Both polynomial families allow arbitrary degree and coefficients. The class strategies draw from the deduplicated union over the selected **Combiners (pooled)** and the eligible polynomial descriptions and moduli.
+#
+# **Uniform operand functions** uses either fixed pre-modulus strategy. It draws uniformly among symmetric operand functions with least period $N$, using modular polynomial coordinates for integer coefficients and reflection-orbit values for integer-valued polynomials. It draws a checked combiner uniformly and conditions the proposal on the resulting axis periods and requested tile shape. All four level variants share the same raw draw. Low acceptance can reach the proposal limit.
 #
 # **Pre-modulus strategy** sets the base modulus to the family minimum, the requested side $N$, or the first modulus where the chosen polynomial attains both least axis periods $N$. The polynomial-dependent strategy finds that base jointly for a split pair and its combiner. **Extra pre bits** multiplies the base by a power of two. Set the offsets shown in this control with `SYMMETRIC_PRE_EXTRA_BITS`. All three strategies require exact axis periods at the resulting modulus. **Fundamental tile shape** filters the full raw pattern. Diamonds also repeat under the diagonal half-shift.
 #
@@ -454,7 +465,11 @@ symmetric_pre_view, symmetric_pre_specs = recipe_gallery(
     field_sizes=(SYMMETRIC_PRE_SIDE,),
     selected_samplings=("full",),
     selected_m_selections=("catalogue",),
-    selected_parameters={"center": ("-1/2",), "extra_pre_bits": (0,)},
+    selected_parameters={
+        "center": ("-1/2",),
+        "extra_pre_bits": (0,),
+        "strategy": ("equality_iid",),
+    },
     page_size=1,
     grouped_dimensions=4,
     group_wrap_after=16,

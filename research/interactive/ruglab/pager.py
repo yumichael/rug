@@ -138,7 +138,10 @@ def _product_rank(options, position):
 
 def _option_label(name, value):
     if name == "strategy":
-        return exploration.ODD_STRATEGIES.get(value, exploration.STRATEGIES.get(value, str(value)))
+        for labels in (exploration.ODD_STRATEGIES, exploration.STRATEGIES, exploration.SYMMETRIC_STRATEGIES):
+            if value in labels:
+                return labels[value]
+        return str(value)
     if name == "center":
         return exploration.CENTER_LABELS.get(value, str(value))
     if name == "pre_modulus_strategy":
@@ -408,22 +411,27 @@ def recipe_gallery(
         caption = f"{name} · {field.repeat_shape}\n{statistics}\nK=2^{k} · M={modulus_label}"
         if "comparison_sample" in spec:
             info = spec["comparison_sample"]
-            caption += f"\n{info['raw_partitions']} raw partitions · union multiplicity {info['multiplicity']}"
+            if "raw_partitions" in info:
+                caption += f"\n{info['raw_partitions']} raw partitions · union multiplicity {info['multiplicity']}"
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
             caption += f"\n{spec['combine'].upper()} · Pre {info['pre_power']} · Q={tuple(info['twist'])}"
         if "odd_odd_sample" in spec:
             info = spec["odd_odd_sample"]
-            caption += f"\n{info['source_partitions']:,} source partitions · source {spec['combine'].upper()}"
+            count_label = f"{info['source_partitions']:,} source partitions · " if "source_partitions" in info else ""
+            caption += f"\n{count_label}source {spec['combine'].upper()}"
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "symmetric_pre_sample" in spec:
             info = spec["symmetric_pre_sample"]
             if info["base_K"] != spec["K"]:
                 caption += f" · base K=2^{info['base_K'].bit_length() - 1}"
-            count = str(info["raw_partitions"])
-            count_label = (
-                f"{info['raw_partitions']:,}" if len(count) <= 12 else f"≈{count[0]}.{count[1:3]}e{len(count) - 1}"
-            )
-            caption += f"\n{count_label} raw partitions · source {spec['combine'].upper()}"
+            count_label = ""
+            if "raw_partitions" in info:
+                count = str(info["raw_partitions"])
+                formatted = (
+                    f"{info['raw_partitions']:,}" if len(count) <= 12 else f"≈{count[0]}.{count[1:3]}e{len(count) - 1}"
+                )
+                count_label = f"{formatted} raw partitions · "
+            caption += f"\n{count_label}source {spec['combine'].upper()}"
             caption += f"\ngaps {info['min_gap_ratio']:.2g}-{info['max_gap_ratio']:.2g}x equal · max bin {info['largest_bin_fraction']:.0%}"
         if "order_sample" in spec:
             info = spec["order_sample"]

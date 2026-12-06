@@ -11,11 +11,22 @@ import numpy as np
 
 from ._orders.combinatorics import pick
 from ._orders.coordinates import image, twist_space
-from ._orders.core import Basic, interpolation_depth, nu, pre_values
+from ._orders.core import Basic, interpolation_depth, nu, pre_values, twist_degree_bound
 from ._orders.sampler import stirling
 from .indexed import IndexedValues, byte_lru, combination_table
 from .order_classes import ORDER_COMBINERS, _interpolated_targets, _map_structure, _model, head_powers, tail_power
 
+
+def function_strategies(prefix, label):
+    return {
+        f"{prefix}_iid": f"{label} / IID levels",
+        f"{prefix}_equal": f"{label} / equal spacing",
+        f"{prefix}_dirichlet": f"{label} / Dirichlet gaps",
+        f"{prefix}_cell_mass": f"{label} / cell-mass spacing",
+    }
+
+
+PRE_FUNCTION_STRATEGIES = function_strategies("pre_function", "Uniform pre-functions")
 STRATEGIES = {
     "polynomial_orders": "Polynomial order union (minimum M)",
     "equality_iid": "Uniform raw equalities / IID levels",
@@ -30,6 +41,7 @@ STRATEGIES = {
     "cell_mass": "Uniform raw equalities / cell-mass spacing",
     "polynomial_all_orders": "Polynomial order union / all precisions",
     "polynomial_equalities": "Polynomial equality union / all precisions",
+    **PRE_FUNCTION_STRATEGIES,
 }
 
 MAX_BASES = 131_072
@@ -717,7 +729,7 @@ def group_levels(strategy, counts, rng, concentration):
         modulus = sum(gaps)
         values = np.cumsum([0, *gaps[:-1]]).tolist()
         rng.shuffle(values)
-    elif strategy == "cell_mass":
+    elif strategy.endswith("cell_mass"):
         order = list(range(k))
         rng.shuffle(order)
         values = [0] * k
@@ -756,11 +768,69 @@ def level_statistics(values, counts, modulus, offset):
 
 
 def comparison_sample(recipe, size, sampling="checkerboard_opposite"):
-    entries, _ = base_pool(size, recipe.group, recipe.max_bases, combiners=recipe.combiners)
+    group = recipe.group
+    if group not in power_groups(size):
+        raise ComparisonUnavailable("This power group is absent at the selected size.")
     domain = _pair_domain(size, recipe.group.powers)
-    rng = Random(f"comparison:{recipe.seed}:{size}:{recipe.group}:{recipe.strategy}:{recipe.draw}")
-    multiplicity = 1
     strategy = recipe.strategy
+    if strategy in PRE_FUNCTION_STRATEGIES:
+        rng = Random(f"comparison:{recipe.seed}:{size}:{group}:pre_function:{recipe.draw}")
+        if group.tail:
+            basic = Basic(size, group.powers[0], (), recipe.combiners[0])
+        else:
+            q = rng.choice(group.powers)
+            combiner = rng.choice(recipe.combiners)
+            modulus = size * (q & -q)
+            # Uniform coefficients map onto the finite function image with equal-sized fibers.
+            twist = tuple(rng.randrange(modulus) for _ in range(sum(twist_degree_bound(size, q))))
+            basic = Basic(size, q, twist, combiner)
+        placement = None
+        partitions = {"raw_partitions": 1, "multiplicity": 1} if group.tail else {}
+    else:
+        basic, placement, partitions = _comparison_class_draw(recipe, size, domain)
+
+    table = domain.table(basic)
+    counts = _pair_counts(domain, table)
+    if placement is None:
+        levels_rng = Random(f"comparison-levels:{recipe.seed}:{size}:{group}:{recipe.draw}")
+        placement = group_levels(strategy, counts, levels_rng, recipe.concentration)
+    anchor = table.indices[domain.odd_index[-1], domain.even_index[0]]
+    values, modulus = placement
+    values = np.asarray(values, dtype=object)
+    values = (values - values[anchor]) % modulus
+    offset = Random(f"comparison-rotation:{recipe.seed}:{size}:{group}:{recipe.draw}").random()
+    spec = {
+        "n": size,
+        "K": basic.K,
+        "M": int(modulus),
+        "pre": [["pow", basic.q], ["poly", _pre_polynomial(basic.Q)]],
+        "combine": basic.combiner,
+        "sampling": sampling,
+        "checkerboard_axis": "vertical",
+        "post": [["lookup", {str(z): hex(int(value)) for z, value in zip(table.labels, values, strict=True)}]],
+        "color": "cmr.emergency",
+        "color_offset": offset,
+        "comparison_sample": {
+            "strategy": STRATEGIES[strategy],
+            "group": str(group),
+            "combiners": list(recipe.combiners),
+            "draw": recipe.draw,
+            **partitions,
+            **level_statistics(values, counts, modulus, offset),
+            "pre_power": basic.q,
+            "twist": list(basic.Q),
+            "concentration": recipe.concentration,
+            "isometry_offsets": list(recipe.isometry_offsets),
+        },
+    }
+    return IndexedValues(table.labels, domain.project(table.indices, size, sampling)), values, counts, spec
+
+
+def _comparison_class_draw(recipe, size, domain):
+    group, strategy = recipe.group, recipe.strategy
+    entries, _ = base_pool(size, group, recipe.max_bases, combiners=recipe.combiners)
+    rng = Random(f"comparison:{recipe.seed}:{size}:{group}:{strategy}:{recipe.draw}")
+    multiplicity = 1
     if strategy.startswith("polynomial_"):
         profiles = _profiles(size, recipe.group, recipe.max_bases, recipe.combiners)
         if strategy == "polynomial_orders":
@@ -789,37 +859,7 @@ def comparison_sample(recipe, size, sampling="checkerboard_opposite"):
         basic = source.basic
         counts = _pair_counts(domain, domain.table(basic))
         values, modulus = group_levels(strategy, counts, rng, recipe.concentration)
-    values = np.asarray(values, dtype=object)
-    values = (values - values[basic.anchor]) % modulus
-    offset = Random(f"comparison-rotation:{recipe.seed}:{size}:{recipe.group}:{recipe.draw}").random()
-    table = domain.table(basic)
-    counts = _pair_counts(domain, table)
-    spec = {
-        "n": size,
-        "K": basic.K,
-        "M": int(modulus),
-        "pre": [["pow", basic.q], ["poly", _pre_polynomial(basic.Q)]],
-        "combine": basic.combiner,
-        "sampling": sampling,
-        "checkerboard_axis": "vertical",
-        "post": [["lookup", {str(z): hex(int(value)) for z, value in zip(basic.nodes, values, strict=True)}]],
-        "color": "cmr.emergency",
-        "color_offset": offset,
-        "comparison_sample": {
-            "strategy": STRATEGIES[strategy],
-            "group": str(recipe.group),
-            "combiners": list(recipe.combiners),
-            "draw": recipe.draw,
-            "raw_partitions": len(entries),
-            **level_statistics(values, counts, modulus, offset),
-            "multiplicity": multiplicity,
-            "pre_power": basic.q,
-            "twist": list(basic.Q),
-            "concentration": recipe.concentration,
-            "isometry_offsets": list(recipe.isometry_offsets),
-        },
-    }
-    return IndexedValues(table.labels, domain.project(table.indices, size, sampling)), values, counts, spec
+    return basic, (values, modulus), {"raw_partitions": len(entries), "multiplicity": multiplicity}
 
 
 def _pre_polynomial(Q):

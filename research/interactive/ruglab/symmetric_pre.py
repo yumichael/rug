@@ -19,6 +19,7 @@ from .operations import PACKED_LOOKUP_MIN_ENTRIES, lookup_step, pack_lookup_colu
 from .sampler_comparison import (
     STRATEGIES,
     bounded_cache,
+    function_strategies,
     group_levels,
     level_statistics,
 )
@@ -35,8 +36,12 @@ PRE_MODULUS_STRATEGIES = {
 }
 TILE_SHAPES = ("any", "square", "diamond")
 DIAMOND_COMBINERS = frozenset(("xor", "absdiff"))
+OPERAND_FUNCTION_STRATEGIES = function_strategies("operand_function", "Uniform operand functions")
 SYMMETRIC_STRATEGIES = {
-    key: label for key, label in STRATEGIES.items() if key.startswith(("equality_", "order_")) or key == "cell_mass"
+    **{
+        key: label for key, label in STRATEGIES.items() if key.startswith(("equality_", "order_")) or key == "cell_mass"
+    },
+    **OPERAND_FUNCTION_STRATEGIES,
 }
 MAX_CELLS = 224_000_000
 MAX_SIGNATURE_BYTES = 96 << 20
@@ -500,11 +505,137 @@ def _tile_combiner_pool(recipe, size, modulus):
     return recipe.combiners, recipe.tile_shape
 
 
+def _operand_word_sampler(size, center, family, modulus):
+    positions = _reflection_indices(size, center)
+    shift = _orbit_half_shift(positions)
+    if family == "integer_valued":
+
+        def draw_residues(rng):
+            return np.fromiter((rng.randrange(modulus) for _ in shift), dtype=np.int64, count=len(shift))
+
+        draw_word = draw_residues
+    else:
+        bits, generators = coefficient_space(size, center, modulus)
+        matrix = np.asarray(generators, dtype=np.int64)
+
+        def draw_coefficients(rng):
+            coordinates = np.array([rng.randrange(1 << width) for width in bits], dtype=np.int64)
+            return coordinates @ matrix % modulus
+
+        draw_word = draw_coefficients
+
+    def draw(rng):
+        while True:
+            word = draw_word(rng)
+            if np.any(word != word[shift]):
+                return word[positions]
+
+    return draw
+
+
+def _split_periods(shift_y, shift_x, y, x, combiner):
+    # Each bit is visible in at least one opposite coordinate if that coordinate
+    # supplies a 1 for AND or a 0 for OR. The other combiners distinguish
+    # operands given at least two distinct opposite codes.
+    if combiner == "and":
+        mask_y, mask_x = np.bitwise_or.reduce(x), np.bitwise_or.reduce(y)
+    elif combiner == "or":
+        mask_y, mask_x = ~np.bitwise_and.reduce(x), ~np.bitwise_and.reduce(y)
+    else:
+        return True
+    return bool(np.any(shift_y & mask_y) and np.any(shift_x & mask_x))
+
+
+def _is_diamond(y, x, half, shift_y, shift_x, combiner):
+    if combiner == "xor":
+        mask = shift_y[0]
+        return bool(mask and np.all(shift_y == mask) and np.all(shift_x == mask))
+    if combiner == "absdiff":
+        sums_y = y[:half] + y[half:]
+        sums_x = x[:half] + x[half:]
+        return bool(np.all(sums_y == sums_y[0]) and np.all(sums_x == sums_y[0]))
+    return False
+
+
+def _residue_diamond_draw(size, center, modulus, combiners, rng):
+    centers = CENTERS if center == SPLIT_CENTER else (center,)
+    positions = tuple(_reflection_indices(size, axis) for axis in centers)
+    shifts = tuple(_orbit_half_shift(axis) for axis in positions)
+    fixed = tuple(np.flatnonzero(shift == np.arange(len(shift))) for shift in shifts)
+    pairs = tuple(np.flatnonzero(np.arange(len(shift)) < shift) for shift in shifts)
+    has_fixed = any(len(axis) for axis in fixed)
+    # Each diamond determines one action. Give each action the same proposal
+    # mass and retain it in proportion to the number of eligible orbit words.
+    choices = [(name, modulus - 1 if name == "xor" else 2 * modulus - 1) for name in combiners]
+    pair_count = sum(map(len, pairs))
+    maximum = (modulus - has_fixed) ** pair_count
+    for _ in range(4096):
+        name = pick(rng, choices)
+        if name == "xor":
+            action = rng.randrange(1, modulus)
+            lower, width = 0, modulus
+        else:
+            action = rng.randrange(2 * modulus - 1)
+            if has_fixed and action % 2:
+                continue
+            lower = max(0, action - modulus + 1)
+            width = min(modulus - 1, action) - lower + 1
+            if rng.randrange(maximum) >= width**pair_count:
+                continue
+        words = []
+        for axis, shift, fixed_indices, first in zip(positions, shifts, fixed, pairs, strict=True):
+            word = np.empty(len(shift), dtype=np.int64)
+            values = np.fromiter((lower + rng.randrange(width) for _ in first), dtype=np.int64, count=len(first))
+            word[first] = values
+            word[shift[first]] = values ^ action if name == "xor" else action - values
+            word[fixed_indices] = action // 2
+            if np.all(word[first] == word[shift[first]]):
+                break
+            words.append(word[axis])
+        else:
+            return name, None, words[0], words[-1]
+    raise symmetric_limit("No proposal qualified in 4,096 diamond operand-function draws at these settings.")
+
+
+def _uniform_operand_draw(recipe, size, modulus, rng):
+    combiners, tile_shape = _tile_combiner_pool(recipe, size, modulus)
+    if (
+        tile_shape == "square"
+        and recipe.center == "-1/2"
+        and recipe.polynomial_family == "integer_coefficients"
+        and modulus in (size, 2 * size)
+    ):
+        combiners = tuple(c for c in combiners if c != "xor")
+        if not combiners:
+            raise symmetric_empty("No selected combiner gives a square at this coefficient precision.")
+    if tile_shape == "diamond" and recipe.polynomial_family == "integer_valued":
+        return _residue_diamond_draw(size, recipe.center, modulus, combiners, rng)
+    split = recipe.center == SPLIT_CENTER
+    y_draw = _operand_word_sampler(size, "0" if split else recipe.center, recipe.polynomial_family, modulus)
+    x_draw = _operand_word_sampler(size, "-1/2", recipe.polynomial_family, modulus) if split else y_draw
+    half = size // 2
+    # Reject whole proposals so conditioning also weights each combiner by its
+    # probability of keeping the requested periods and shape.
+    for _ in range(4096):
+        combiner = rng.choice(combiners)
+        y = y_draw(rng)
+        x = x_draw(rng) if split else y
+        shift_y, shift_x = y[:half] ^ y[half:], x[:half] ^ x[half:]
+        if split and not _split_periods(shift_y, shift_x, y, x, combiner):
+            continue
+        if tile_shape == "any" or _is_diamond(y, x, half, shift_y, shift_x, combiner) == (tile_shape == "diamond"):
+            return combiner, None, y, x
+    raise symmetric_limit("No proposal qualified in 4,096 operand-function draws at these settings.")
+
+
 def symmetric_pre_sample(recipe, size):
     if recipe.pre_modulus_strategy not in PRE_MODULUS_STRATEGIES or recipe.tile_shape not in TILE_SHAPES:
         raise symmetric_unsupported("Choose a known pre-modulus strategy and fundamental tile shape.")
     minimum = minimum_pre_modulus(size, recipe.center, recipe.polynomial_family)
+    operand_functions = recipe.strategy in OPERAND_FUNCTION_STRATEGIES
     if recipe.pre_modulus_strategy == "polynomial_minimum":
+        if operand_functions:
+            raise symmetric_unsupported("Uniform operand functions require a fixed pre-modulus.")
         from .symmetric_dependent import dependent_draw
 
         return dependent_draw(recipe, size)
@@ -512,9 +643,14 @@ def symmetric_pre_sample(recipe, size):
     modulus = base << recipe.extra_pre_bits
     if modulus < minimum:
         raise symmetric_empty(f"Evaluation modulus {modulus} is below the family minimum {minimum}.")
-    combiners, tile_shape = _tile_combiner_pool(recipe, size, modulus)
     if modulus > 1 << 32:
         raise symmetric_limit("The fixed-modulus sampler supports up to 32 pre bits.")
+    if operand_functions:
+        draw_key = _draw_key(recipe, size, modulus)
+        rng = Random(f"symmetric-operand-function:{draw_key}")
+        operands = _uniform_operand_draw(recipe, size, modulus, rng)
+        return _sample_from_operands(recipe, size, modulus, base, draw_key, *operands)
+    combiners, tile_shape = _tile_combiner_pool(recipe, size, modulus)
     if recipe.center == "-1/2" and recipe.polynomial_family == "integer_coefficients" and modulus in (size, 2 * size):
         if tile_shape == "square":
             combiners = tuple(c for c in combiners if c != "xor")
@@ -672,7 +808,7 @@ def _symmetric_levels(recipe, counts, draw_key):
         return generator.permutation(k), k
     if recipe.strategy.endswith("_iid"):
         return generator.choice(modulus, k, replace=False), modulus
-    if recipe.strategy == "cell_mass":
+    if recipe.strategy.endswith("cell_mass"):
         order = generator.permutation(k)
         weights = counts[order]
         levels = np.empty(k, dtype=np.int64)
@@ -749,7 +885,7 @@ def _sample_from_operands(
             "base_K": base,
             "pre_modulus_strategy": recipe.pre_modulus_strategy,
             "tile_shape": recipe.tile_shape,
-            "raw_partitions": count,
+            **({"raw_partitions": count} if count is not None else {}),
             **level_statistics(levels, counts, color_modulus, offset),
         },
     }
