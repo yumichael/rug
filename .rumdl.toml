@@ -19,6 +19,11 @@ disable = [
 exclude = ["archives/**", "**/_vendor/**"]
 respect-gitignore = true
 
+[per-file-ignores]
+"notes/**" = [
+    "MD036", # Allow emphasized lines to substitute for headings in notes.
+]
+
 # These structural repairs need a human decision even in an explicit --fix run.
 unfixable = [
     "MD001", # Changing heading levels can change the intended hierarchy.
