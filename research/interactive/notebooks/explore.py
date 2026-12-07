@@ -246,7 +246,7 @@ display(saved_pre_power_view)
 #
 # Captions report the minimum and maximum circular gap between distinct outputs, divided by ideal equal spacing. A gap ratio of 1 means equal spacing. The heaviest of 16 equal-width color-circle bins measures pixel-weighted concentration; perfect balance would be 6.25%. Gap ratios are invariant under color rotation. Bin occupancy describes the displayed values after rotation, not ranks. Captions show the color offset instead of a zero percentage; the numerical polynomial outputs are unchanged. Additional sampling keeps the base colors; its caption statistics still describe the whole base field.
 #
-# Both galleries support power-of-two sides 8 through 4096. Exact count construction can be expensive at the largest sides, especially for head bases; the tables are cached and reused across draws. Both checkerboard-opposite and doubled checkerboard-opposite are supported. They use the same sampled scalar polynomial and interpolation modulus, with their respective coordinate maps. Other samplings show an unavailable panel. The initial M-selection is Minimum period, the precision returned by the interpolation; no search for better spacing is added.
+# Exact count construction can be expensive at the largest sides, especially for head bases; the tables are cached and reused across draws. Both checkerboard-opposite and doubled checkerboard-opposite are supported. They use the same sampled scalar polynomial and interpolation modulus, with their respective coordinate maps. At side 4, pre-power 2 has full-period head orders, and the tail is constant. At side 2, this even-power family is constant in both layouts. Other samplings show an unavailable panel. The initial M-selection is Minimum period, the precision returned by the interpolation; no search for better spacing is added.
 #
 
 # %%
@@ -346,6 +346,8 @@ display(head_family_view)
 #
 # **Uniform pre-functions** draws a power and a checked combiner uniformly, then draws a shared pre-function uniformly for that power. Tail uses its canonical raw partition. The four level variants share the same raw draw and differ in how they place colors.
 #
+# At side 4, all strategies support the Pre 2 group. Its even operand supplies the period. The tail is constant at side 4, and the entire family is constant at side 2.
+#
 # The complete isometric tail strategies use a finite valuation reduction across all erased powers and twists. The separate precision-window strategy uses the canonical tail pre-power and its full twist set. The [comparison report](../../theory/2026-11-15-sampler-comparison/report.md) defines the class spaces, weighting, and work limits.
 #
 # Strategy names distinguish raw equality classes from nonmerging circular orders and the minimum-modulus polynomial order union, which permits mergers. The isometric equality union spans every post-modulus; the isometric order union combines all nonmerging orders with an exact finite enumeration of coarser ones. The separate window strategy restricts post-precision to offsets above the first period-preserving bit. Enumeration exceeding the work limits shows an unavailable panel, never a smaller implicit sample space. Random color rotations are independent and reproducible. Synthetic levels are finite-precision lookup colors; the general-polynomial strategy retains the existing interpolation spacing. Use Catalogue M-selection to preserve each strategy's scale. Both checkerboard opposite and doubled checkerboard opposite use the same sampled scalar values and color rotation; select either or both in Sampling.
@@ -412,6 +414,8 @@ display(comparison_view)
 #
 # **Uniform pre-functions** first draws a checked combiner uniformly, then draws uniformly from its finite pre-function space. Product combiners include the additional precision row. All four level variants share the same raw draw.
 #
+# The smallest full-period tile has side 4. At side 2 the operand reflection exchanges the two coordinate residues, which forces a constant tile.
+#
 # **Strategy** chooses the class distribution and color spacing. The raw equality modes give each distinct partition equal weight. The nonmerging order modes weight a partition with $k$ groups by $(k-1)!$, then choose a uniform circular order. IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing use the same rules as the checkerboard comparison. The optional polynomial modes allow mergers that preserve both axis periods. With MULT or CLMUL checked, the all-precision modes can produce any symmetric merger on the unordered pairs, including highly irregular patterns. Minimum M uses the existing antipodal-component spacing. Isometric equalities use the identity polynomial at the selected modulus. **Residue partitions / uniform circular orders** gives those same partitions factorial weights and assigns freely permuted levels.
 #
 # Odd-odd samples the original coordinates $(2x+1,2y+1)$ with $(1,1)$ at the center. The gallery uses `cmr.emergency` and an independent uniform color rotation. Choose **Catalogue** to keep the sampled levels. The [odd-odd report](../../theory/2026-11-21-odd-odd-samplers/report.md) gives the exact supports, proofs, and work limits. Saved specifications evaluate and export with the chosen colors.
@@ -447,6 +451,8 @@ display(odd_odd_view)
 # Choose **0** or $-1/2$ for a shared pre-polynomial, or **Split (vertical 0, horizontal -1/2)** for independent polynomials with those axis centers. Both polynomial families allow arbitrary degree and coefficients. The class strategies draw from the deduplicated union over the selected **Combiners (pooled)** and the eligible polynomial descriptions and moduli.
 #
 # **Uniform operand functions** uses either fixed pre-modulus strategy. It draws uniformly among symmetric operand functions with least period $N$, using modular polynomial coordinates for integer coefficients and reflection-orbit values for integer-valued polynomials. It draws a checked combiner uniformly and conditions the proposal on the resulting axis periods and requested tile shape. All four level variants share the same raw draw. Low acceptance can reach the proposal limit.
+#
+# Choose center **0** at side 2. Reflection about $-1/2$ exchanges the two coordinate residues, so any axis with that center has period 1.
 #
 # **Pre-modulus strategy** sets the base modulus to the family minimum, the requested side $N$, or the first modulus where the chosen polynomial attains both least axis periods $N$. The polynomial-dependent strategy finds that base jointly for a split pair and its combiner. **Extra pre bits** multiplies the base by a power of two. Set the offsets shown in this control with `SYMMETRIC_PRE_EXTRA_BITS`. All three strategies require exact axis periods at the resulting modulus. **Fundamental tile shape** filters the full raw pattern. Diamonds also repeat under the diagonal half-shift.
 #

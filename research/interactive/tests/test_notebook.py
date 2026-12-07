@@ -442,7 +442,7 @@ def test_odd_odd_gallery_handles_small_size_after_exception_reload(monkeypatch):
 
     monkeypatch.setattr(sampler_comparison, "ComparisonUnavailable", ReloadedComparisonUnavailable)
     # The sampler must raise the current exception even if its module was loaded earlier.
-    with pytest.raises(ReloadedComparisonUnavailable, match="at least 8"):
+    with pytest.raises(ReloadedComparisonUnavailable, match="forcing period 1"):
         odd_odd.odd_odd_sample(catalogue.recipes()[0], 2)
 
     sizes["8"].value = False
@@ -450,8 +450,11 @@ def test_odd_odd_gallery_handles_small_size_after_exception_reload(monkeypatch):
     assert not specs
     assert bytes(view.children[1].value).startswith(b"\x89PNG")
     assert "1 unavailable" in view.children[0].children[-2].children[-1].value
-    sizes["8"].value = True
+    sizes["4"].value = True
     sizes["2"].value = False
+    assert studio.periods(studio.evaluate(next(iter(specs.values()))), certified_torus=True) == (4, 4)
+    sizes["8"].value = True
+    sizes["4"].value = False
     assert specs == initial
 
 

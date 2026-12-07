@@ -62,6 +62,19 @@ def test_domain_dependent_head_tail_choices(size):
         assert not any(Basic(size, power, (), 'or').pre[::2])
 
 
+@pytest.mark.parametrize("sampling", ("checkerboard_opposite", "doubled_checkerboard_opposite"))
+def test_side_four_head_order_uses_the_varying_even_branch(sampling):
+    recipe = OrderClassRecipe("head", 0, 0)
+    field = sample_field(recipe, 4, sampling, centered=True)
+    result = evaluate(field.spec)
+    assert np.array_equal(field.values.expand(), result.values)
+    assert periods(result, certified_torus=True) == (4, 4)
+    with pytest.raises(PeriodTargetError, match="tail is constant at side 4"):
+        sample_field(OrderClassRecipe("tail", 0, 0), 4, sampling)
+    with pytest.raises(PeriodTargetError, match="constant at side 2"):
+        sample_field(recipe, 2, sampling)
+
+
 def test_seed_reproducibility_and_actual_spacing_statistics():
     recipe = OrderClassRecipe("tail", 123, 5)
     base, values, spec = order_sample(recipe, 64)

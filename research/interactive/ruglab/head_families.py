@@ -96,8 +96,8 @@ class HeadFamilyCase:
 
 def head_family_cases(size=64, seed=0, twists=((), (1,), (3, -2, 1)), proposals=tuple(PROPOSALS)):
     """Finite representative bases grouped under universal family definitions."""
-    if size < 8 or size > 4096 or size & (size - 1):
-        raise ValueError("Choose a power-of-two side from 8 to 4096")
+    if size < 4 or size > 4096 or size & (size - 1):
+        raise ValueError("Choose a power-of-two side from 4 to 4096")
     if not proposals or set(proposals) - PROPOSALS.keys():
         raise ValueError("Choose at least one known head-family proposal")
     bases = [(q, tuple(Q), c) for q in head_powers(size) for Q in twists for c in ORDER_COMBINERS]

@@ -359,8 +359,8 @@ def order_class_catalogue(family="tail", *, seed=0, draws=64, size=64, twists=((
     """Uniform whole-tail or conditional-head order draws, fastest by draw."""
     if family not in ("tail", "head") or draws < 1:
         raise ValueError("Choose head or tail and a positive number of draws")
-    if size not in FIELD_SIZES or size < 8:
-        raise ValueError("Order galleries support power-of-two sides from 8 to 4096")
+    if size not in FIELD_SIZES:
+        raise ValueError("Order galleries require power-of-two sides from 2 to 4096")
     if family == "tail":
         return RecipeCatalogue({"draw": tuple(range(draws))}, lambda draw: OrderClassRecipe("tail", seed, draw))
     return RecipeCatalogue(
@@ -376,8 +376,10 @@ def order_class_catalogue(family="tail", *, seed=0, draws=64, size=64, twists=((
 
 def head_family_catalogue(*, size=64, seed=0, draws=32, twists=((), (1,), (3, -2, 1)), proposals=None):
     """Compare alternative head partitions, balancing the configured bases."""
-    if size not in FIELD_SIZES or size < 8:
-        raise CatalogueUnavailable("Head-family proposals require a power-of-two side from 8 to 4096.")
+    if size not in FIELD_SIZES:
+        raise CatalogueUnavailable("Head-family proposals require a power-of-two side from 2 to 4096.")
+    if not head_powers(size):
+        raise CatalogueUnavailable("There are no period-preserving head pre-powers at side 2.")
     if draws < 1:
         raise ValueError("Supply a positive number of examples per candidate family")
     kwargs = {} if proposals is None else {"proposals": tuple(proposals)}

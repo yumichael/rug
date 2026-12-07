@@ -128,8 +128,8 @@ def _check_spacing_variants(catalogue, sampling, size, prefix, **parameters):
     assert operands == [operands[0]] * 4
 
 
-def test_direct_checkerboard_and_odd_spacing_variants_bypass_union_work_limits():
-    size = 64
+@pytest.mark.parametrize("size", (4, 64))
+def test_direct_checkerboard_and_odd_spacing_variants_bypass_union_work_limits(size):
     for group in power_groups(size):
         _check_spacing_variants(
             sampler_comparison_catalogue(size=size, max_bases=1),
@@ -142,20 +142,24 @@ def test_direct_checkerboard_and_odd_spacing_variants_bypass_union_work_limits()
 
 
 @pytest.mark.parametrize(
-    ("center", "family", "shape", "extra"),
+    ("size", "center", "family", "shape", "extra"),
     [
-        ("0", "integer_coefficients", "square", 0),
-        ("-1/2", "integer_coefficients", "diamond", 1),
-        ("split", "integer_coefficients", "any", 2),
-        ("-1/2", "integer_valued", "diamond", 1),
-        ("split", "integer_valued", "diamond", 1),
+        (2, "0", "integer_coefficients", "square", 0),
+        (2, "0", "integer_coefficients", "diamond", 1),
+        (2, "0", "integer_valued", "square", 1),
+        (2, "0", "integer_valued", "diamond", 0),
+        (64, "0", "integer_coefficients", "square", 0),
+        (64, "-1/2", "integer_coefficients", "diamond", 1),
+        (64, "split", "integer_coefficients", "any", 2),
+        (64, "-1/2", "integer_valued", "diamond", 1),
+        (64, "split", "integer_valued", "diamond", 1),
     ],
 )
-def test_operand_spacing_variants_bypass_union_work_limits(center, family, shape, extra):
+def test_operand_spacing_variants_bypass_union_work_limits(size, center, family, shape, extra):
     _check_spacing_variants(
         symmetric_pre_catalogue(max_cells=1),
         "full",
-        64,
+        size,
         "operand_function",
         center=center,
         polynomial_family=family,

@@ -291,10 +291,12 @@ def coarsening_draw(period, recipe, rng):
 
 def odd_odd_sample(recipe, size):
     """Return the compact field, exact native lookup specification, and zero fraction."""
-    if size < 8:
+    if size == 2:
         raise sampler_comparison.ComparisonUnavailable(
-            "Odd-odd class sampling requires a displayed side of at least 8."
+            "Odd-odd reflection exchanges the two residues at side 2, forcing period 1."
         )
+    if size < 4 or size & (size - 1):
+        raise sampler_comparison.ComparisonUnavailable("Odd-odd class sampling requires a dyadic side of at least 4.")
     period = size // 2
     scope = ",".join(recipe.combiners)
     strategy = recipe.strategy

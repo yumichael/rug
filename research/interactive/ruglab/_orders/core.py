@@ -106,14 +106,14 @@ class Basic:
 
     @cached_property
     def nodes_edges(self):
-        odd = sorted(set(self.pre[1::2]))
-        even = sorted(set(self.pre[::2]))
+        half = self.N // 2
+        odd = {(self.pre[x], self.pre[(x + half) % self.N]) for x in range(1, self.N, 2)}
+        even = {(self.pre[x], self.pre[(x + half) % self.N]) for x in range(0, self.N, 2)}
         edges = set()
-        for o in odd:
-            partner = o ^ (self.K // 2)
-            for e in even:
+        for o, shifted_o in odd:
+            for e, shifted_e in even:
                 z = combine(self.combiner, o, e)
-                t = combine(self.combiner, partner, e)
+                t = combine(self.combiner, shifted_o, shifted_e)
                 edges.add((min(z, t), max(z, t)))
         nodes = tuple(sorted({v for edge in edges for v in edge}))
         index = {v: i for i, v in enumerate(nodes)}

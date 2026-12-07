@@ -88,13 +88,19 @@ class PowerGroup:
 
 
 def power_groups(size):
-    if size < 8 or size > 4096 or size & (size - 1):
-        raise ComparisonUnavailable("Comparison requires a power-of-two side from 8 to 4096.")
+    if size < 2 or size > 4096 or size & (size - 1):
+        raise ComparisonUnavailable("Comparison requires a power-of-two side from 2 to 4096.")
+    if size == 2:
+        raise ComparisonUnavailable("The opposite checkerboard is constant at side 2 with this even-power family.")
     depths = {}
     for q in head_powers(size):
         d = q - (q & -q).bit_length() - 1
         depths.setdefault(d, []).append(q)
-    return (*(PowerGroup(tuple(qs)) for _, qs in sorted(depths.items())), PowerGroup((tail_power(size),), True))
+    groups = tuple(PowerGroup(tuple(qs)) for _, qs in sorted(depths.items()))
+    if size == 4:
+        # The odd branch is constant. Only head powers have a varying even branch.
+        return groups
+    return (*groups, PowerGroup((tail_power(size),), True))
 
 
 def canonical_partition(indices):
@@ -159,13 +165,15 @@ class PairDomain:
         return field
 
     def minimum_bits(self, values):
-        differences = values - values[self.half_period_rows]
+        differences = values - values[self.half_period_indices]
         return 1 + int(nu(np.bitwise_or.reduce(differences, axis=None)))
 
     @cached_property
-    def half_period_rows(self):
+    def half_period_indices(self):
         size = 2 * len(self.odd_index)
-        return self.odd_index[((self.odd + size // 2) % size) // 2]
+        rows = self.odd_index[((self.odd + size // 2) % size) // 2]
+        cols = self.even_index[((self.even + size // 2) % size) // 2]
+        return rows[:, None], cols
 
     @cached_property
     def cell_counts(self):
@@ -262,9 +270,9 @@ def component_model(basic):
     return _model(tuple(map(len, components))), nodes
 
 
-def _component_profile(entry, half_rows):
+def _component_profile(entry, half_period_indices):
     labels = entry.partition.ravel()
-    partners = entry.partition[half_rows].ravel()
+    partners = entry.partition[half_period_indices].ravel()
     parent = np.arange(entry.groups, dtype=entry.partition.dtype)
     # Repeatedly hook the larger root to the smaller root of each edge and
     # compress paths until the connected-component labels stop changing.
@@ -282,11 +290,11 @@ def _component_profile(entry, half_rows):
 @lru_cache(maxsize=8)
 def _profiles(size, group, max_bases, combiners):
     entries, _ = base_pool(size, group, max_bases, combiners=combiners)
-    half_rows = _pair_domain(size, group.powers).half_period_rows
+    half_period_indices = _pair_domain(size, group.powers).half_period_indices
     unique = {}
     profiles = []
     for entry in entries:
-        profile = _component_profile(entry, half_rows)
+        profile = _component_profile(entry, half_period_indices)
         profiles.append(unique.setdefault(profile, profile))
     return tuple(profiles)
 

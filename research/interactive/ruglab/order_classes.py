@@ -110,8 +110,12 @@ def _indices(size, power, twist, combiner):
 
 
 def order_sample(recipe, size):
-    if size < 8 or size > 4096 or size & (size - 1):
-        raise OrderSampleUnavailable("Order sampling requires a power-of-two side from 8 to 4096.")
+    if size < 2 or size > 4096 or size & (size - 1):
+        raise OrderSampleUnavailable("Order sampling requires a power-of-two side from 2 to 4096.")
+    if size == 2:
+        raise OrderSampleUnavailable("The opposite checkerboard is constant at side 2 with this even-power family.")
+    if size == 4 and recipe.family == "tail":
+        raise OrderSampleUnavailable("The opposite-checkerboard tail is constant at side 4. Use a head pre-power.")
     if recipe.proposal and size != recipe.proposal_size:
         raise OrderSampleUnavailable(
             "Rebuild the family catalogue for the selected Field size to refresh its classifications."

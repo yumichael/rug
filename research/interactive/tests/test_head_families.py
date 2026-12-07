@@ -223,8 +223,7 @@ def test_or_depth_product_covers_each_head_base_in_depth_order(size):
     assert head_family_cases(size, twists=((),))[0].proposal == "or_depth"
 
 
-@pytest.mark.parametrize("unsupported", [2, 4])
-def test_unsupported_domain_is_unavailable_and_supported_selection_recovers(unsupported):
+def test_unsupported_domain_is_unavailable_and_supported_selection_recovers():
     import ipywidgets as widgets
 
     view, specs = recipe_gallery(
@@ -247,7 +246,7 @@ def test_unsupported_domain_is_unavailable_and_supported_selection_recovers(unsu
         return next(w for w in controls if isinstance(w, widgets.Checkbox) and w.description == label)
 
     checkbox("16").value = False
-    checkbox(str(unsupported)).value = True
+    checkbox("2").value = True
     assert not specs
     assert any("unavailable" in w.value for w in controls if isinstance(w, widgets.HTML))
     assert not any("Update failed" in w.value for w in controls if isinstance(w, widgets.HTML))
@@ -258,5 +257,8 @@ def test_unsupported_domain_is_unavailable_and_supported_selection_recovers(unsu
     checkbox("16").value = True
     assert specs
     assert {s["order_sample"]["family_proposal"]["side"] for s in specs.values()} == {16}
-    checkbox(str(unsupported)).value = False
+    checkbox("2").value = False
     assert specs
+    checkbox("16").value = False
+    checkbox("4").value = True
+    assert {s["order_sample"]["family_proposal"]["side"] for s in specs.values()} == {4}

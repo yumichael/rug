@@ -62,26 +62,29 @@ def test_subset_unions_deduplicate_partitions_and_isometric_orders():
 
 @pytest.mark.parametrize("sampling", ("checkerboard_opposite", "doubled_checkerboard_opposite"))
 @pytest.mark.parametrize("strategy", tuple(STRATEGIES))
-@pytest.mark.parametrize("group", power_groups(8))
+@pytest.mark.parametrize(
+    "size,group", [(4, group) for group in power_groups(4)] + [(8, group) for group in power_groups(8)]
+)
 @pytest.mark.parametrize("combiners", [("or", "xor", "add", "absdiff"), ("xor", "add")])
-def test_lookup_roundtrips_with_full_period_and_reproducible_rotation(strategy, group, sampling, combiners):
+def test_lookup_roundtrips_with_full_period_and_reproducible_rotation(size, strategy, group, sampling, combiners):
     recipe = ComparisonRecipe(group, strategy, 1, 17, combiners=combiners)
-    field = sample_field(recipe, 8, sampling, centered=True)
+    field = sample_field(recipe, size, sampling, centered=True)
     result = evaluate(field.spec)
     assert np.array_equal(result.values, field.values.expand())
-    assert periods(result, certified_torus=True) == (8, 8)
+    assert periods(result, certified_torus=True) == (size, size)
     assert field.spec["combine"] in combiners
     assert field.spec["comparison_sample"]["combiners"] == list(combiners)
     assert 0 <= field.spec["color_offset"] < 1
-    assert sample_field(recipe, 8, sampling, centered=True).spec == field.spec
+    assert sample_field(recipe, size, sampling, centered=True).spec == field.spec
 
     if sampling == "doubled_checkerboard_opposite":
         from ruglab.sampling import coordinates
 
-        opposite = sample_field(recipe, 8, "checkerboard_opposite", centered=True)
-        x, y = coordinates((8, 8), sampling, (-4, -4))
-        cols = np.asarray(((x - y - 1) // 2 + 4) % 8, dtype=np.intp)
-        rows = np.asarray(((x + y + 1) // 2 + 3) % 8, dtype=np.intp)
+        opposite = sample_field(recipe, size, "checkerboard_opposite", centered=True)
+        half = size // 2
+        x, y = coordinates((size, size), sampling, (-half, -half))
+        cols = np.asarray(((x - y - 1) // 2 + half) % size, dtype=np.intp)
+        rows = np.asarray(((x + y + 1) // 2 + half - 1) % size, dtype=np.intp)
         assert np.array_equal(field.values.expand(), opposite.values.expand()[rows, cols])
         assert np.array_equal(
             np.unique(field.values.expand(), return_counts=True)[1],
