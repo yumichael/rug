@@ -715,10 +715,12 @@ def test_value_colors_depend_on_residue_and_modulus_not_other_groups():
 
 
 @pytest.mark.parametrize("valuation", range(9))
-def test_xor_valuation_catalogue_retains_precision_exponent_class_and_period(valuation):
+@pytest.mark.parametrize("post_sampling", ["polynomial", "monomial"])
+def test_xor_valuation_catalogue_retains_precision_exponent_class_and_period(valuation, post_sampling):
     from ruglab.exploration import PostRecipe, xor_valuation_catalogue
 
-    recipe = xor_valuation_catalogue(draws=2, seed=7, valuations=(valuation,)).recipes()[1]
+    catalogue = xor_valuation_catalogue(draws=2, seed=7, valuations=(valuation,))
+    recipe = catalogue.build(valuation=valuation, draw=1, post_sampling=post_sampling)
     assert isinstance(recipe, PostRecipe)
     coefficients, modulus = recipe.polynomial(16)
     assert modulus == 32 << valuation
@@ -728,6 +730,29 @@ def test_xor_valuation_catalogue_retains_precision_exponent_class_and_period(val
     assert field.spec["combine"] == "xor"
     assert field.spec["M"] == modulus
     assert periods(evaluate(field.spec), certified_torus=True) == (16, 16)
+
+
+@pytest.mark.parametrize("domain", [8, 32, 128])
+@pytest.mark.parametrize("valuation", range(6))
+def test_xor_monomial_cycle_visits_each_anchored_class_once(domain, valuation):
+    from ruglab.post_polynomials import draw_post_polynomial
+
+    modulus = domain << valuation
+    inputs = range(1, domain, 2)
+
+    def signature(power, multiplier):
+        return tuple(multiplier * (pow(z, power, modulus) - 1) % modulus for z in inputs)
+
+    # Exhaust the full odd-part cycle and all effective odd multipliers before deduplicating.
+    expected = {
+        signature(odd_part << valuation, multiplier)
+        for odd_part in range(1, domain // 4, 2)
+        for multiplier in range(1, domain // (4 if valuation else 2), 2)
+    }
+    draws = [draw_post_polynomial(domain, "monomial", valuation, 7, draw)[0] for draw in range(len(expected) + 1)]
+    assert all(coefficients[0] == -coefficients[-1] and not any(coefficients[1:-1]) for coefficients in draws)
+    assert {signature(len(coefficients) - 1, coefficients[-1]) for coefficients in draws[:-1]} == expected
+    assert draws[0] == draws[-1]
 
 
 @pytest.mark.parametrize(

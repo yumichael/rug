@@ -181,7 +181,7 @@ def post_polynomial_catalogue(draws=24, seed=0):
 
 
 def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
-    """Same-valuation polynomial shift-class draws for identity-pre XOR."""
+    """Same-valuation polynomial and monomial shift-class draws for identity-pre XOR."""
     if size not in FIELD_SIZES or size < 4:
         raise CatalogueUnavailable("XOR valuation sampling requires a power-of-two side from 4 to 4096.")
     requested = None if valuations is None else tuple(valuations)
@@ -189,10 +189,18 @@ def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
     if draws < 1 or not valuations or any(not isinstance(v, int) or v < 0 for v in valuations):
         raise ValueError("Choose positive draws and nonnegative integer valuations")
     valuations = tuple(sorted(set(valuations)))
+
+    def build(valuation, draw, post_sampling="polynomial"):
+        family = post_sampling
+        if post_sampling == "polynomial":
+            family = "odd sum" if valuation == 0 else "even sum"
+        return PostRecipe("xor", family, valuation, seed, draw)
+
     return RecipeCatalogue(
-        {"valuation": valuations, "draw": tuple(range(draws))},
-        lambda valuation, draw: PostRecipe("xor", "odd sum" if valuation == 0 else "even sum", valuation, seed, draw),
+        {"valuation": valuations, "post_sampling": ("polynomial", "monomial"), "draw": tuple(range(draws))},
+        build,
         for_size=lambda side: xor_valuation_catalogue(size=side, draws=draws, seed=seed, valuations=requested),
+        default_parameters={"post_sampling": ("polynomial",)},
     )
 
 
@@ -392,7 +400,7 @@ def recipe_description(recipe, size):
     if isinstance(recipe, PrePowerStudyRecipe):
         return f"Pre {recipe.pre_power} · twist {recipe.twist_index} · post {recipe.post_index}"
     coefficients, modulus = recipe.polynomial(size)
-    if recipe.family in ("odd power", "even power"):
+    if recipe.family in ("odd power", "even power", "monomial"):
         return f"{recipe.family} · p={len(coefficients) - 1} · a={coefficients[-1]}"
     valuation = (modulus // max(8, 2 * size)).bit_length() - 1
     return f"{recipe.family} · v={valuation} · degree {len(coefficients) - 1}"

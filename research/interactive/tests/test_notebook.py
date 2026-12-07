@@ -999,6 +999,35 @@ def test_xor_valuation_gallery_pages_one_class_at_a_time():
         ]
         assert list(specs.values()) == expected
 
+    with patch.object(pager, "display"):
+        DisplayFormatter().format(view)
+    more = next(control for control in view.children[0].children if isinstance(control, widgets.Accordion))
+    assert more.get_title(0) == "More parameter filters"
+    row = next(row for row in more.children[0].children if row.children[0].value == "Post sampling")
+    polynomial, monomial = row.children[1:]
+    assert (polynomial.description, polynomial.value) == ("polynomial", True)
+    assert (monomial.description, monomial.value) == ("monomial", False)
+
+    monomial.value = True
+    assert page.max == 6
+    for valuation in range(3):
+        page.value = 2 * valuation + 2
+        expected = [
+            sample_field(
+                catalogue.build(valuation=valuation, draw=draw, post_sampling="monomial"),
+                16,
+                "checkerboard_opposite",
+                centered=True,
+            ).spec
+            for draw in range(3)
+        ]
+        assert list(specs.values()) == expected
+
+    last_page = list(specs.values())
+    polynomial.value = False
+    assert page.max == 3
+    assert list(specs.values()) == last_page
+
 
 def test_group_wrap_control_reflows_without_changing_the_page_or_recipes():
     view, specs = recipe_gallery(

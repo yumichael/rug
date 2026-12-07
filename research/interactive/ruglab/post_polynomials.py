@@ -97,14 +97,21 @@ def _anchored_power(power, multiplier):
 @lru_cache(maxsize=256)
 def draw_post_polynomial(domain, family, valuation, seed, draw):
     """Return anchored coefficients and modulus for one draw within a stratum."""
-    if family in ("odd power", "even power"):
-        even = family == "even power"
-        powers = max(1, domain // (32 if even else 8))
-        multipliers = domain // (8 if even else 4)
+    if family in ("odd power", "even power", "monomial"):
+        if family == "odd power":
+            power_valuation, powers = 0, domain // 8
+        elif family == "even power":
+            power_valuation, powers = 1, max(1, domain // 32)
+        else:
+            power_valuation = valuation
+            # One exponent per odd-affine family: at positive v the odd part
+            # is taken modulo max(1, C / 2^(v+4)).
+            powers = max(1, domain >> (valuation + 5)) if valuation else domain // 8
+        multipliers = domain // (8 if power_valuation else 4)
         index = _cyclic_index(powers * multipliers, seed, family, valuation, draw)
         exponent_index, multiplier_index = divmod(index, multipliers)
-        power = 2 * exponent_index + (2 if even else 1)
-        return _anchored_power(power, 2 * multiplier_index + 1), domain * (power & -power)
+        power = (2 * exponent_index + 1) << power_valuation
+        return _anchored_power(power, 2 * multiplier_index + 1), domain << power_valuation
 
     if family == "even sum tail":
         valuation = max(5, domain.bit_length() - 6)

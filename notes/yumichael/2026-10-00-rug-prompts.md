@@ -518,3 +518,7 @@ There are three galleries to add the new samplings to in `research/interactive/n
 | **Sample symmetric pre-polynomial equality classes** | Uniform operand functions for both integer-coefficient and integer-valued families |
 
 Each new sampler should have four level-assignment variants: IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing.
+
+---
+
+Add to the "Compare XOR post-polynomial valuations" explore notebook gallery an additional option to sample uniformly from monomials with the selected valuation(s), in addition to the existing ability to sample from polynomials. Make this a new dimension under "More parameter filters", with options for polynomial (initially checked) and monomial.
