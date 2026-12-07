@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from itertools import product
 from math import gcd
+from random import Random
 from sys import getsizeof
 
 import numpy as np
@@ -111,6 +112,7 @@ class PostRecipe:
     valuation: int
     seed: int
     draw: int
+    rotate_colors: bool = False
 
     def polynomial(self, size):
         return draw_post_polynomial(max(8, 2 * size), self.family, self.valuation, self.seed, self.draw)
@@ -194,7 +196,7 @@ def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
         family = post_sampling
         if post_sampling == "polynomial":
             family = "odd sum" if valuation == 0 else "even sum"
-        return PostRecipe("xor", family, valuation, seed, draw)
+        return PostRecipe("xor", family, valuation, seed, draw, rotate_colors=True)
 
     return RecipeCatalogue(
         {"valuation": valuations, "post_sampling": ("polynomial", "monomial"), "draw": tuple(range(draws))},
@@ -795,6 +797,10 @@ def _sample_post_field(recipe, size, sampling, m_selection):
         "post": post,
         "color": COMBINER_COLORS[combiner],
     }
+    if recipe.rotate_colors:
+        spec["color_offset"] = Random(
+            f"xor-valuation-rotation:{recipe.seed}:{size}:{recipe.family}:{recipe.valuation}:{recipe.draw}"
+        ).random()
     if sampling.startswith("checkerboard"):
         spec["checkerboard_axis"] = "vertical"
     return _finish_field(base, outputs, counts, spec, repeat, m_selection)

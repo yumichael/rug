@@ -1,3 +1,4 @@
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 
@@ -753,6 +754,30 @@ def test_xor_monomial_cycle_visits_each_anchored_class_once(domain, valuation):
     assert all(coefficients[0] == -coefficients[-1] and not any(coefficients[1:-1]) for coefficients in draws)
     assert {signature(len(coefficients) - 1, coefficients[-1]) for coefficients in draws[:-1]} == expected
     assert draws[0] == draws[-1]
+
+
+@pytest.mark.parametrize("post_sampling", ["polynomial", "monomial"])
+def test_xor_valuation_color_offset_is_seeded_shared_and_exported(post_sampling, tmp_path):
+    from ruglab.exploration import xor_valuation_catalogue
+
+    recipe = xor_valuation_catalogue(seed=9).build(valuation=2, draw=0, post_sampling=post_sampling)
+    sampling = "checkerboard_opposite"
+    field = sample_field(recipe, 16, sampling)
+    spec = field.spec
+    offset = spec["color_offset"]
+    assert 0 <= offset < 1
+    assert sample_field(recipe, 16, sampling).spec["color_offset"] == offset
+    assert sample_field(recipe, 16, "doubled_checkerboard_opposite").spec["color_offset"] == offset
+    assert sample_field(replace(recipe, draw=1), 16, sampling).spec["color_offset"] != offset
+    unrotated = sample_field(replace(recipe, rotate_colors=False), 16, sampling)
+    assert {key: value for key, value in spec.items() if key != "color_offset"} == unrotated.spec
+    assert np.array_equal(field.result.values, unrotated.result.values)
+
+    palette = indexed_value_palette(field.values, spec["color"], spec["M"], offset=offset)
+    path = tmp_path / "phase.png"
+    export(evaluate(spec), path, mode="values")
+    with Image.open(path) as image:
+        assert np.array_equal(palette[field.values.indices][..., :3], np.asarray(image))
 
 
 @pytest.mark.parametrize(

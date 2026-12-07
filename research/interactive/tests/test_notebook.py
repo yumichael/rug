@@ -986,6 +986,7 @@ def test_xor_valuation_gallery_pages_one_class_at_a_time():
             preview_pixels=32,
         )
     assert [len(panels) for _, panels in render.call_args.args[0]] == [2, 1]
+    assert all("offset " in panel.caption for _, panels in render.call_args.args[0] for panel in panels)
     page = view.children[0].children[-2].children[2]
     assert page.max == 3
     for valuation in range(3):

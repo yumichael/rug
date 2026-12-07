@@ -424,9 +424,7 @@ def recipe_gallery(
         name = sampling.replace("_", " ")
         statistics = (
             f"{field.distinct_values:,} values · offset {spec['color_offset']:.3f}"
-            if any(
-                key in spec for key in ("order_sample", "comparison_sample", "odd_odd_sample", "symmetric_pre_sample")
-            )
+            if "color_offset" in spec
             else f"{field.zero_fraction:.1%} zero · {field.distinct_values:,} values"
         )
         modulus_label = f"2^{m}" if spec["M"] & (spec["M"] - 1) == 0 else str(spec["M"])
