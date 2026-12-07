@@ -940,7 +940,7 @@ def _sample_field(
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
         # Every symmetric strategy assigns a distinct level to each raw group.
-        repeat = _repeat_shape(base.indices) or "smaller tile"
+        repeat = "constant" if len(outputs) == 1 else (_repeat_shape(base.indices) or "smaller tile")
         zero_fraction = int(counts[outputs == 0].sum()) / base.indices.size
         return SampledField(IndexedValues(outputs, base.indices), spec, repeat, zero_fraction)
     if isinstance(recipe, OddOddRecipe):
@@ -950,7 +950,7 @@ def _sample_field(
             values, spec, zero_fraction = odd_odd_sample(recipe, size)
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
-        repeat = _repeat_shape(values.indices) or "smaller tile"
+        repeat = "constant" if len(values.labels) == 1 else (_repeat_shape(values.indices) or "smaller tile")
         return SampledField(values, spec, repeat, zero_fraction)
     if isinstance(recipe, ComparisonRecipe):
         if sampling not in ("checkerboard_opposite", "doubled_checkerboard_opposite") or m_selection != "catalogue":
@@ -961,7 +961,8 @@ def _sample_field(
             base, outputs, counts, spec = comparison_sample(recipe, size, sampling)
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
-        return _finish_field(base, outputs, counts, spec, (size, size), m_selection)
+        repeat = "constant" if size == 2 else (size, size)
+        return _finish_field(base, outputs, counts, spec, repeat, m_selection)
     if isinstance(recipe, OrderClassRecipe):
         if sampling not in ("checkerboard_opposite", "doubled_checkerboard_opposite"):
             raise PeriodTargetError(

@@ -291,12 +291,8 @@ def coarsening_draw(period, recipe, rng):
 
 def odd_odd_sample(recipe, size):
     """Return the compact field, exact native lookup specification, and zero fraction."""
-    if size == 2:
-        raise sampler_comparison.ComparisonUnavailable(
-            "Odd-odd reflection exchanges the two residues at side 2, forcing period 1."
-        )
-    if size < 4 or size & (size - 1):
-        raise sampler_comparison.ComparisonUnavailable("Odd-odd class sampling requires a dyadic side of at least 4.")
+    if size < 2 or size & (size - 1):
+        raise sampler_comparison.ComparisonUnavailable("Odd-odd class sampling requires a dyadic side of at least 2.")
     period = size // 2
     scope = ",".join(recipe.combiners)
     strategy = recipe.strategy
@@ -305,7 +301,14 @@ def odd_odd_sample(recipe, size):
     rng = Random(f"odd-odd:{draw_key}")
     offset = Random(f"odd-odd-rotation:{recipe.seed}:{size}:{scope}:{recipe.draw}").random()
     multiplicity = 1
-    if strategy in _COARSENINGS:
+    if size == 2:
+        combiner = rng.choice(recipe.combiners) if direct else recipe.combiners[0]
+        witness = Witness(2, (), combiner)
+        table = witness.tile(period)
+        targets = assignment = np.zeros(1, dtype=np.int64)
+        modulus = 1
+        source_count = None if direct else 1
+    elif strategy in _COARSENINGS:
         witness, table, values, modulus, source_count, multiplicity = coarsening_draw(period, recipe, rng)
         targets, assignment = np.unique(values, return_inverse=True)
         if strategy == "polynomial_equalities":

@@ -429,33 +429,53 @@ def test_odd_odd_gallery_redraws_one_deduplicated_combiner_pool():
     assert specs == initial
 
 
-def test_odd_odd_gallery_handles_small_size_after_exception_reload(monkeypatch):
+def test_odd_odd_sampler_raises_current_exception_after_reload(monkeypatch):
     catalogue = exploration.odd_odd_catalogue(draws=1, strategies=("equality_iid",))
-    view, specs = recipe_gallery(catalogue, field_sizes=(8,), selected_samplings=("odd_odd",), preview_pixels=64)
-    row = next(w for w in _filter_rows(view) if isinstance(w, widgets.HBox) and w.children[0].value == "Field size")
-    sizes = {box.description: box for box in row.children[1:]}
-    initial = specs.copy()
-    assert initial
 
     class ReloadedComparisonUnavailable(ValueError):
         pass
 
     monkeypatch.setattr(sampler_comparison, "ComparisonUnavailable", ReloadedComparisonUnavailable)
     # The sampler must raise the current exception even if its module was loaded earlier.
-    with pytest.raises(ReloadedComparisonUnavailable, match="forcing period 1"):
-        odd_odd.odd_odd_sample(catalogue.recipes()[0], 2)
+    with pytest.raises(ReloadedComparisonUnavailable, match="dyadic side"):
+        odd_odd.odd_odd_sample(catalogue.recipes()[0], 1)
+
+
+@pytest.mark.parametrize(
+    ("catalogue", "sampling", "parameters"),
+    [
+        (
+            exploration.sampler_comparison_catalogue(size=8, draws=1, strategies=("equality_iid",)),
+            "checkerboard_opposite",
+            {},
+        ),
+        (exploration.odd_odd_catalogue(draws=1, strategies=("equality_iid",)), "odd_odd", {}),
+        (
+            exploration.symmetric_pre_catalogue(draws=1, strategies=("equality_iid",)),
+            "full",
+            {"center": ("-1/2",), "polynomial_family": ("integer_coefficients",), "extra_pre_bits": (0,)},
+        ),
+    ],
+)
+def test_gallery_displays_notice_with_constant_side_two_preview(catalogue, sampling, parameters):
+    view, specs = recipe_gallery(
+        catalogue, field_sizes=(8,), selected_samplings=(sampling,), selected_parameters=parameters, preview_pixels=32
+    )
+    controls, preview = view.children
+    row = next(w for w in _filter_rows(view) if isinstance(w, widgets.HBox) and w.children[0].value == "Field size")
+    sizes = {box.description: box for box in row.children[1:]}
+    status = controls.children[-1]
 
     sizes["8"].value = False
     sizes["2"].value = True
-    assert not specs
-    assert bytes(view.children[1].value).startswith(b"\x89PNG")
-    assert "1 unavailable" in view.children[0].children[-2].children[-1].value
-    sizes["4"].value = True
-    sizes["2"].value = False
-    assert studio.periods(studio.evaluate(next(iter(specs.values()))), certified_torus=True) == (4, 4)
+    assert specs and all(spec["n"] == 2 for spec in specs.values())
+    assert studio.periods(studio.evaluate(next(iter(specs.values()))), certified_torus=True) == (1, 1)
+    assert bytes(preview.value).startswith(b"\x89PNG")
+    assert "2&times;2 special case" in status.value
     sizes["8"].value = True
-    sizes["4"].value = False
-    assert specs == initial
+    sizes["2"].value = False
+    assert specs and all(spec["n"] == 8 for spec in specs.values())
+    assert "2&times;2 special case" not in status.value
 
 
 def test_symmetric_pre_gallery_filters_and_recovers_from_unavailable_precision():

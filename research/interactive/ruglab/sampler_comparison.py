@@ -90,8 +90,6 @@ class PowerGroup:
 def power_groups(size):
     if size < 2 or size > 4096 or size & (size - 1):
         raise ComparisonUnavailable("Comparison requires a power-of-two side from 2 to 4096.")
-    if size == 2:
-        raise ComparisonUnavailable("The opposite checkerboard is constant at side 2 with this even-power family.")
     depths = {}
     for q in head_powers(size):
         d = q - (q & -q).bit_length() - 1
@@ -792,7 +790,11 @@ def comparison_sample(recipe, size, sampling="checkerboard_opposite"):
         raise ComparisonUnavailable("This power group is absent at the selected size.")
     domain = _pair_domain(size, recipe.group.powers)
     strategy = recipe.strategy
-    if strategy in PRE_FUNCTION_STRATEGIES:
+    if size == 2:
+        basic = Basic(size, group.powers[0], (), recipe.combiners[0])
+        placement = np.zeros(1, dtype=np.int64), 1
+        partitions = {"raw_partitions": 1, "multiplicity": 1}
+    elif strategy in PRE_FUNCTION_STRATEGIES:
         rng = Random(f"comparison:{recipe.seed}:{size}:{group}:pre_function:{recipe.draw}")
         if group.tail:
             basic = Basic(size, group.powers[0], (), recipe.combiners[0])

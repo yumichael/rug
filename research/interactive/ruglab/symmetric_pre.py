@@ -83,8 +83,8 @@ def minimum_pre_modulus(size, center, family):
     """Smallest dyadic modulus attaining the requested Cartesian axis periods."""
     if size < 2 or size & (size - 1) or center not in CENTER_OPTIONS or family not in FAMILIES:
         raise ValueError("Choose a dyadic side of at least 2 and a known center and polynomial family.")
-    if size == 2 and center != "0":
-        raise symmetric_empty("Reflection about -1/2 rules out least period 2.")
+    if size == 2 and center == SPLIT_CENTER:
+        raise symmetric_empty("At side 2, split-center reflection forces horizontal period 1.")
     if family == "integer_valued" or size == 2:
         return 2
     return size if center == "-1/2" else 2 * size
@@ -645,15 +645,26 @@ def symmetric_pre_sample(recipe, size):
     if recipe.pre_modulus_strategy == "polynomial_minimum":
         if operand_functions:
             raise symmetric_unsupported("Uniform operand functions require a fixed pre-modulus.")
-        from .symmetric_dependent import dependent_draw
+        if size != 2 or recipe.center != "-1/2":
+            from .symmetric_dependent import dependent_draw
 
-        return dependent_draw(recipe, size)
+            return dependent_draw(recipe, size)
     base = size if recipe.pre_modulus_strategy == "tile_side" else minimum
     modulus = base << recipe.extra_pre_bits
     if modulus < minimum:
         raise symmetric_empty(f"Evaluation modulus {modulus} is below the family minimum {minimum}.")
     if modulus > 1 << 32:
         raise symmetric_limit("The fixed-modulus sampler supports up to 32 pre bits.")
+    if size == 2 and recipe.center == "-1/2":
+        if recipe.tile_shape != "any":
+            raise symmetric_empty("Choose Any to display the constant side-2 tile.")
+        draw_key = _draw_key(recipe, size, modulus)
+        rng = Random(f"symmetric-operand-function:{draw_key}")
+        value = rng.randrange(modulus) if operand_functions else 0
+        combiner = rng.choice(recipe.combiners) if operand_functions else recipe.combiners[0]
+        operands = np.full(size, value, dtype=np.int64)
+        count = None if operand_functions else 1
+        return _sample_from_operands(recipe, size, modulus, base, draw_key, combiner, count, operands, operands)
     if operand_functions:
         draw_key = _draw_key(recipe, size, modulus)
         rng = Random(f"symmetric-operand-function:{draw_key}")
@@ -807,8 +818,10 @@ def _half_lookup_keys(width, step, residue, combiner, cell_weight):
 
 
 def _symmetric_levels(recipe, counts, draw_key):
-    rng = Random(f"symmetric-levels:{draw_key}")
     k = len(counts)
+    if k == 1:
+        return np.zeros(1, dtype=np.int64), 1
+    rng = Random(f"symmetric-levels:{draw_key}")
     if k < 4096:
         return group_levels(recipe.strategy, counts, rng, recipe.concentration)
     generator = np.random.Generator(np.random.PCG64(rng.getrandbits(128)))

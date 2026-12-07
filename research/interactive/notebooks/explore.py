@@ -346,7 +346,7 @@ display(head_family_view)
 #
 # **Uniform pre-functions** draws a power and a checked combiner uniformly, then draws a shared pre-function uniformly for that power. Tail uses its canonical raw partition. The four level variants share the same raw draw and differ in how they place colors.
 #
-# At side 4, all strategies support the Pre 2 group. Its even operand supplies the period. The tail is constant at side 4, and the entire family is constant at side 2.
+# At side 4, all strategies support the Pre 2 group. Its even operand supplies the period. At side 2, the gallery shows the constant tail tile as a special case, with least period 1 along both axes.
 #
 # The complete isometric tail strategies use a finite valuation reduction across all erased powers and twists. The separate precision-window strategy uses the canonical tail pre-power and its full twist set. The [comparison report](../../theory/2026-11-15-sampler-comparison/report.md) defines the class spaces, weighting, and work limits.
 #
@@ -414,7 +414,7 @@ display(comparison_view)
 #
 # **Uniform pre-functions** first draws a checked combiner uniformly, then draws uniformly from its finite pre-function space. Product combiners include the additional precision row. All four level variants share the same raw draw.
 #
-# The smallest full-period tile has side 4. At side 2 the operand reflection exchanges the two coordinate residues, which forces a constant tile.
+# The smallest full-period tile has side 4. At side 2, the operand reflection exchanges the two coordinate residues. The gallery shows the resulting constant tile as a special case.
 #
 # **Strategy** chooses the class distribution and color spacing. The raw equality modes give each distinct partition equal weight. The nonmerging order modes weight a partition with $k$ groups by $(k-1)!$, then choose a uniform circular order. IID levels, equal spacing, Dirichlet gaps, and cell-mass spacing use the same rules as the checkerboard comparison. The optional polynomial modes allow mergers that preserve both axis periods. With MULT or CLMUL checked, the all-precision modes can produce any symmetric merger on the unordered pairs, including highly irregular patterns. Minimum M uses the existing antipodal-component spacing. Isometric equalities use the identity polynomial at the selected modulus. **Residue partitions / uniform circular orders** gives those same partitions factorial weights and assigns freely permuted levels.
 #
@@ -452,7 +452,7 @@ display(odd_odd_view)
 #
 # **Uniform operand functions** uses either fixed pre-modulus strategy. It draws uniformly among symmetric operand functions with least period $N$, using modular polynomial coordinates for integer coefficients and reflection-orbit values for integer-valued polynomials. It draws a checked combiner uniformly and conditions the proposal on the resulting axis periods and requested tile shape. All four level variants share the same raw draw. Low acceptance can reach the proposal limit.
 #
-# Choose center **0** at side 2. Reflection about $-1/2$ exchanges the two coordinate residues, so any axis with that center has period 1.
+# At side 2, center **0** can attain both axis periods. The shared $-1/2$ center exchanges the two coordinate residues. With **Any** tile shape, the gallery shows the resulting constant tile as a special case.
 #
 # **Pre-modulus strategy** sets the base modulus to the family minimum, the requested side $N$, or the first modulus where the chosen polynomial attains both least axis periods $N$. The polynomial-dependent strategy finds that base jointly for a split pair and its combiner. **Extra pre bits** multiplies the base by a power of two. Set the offsets shown in this control with `SYMMETRIC_PRE_EXTRA_BITS`. All three strategies require exact axis periods at the resulting modulus. **Fundamental tile shape** filters the full raw pattern. Diamonds also repeat under the diagonal half-shift.
 #

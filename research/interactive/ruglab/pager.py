@@ -259,6 +259,23 @@ def recipe_gallery(
     )
 
     def set_activity(state, detail, elapsed=None):
+        constant_preview = any(
+            spec.get("n") == 2
+            and (
+                "comparison_sample" in spec
+                or "odd_odd_sample" in spec
+                or spec.get("symmetric_pre_sample", {}).get("center") == "-1/2"
+            )
+            for spec in displayed_specs.values()
+        )
+        height = None if constant_preview else "30px"
+        activity_status.layout.height = activity_status.layout.min_height = activity_status.layout.max_height = height
+        notice = (
+            '<div role="note" style="padding:4px 8px;font-size:13px">'
+            '<strong>2&times;2 special case.</strong> The constant preview has least period 1 on each axis.</div>'
+            if constant_preview
+            else ""
+        )
         colors = {
             "busy": ("#fff3cd", "#a66a00", "⏳ Preparing preview…"),
             "ready": ("#e8f5e9", "#176b35", "✓ Preview prepared"),
@@ -278,7 +295,7 @@ def recipe_gallery(
             if state == "busy"
             else ""
         )
-        activity_status.value = (
+        activity_status.value = notice + (
             '<div role="status" aria-live="polite" '
             f'title="{escape(heading + ": " + detail, quote=True)}" '
             f'style="background:{background};color:{accent};border-left:4px solid {accent};'
