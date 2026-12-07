@@ -1094,6 +1094,13 @@ def test_xor_valuation_choices_rebuild_with_field_size_through_tail():
     page.value = 4
     assert {s["M"] for s in specs.values()} == {128 << 3}
     remove_size(64)
+    choose_size(2)
+    assert page.max == 2
+    assert [w.description for w in valuation_row.children[1:]] == ["0", "1"]
+    page.value = 2
+    assert {s["M"] for s in specs.values()} == {16}
+    assert {s["n"] for s in specs.values()} == {2}
+    remove_size(2)
     choose_size(512)
     assert page.max == 7
     remove_size(512)

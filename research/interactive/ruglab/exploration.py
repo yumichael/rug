@@ -118,6 +118,18 @@ class PostRecipe:
         return draw_post_polynomial(max(8, 2 * size), self.family, self.valuation, self.seed, self.draw)
 
 
+@dataclass(frozen=True)
+class XorValuationRecipe(PostRecipe):
+    def polynomial(self, size):
+        if size != 2:
+            return super().polynomial(size)
+        # On odd inputs {1, 3}, each power of valuation v has the same
+        # half-modulus difference at the first precision that distinguishes them.
+        power = 1 << self.valuation
+        modulus = 4 if self.valuation == 0 else 8 << self.valuation
+        return (-1,) + (0,) * (power - 1) + (1,), modulus
+
+
 class CatalogueUnavailable(ValueError):
     """The catalogue has no construction for a requested domain."""
 
@@ -184,8 +196,8 @@ def post_polynomial_catalogue(draws=24, seed=0):
 
 def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
     """Same-valuation polynomial and monomial shift-class draws for identity-pre XOR."""
-    if size not in FIELD_SIZES or size < 4:
-        raise CatalogueUnavailable("XOR valuation sampling requires a power-of-two side from 4 to 4096.")
+    if size not in FIELD_SIZES:
+        raise CatalogueUnavailable("XOR valuation sampling requires a power-of-two side from 2 to 4096.")
     requested = None if valuations is None else tuple(valuations)
     valuations = tuple(range(xor_valuation_tail(2 * size) + 1)) if requested is None else requested
     if draws < 1 or not valuations or any(not isinstance(v, int) or v < 0 for v in valuations):
@@ -196,7 +208,7 @@ def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
         family = post_sampling
         if post_sampling == "polynomial":
             family = "odd sum" if valuation == 0 else "even sum"
-        return PostRecipe("xor", family, valuation, seed, draw, rotate_colors=True)
+        return XorValuationRecipe("xor", family, valuation, seed, draw, rotate_colors=True)
 
     return RecipeCatalogue(
         {"valuation": valuations, "post_sampling": ("polynomial", "monomial"), "draw": tuple(range(draws))},
@@ -404,7 +416,9 @@ def recipe_description(recipe, size):
     coefficients, modulus = recipe.polynomial(size)
     if recipe.family in ("odd power", "even power", "monomial"):
         return f"{recipe.family} · p={len(coefficients) - 1} · a={coefficients[-1]}"
-    valuation = (modulus // max(8, 2 * size)).bit_length() - 1
+    valuation = (
+        recipe.valuation if isinstance(recipe, XorValuationRecipe) else (modulus // max(8, 2 * size)).bit_length() - 1
+    )
     return f"{recipe.family} · v={valuation} · degree {len(coefficients) - 1}"
 
 

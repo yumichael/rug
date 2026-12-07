@@ -27,8 +27,8 @@ POST_STRATA = (
 
 def xor_valuation_tail(domain):
     """First shared normalized same-valuation family; domain is C, not side N."""
-    if domain < 8 or domain & (domain - 1):
-        raise ValueError("Choose a power-of-two coordinate domain of at least 8")
+    if domain < 4 or domain & (domain - 1):
+        raise ValueError("Choose a power-of-two coordinate domain of at least 4")
     return max(1, domain.bit_length() - 5)
 
 

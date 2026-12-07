@@ -757,6 +757,33 @@ def test_xor_monomial_cycle_visits_each_anchored_class_once(domain, valuation):
 
 
 @pytest.mark.parametrize("post_sampling", ["polynomial", "monomial"])
+@pytest.mark.parametrize("valuation,modulus", [(0, 4), (1, 16), (3, 64)])
+def test_xor_valuation_catalogue_side_two(post_sampling, valuation, modulus):
+    from ruglab.exploration import xor_valuation_catalogue
+
+    catalogue = xor_valuation_catalogue(size=2, draws=2, valuations=(valuation,))
+    first = catalogue.build(valuation=valuation, draw=0, post_sampling=post_sampling)
+    second = catalogue.build(valuation=valuation, draw=1, post_sampling=post_sampling)
+    assert first.polynomial(2) == second.polynomial(2)
+    for sampling, expected_periods in (
+        ("checkerboard_opposite", (1, 2)),
+        ("doubled_checkerboard_opposite", (1, 1)),
+        ("even_odd", (2, 2)),
+        ("odd_even", (2, 2)),
+    ):
+        field = sample_field(first, 2, sampling, centered=True)
+        assert field.spec["M"] == modulus
+        assert np.array_equal(field.result.values, evaluate(field.spec).values)
+        assert periods(field.result, certified_torus=True) == expected_periods
+        if expected_periods == (2, 2):
+            assert set(field.result.values.flat) == {0, modulus // 2}
+            assert sample_field(first, 2, sampling, m_selection="minimum_period").spec["M"] == modulus
+        else:
+            with pytest.raises(PeriodTargetError, match="No M gives 2x2 axis periods"):
+                sample_field(first, 2, sampling, m_selection="minimum_period")
+
+
+@pytest.mark.parametrize("post_sampling", ["polynomial", "monomial"])
 def test_xor_valuation_color_offset_is_seeded_shared_and_exported(post_sampling, tmp_path):
     from ruglab.exploration import xor_valuation_catalogue
 
@@ -782,7 +809,7 @@ def test_xor_valuation_color_offset_is_seeded_shared_and_exported(post_sampling,
 
 @pytest.mark.parametrize(
     "side, tail",
-    [(4, 1), (8, 1), (16, 1), (32, 2), (64, 3), (128, 4), (256, 5), (512, 6), (1024, 7), (2048, 8), (4096, 9)],
+    [(2, 1), (4, 1), (8, 1), (16, 1), (32, 2), (64, 3), (128, 4), (256, 5), (512, 6), (1024, 7), (2048, 8), (4096, 9)],
 )
 def test_xor_valuation_catalogue_defaults_end_at_shared_tail(side, tail):
     from ruglab.exploration import xor_valuation_catalogue
