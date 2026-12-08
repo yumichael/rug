@@ -19,11 +19,6 @@ disable = [
 exclude = ["archives/**", "**/_vendor/**"]
 respect-gitignore = true
 
-[per-file-ignores]
-"notes/**" = [
-    "MD036", # Allow emphasized lines to substitute for headings in notes.
-]
-
 # These structural repairs need a human decision even in an explicit --fix run.
 unfixable = [
     "MD001", # Changing heading levels can change the intended hierarchy.
@@ -33,6 +28,11 @@ unfixable = [
     "MD056", # Equalizing table columns can discard or reinterpret cell content.
     "MD069", # Removing repeated list markers can remove an intended nesting level.
     "MD070", # Repairing nested fences requires identifying the intended nesting.
+]
+
+[per-file-ignores]
+"notes/**" = [
+    "MD036", # Allow emphasized lines to substitute for headings in notes.
 ]
 
 # Use ATX (#) headings.
