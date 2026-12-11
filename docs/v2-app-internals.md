@@ -47,14 +47,18 @@ The two slot arrays can be empty. Local histories, counters, and UI state use se
 
 Each complete rug has the following fields:
 
-- `constructionVersion`: version of the construction, rounding and pattern placement rules.
+- `constructionVersion`: version of the rug construction geometry, supported dimensions, and construction size resolution rules.
 - `masterSeed`: the 128-bit master seed used to initialize component seeds, or null when unavailable.
 - `construction`: all construction settings.
 - `components`: an object keyed by the 14 stable granular component IDs.
 
 The construction record contains `field` with a shape ID and base dimension in cells, `mainBorder` with an enabled flag and intended width ratio, and `innerGuard` and `outerGuard` with enabled flags, intended width ratios, construction IDs (`single`, `double`, `triple`), and triple-specific `widerBand` and `mirrorBands` fields. The outer guard also has `mirrorInnerGuard`.
 
-Store intended ratios as reduced positive rational pairs of bounded integers (numerator and denominator). A versioned geometry resolver derives actual and hypothetical dimensions according to the [construction rules](v2-app.md#rug-construction), with fixed rounding and tie-breaking. Do not serialize the derived dimensions as independent settings.
+Store intended ratios as reduced positive rational pairs of bounded integers (numerator and denominator), restricted to powers of two. Resolve actual and hypothetical construction dimensions according to the [construction rules](v2-app.md#rug-construction). Do not serialize derived dimensions as independent settings.
+
+For an interior rectangle of width and height `W` and `H`, let `D` be the greatest power of two dividing both. A frame of width `w` is fillable exactly when `w` divides both `W` and `H`. For a guard of total width `G`, the widest band has width `G` for Single and `G/2` for Double or Triple. The guard is fillable exactly when that widest width divides both interior dimensions: each preceding narrower band adds a multiple of the widest width to the dimensions. Thus its upper width bound is `D` for Single and `2D` for Double or Triple.
+
+With the main border width `B` dividing both field dimensions, an enabled inner guard must also have `2G` divisible by `B` when the main border is enabled. This gives the additional lower bound `B/2`. A mirrored guard's shared width must satisfy the constraints of both guards; since the widest band divides `2G`, the outer guard condition with the main border enabled further requires the widest band width to divide `2B`. Intersect these bounds with the construction minima. Resolve intended widths by clamping to the resulting power-of-two ranges.
 
 Use the following component IDs. These are also the IDs used in RNG paths and local history metadata. The history's display prefixes remain those in the app spec.
 
@@ -73,19 +77,19 @@ A component consists of `patternStyle` and `colorStyle`. The pattern record cont
 - `samplerVersions`: a map from each pattern family ID to its sampler version, covering inactive families as well.
 - `patternFamily`: currently selected pattern family ID.
 - `patternFamilySettings`: a map keyed by pattern family ID, with `patternOrientation`, `combiners`, and `prePowerGroups` fields as applicable.
-- `tileSize`: a tagged union of absolute or relative sizing. Store `mode: "absolute"` with the width and height in cells when locked; store `mode: "relative"` with the intended ratios of the tile width and height to the component's reference dimensions when unlocked.
-- `stretchMultipliers`: the intended positive integer multipliers relative to the native stretch, stored as an object with `horizontal` and `vertical` fields.
+- `tileSize`: a tagged union with `mode: "absolute"` and `sideLength` (a power-of-two cell count) when locked, or `mode: "relative"` and `ratio` (an intended reduced positive rational pair representing a power of two) when unlocked.
+- `stretchMultipliers`: horizontal and vertical integer multipliers, stored as an object with `horizontal` and `vertical` fields.
 - `symmetryCenter`: intended center ID (`corner`, `tile-center`, `horizontal-edge-center`, `vertical-edge-center`).
-- `placementVersion`: version of the sampling-to-display coordinate mapping, stretch and centering conventions.
+- `placementVersion`: version of the sampling-to-display coordinate mapping, stretch, and centering conventions.
 - `patternRealizationOverrides`: an array of override records associated with their mathematical draw descriptors, defined below.
 
-Use family IDs `checkerboard-xor-even`, `checkerboard-xor-odd`, `checkerboard-even-pre-powers`, and `odd-odd-even-pre-powers`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `diagonal`. Use combiner IDs `and`, `or`, `xor`, `add`, `absdiff`, `mul`, and `clmul`. Serialize a combiner set in lexicographic order, without duplicates. Store the checkerboard even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
+Use family IDs `checkerboard-xor-even`, `checkerboard-xor-odd`, `checkerboard-even-pre-powers`, and `odd-odd-even-pre-powers`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `diagonal` where applicable. Use combiner IDs `and`, `or`, `xor`, `add`, `absdiff`, `mul`, and `clmul`. Serialize a combiner set in lexicographic order, without duplicates. Store the checkerboard even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
 
-The geometry resolver calculates the actual tile size, underlying mathematical domain, and effective stretch from the intended settings and component dimensions. The placement resolver maps that domain to display coordinates using the selected orientation. Convert between absolute tile dimensions and relative ratios using the component's reference dimensions when changing the sizing mode.
+Resolve a relative tile side by multiplying the intended ratio by the component's resolved reference dimension and clamping to the supported power-of-two tile side range. Convert between the actual side length and the ratio when changing sizing modes. The sampler contract derives the mathematical domain from the actual tile size.
 
 For the checkerboard even pre-powers family, the versioned sampler contract maps the underlying mathematical domain to the checkerboard-opposite reference side N and its available group IDs, including small-domain extensions. Resolve the effective selection and fallback indicator from `prePowerGroups` according to the [pattern style rules](v2-app.md#pattern-style); neither is an independently serialized setting.
 
-The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map containing the complete settings for all four. Use named channel ranges rather than positional arrays for color-space-specific ranges. For example, RGB has red, green and blue ranges, gamma, saturation and color levels; HSV has saturation and value ranges and color levels; HSL uses lightness in place of value; OKLCH has chroma and lightness ranges and color levels. Represent each range as an object with `min` and `max`. The renderer's versioned control schema specifies the exact supported settings, allowed values and quantization.
+The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The renderer's versioned control schema defines the exact allowed values and quantization.
 
 ### Mathematical draw descriptor and overrides
 
@@ -105,7 +109,7 @@ The `patternFamily` and `samplerVersion` identify the versioned sampler contract
 
 Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
 
-Use a fixed family-specific reference coordinate system for sampling and equality-class indexing. The placement contract maps the realization to each supported orientation. The sampler and placement contracts define the conversion between the mathematical domain and tile size for each orientation, including small-domain extensions.
+Use a fixed family-specific reference coordinate system for sampling and equality-class indexing. The sampler contract defines the mathematical domain for the requested tile size, including small-domain extensions. The placement contract maps the realization to display coordinates for each supported orientation.
 
 Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and optional `channelPhases`, `channelAssignment`, and `channelMappings` fields. For example, an override of the first channel's phase could be stored as:
 
@@ -146,7 +150,7 @@ To represent a compatible legacy pattern, encode its mathematical channel mappin
 
 Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered component seed derived from `masterSeed` need not match a lost independently rerolled seed. Separate structural validation of a record from eligibility to sample its current pattern style.
 
-Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
+Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Normalize overrides by omitting identity channel assignments, phase or mapping arrays containing only null, and individual phase overrides equal to their seed-derived phases. Remove records with no remaining override fields. Retain intended settings even when temporarily unavailable. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
 
 Implement [workspace imports](v2-app.md#workspace-state-export) using the built-in registry and normalized rug equality. Assign fresh user slot IDs to admitted slots when importing rugs. For workspace replacement, preserve unique user slot IDs and maintain a mapping of incoming IDs to resulting IDs, including slots converted from retired built-ins or deduplicated against existing slots. Resolve `selectedSlotId` through this mapping. Slot ID remapping never changes component seeds or overrides.
 
@@ -158,7 +162,9 @@ Use the same logical rug and slot records for autosave. Keep UI preferences, gen
 
 Generation actions have a stable local action ID, sequence number, optional whole-rug ID and snapshot, and an array of pattern entries. Each entry stores its prefix and counter, represented granular component IDs, complete component snapshot, and resolved draw descriptor, tile size, and stretch at generation time. Store enough source geometry to restore relative settings and produce historical previews. Store per-prefix counters and the whole-rug counter in metadata independent of history entries.
 
-Edit history records before and after working snapshots and relevant UI state for rug edits, and slot-list changes for workspace edits. Do not keep references to mutable objects. Internally deduplicate immutable snapshots or mappings if useful, while ensuring that any surviving history entry retains all its dependencies. Commit a completed editing action and its associated workspace and history changes atomically. The portable file is a self-contained export, independent of the database's deduplication strategy.
+For rug edits, store the slot ID, complete before and after working configurations, and relevant UI state, independently of the saved configuration. For workspace edits, use action-specific records: renames store slot IDs and names, reorders store the slot ID and before and after positions relative to stable neighboring slot IDs, and imports and deletions store affected slot IDs, records, and positions. Update the retained record whenever history navigation removes a slot, so its inverse operation restores the latest saved and working configurations. Preserve unrelated slots when restoring positions. Retain absent slot records while reachable by edit history. Do not reuse slot IDs or keep references to mutable objects.
+
+Internally deduplicate immutable snapshots or mappings if useful, while ensuring that any surviving history entry retains all its dependencies. Commit workspace and associated history changes atomically. The portable file is a self-contained export, independent of the database's deduplication strategy.
 
 ## Deterministic RNG
 
@@ -225,7 +231,7 @@ Implement the sampler targets specified in [Pattern style](v2-app.md#pattern-sty
 
 For equality samplers, use the canonical tail partition as the tail witness for checkerboard draws, and use a canonical spatial partition representation for deduplication across the requested scope. A reference level-assignment algorithm visits canonical class IDs in increasing order, drawing 53-bit numerators and rejecting previously used ones. Canonical class IDs must depend on the spatial partition, not raw combiner labels or enumeration order. The sampler contract must specify their deterministic order or a provably equivalent implicit indexing.
 
-Use the sampled equality-class levels directly. For each family, add the resolved phase modulo one, keeping arithmetic exact where applicable before converting to a rendered channel value.
+Use the sampled equality-class levels directly. For each family, add the resolved phase modulo one using ordinary floating-point arithmetic. Numerical differences may be lost to rounding or color conversion.
 
 For large domains, an explicit set of used numerators and the full class table may be too expensive. The reference algorithm is a distributional and reproducibility specification, not a claim of practical performance at every requested size. Research a compact exact indexing and level-assignment algorithm before freezing the sampler versions. A different draw algorithm or canonical class ordering requires its own version. In particular, replacing the distinct uniform levels with independent hashes of raw labels is not equivalent to this sampler.
 
@@ -238,6 +244,8 @@ Before freezing the version 1 contracts, establish JavaScript tests against fixe
 - Equivalent effective inputs have byte-identical canonical descriptor encodings, including across all orientations at the same mathematical domain.
 - Independent stream outputs are invariant under evaluation order, parallel execution, and the presence of overrides. Verify that channel stream derivation uses only the component's pattern seed, and that equality-class levels are assigned directly from the level stream.
 - Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels.
-- Versioned sampler fixtures verify the requested class probabilities, equality signatures, tile sizes, and symmetry, including small-domain extensions. Geometry fixtures cover odd and even stretch multipliers.
+- Versioned sampler fixtures verify the requested class probabilities, equality signatures, tile sizes, and symmetry, including small-domain extensions. Geometry fixtures cover odd and even stretch multipliers, frame fillability, mirror constraints, and restoration of intended size ratios after clamping.
+- Workspace history navigation preserves later saves and unrelated slots, including when an imported or deleted slot is removed and restored. Verify multi-slot deletions and repeated undo/redo.
+- Concurrent tabs cannot silently overwrite newer workspace state with stale snapshots. Closing or reloading the app during an editing gesture or before the coalescing timeout leaves the autosaved workspace and edit history consistent.
 
 The sampler algorithms and representation variants for the largest domains and the small-domain extensions still need mathematical and computational validation. This proposal fixes the boundary between storage, deterministic randomness and sampling so that those algorithms can be developed and versioned independently.
