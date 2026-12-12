@@ -22,6 +22,7 @@
 - [ ] How to make the default tile size the next power-of-two up from the long side for field?
 - [ ] Next float down only for RGB.
 - [ ] Turn off combiner selection for checkerboard opposite tail.
+- [ ] Two stages for saved rugs, workspace and bundle.
 - [x] ...
 - [ ] Small tile size math.
   - Don't forget to link back research in the spec.
