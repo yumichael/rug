@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Run the pinned rumdl installation for working-tree and indexed Markdown.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -90,14 +91,16 @@ async function main() {
 
   const staged = new Set(names(git('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR')).filter(markdown));
   const ignored = new Set(names(git('ls-files', '--cached', '--ignored', '--exclude-standard', '-z')));
-  const documents = new Map([['.', '']]);
+  const documents = new Map();
+  const targets = new Set(['./']);
   for (const entry of names(git('ls-files', '--stage', '-z'))) {
     const tab = entry.indexOf('\t');
     const path = entry.slice(tab + 1);
     const regular = ['100644', '100755'].includes(entry.slice(0, 6));
-    documents.set(path, regular && markdown(path) ? git('show', `:${path}`) : '');
+    if (regular && markdown(path)) documents.set(path, git('show', `:${path}`));
+    else targets.add(path);
     for (let parent = posix.dirname(path); parent !== '.'; parent = posix.dirname(parent)) {
-      if (!documents.has(parent)) documents.set(parent, '');
+      targets.add(`${parent}/`);
     }
   }
   const active = new Set([...documents.keys()].filter((path) =>
@@ -113,10 +116,22 @@ async function main() {
     if (source.includes('\0')) throw new Error(`Indexed Markdown contains a NUL byte: ${path}`);
     payload.push(Buffer.from(`${path}\0${source}\0`));
   }
-  const result = run([
-    'check', '--config', join(root, '.rumdl.toml'), '--stdin-batch', '--stdin-batch-closed-world',
-    '--no-exclude', '--respect-gitignore=false', '--no-cache', '--deny-config-warnings', '--output-format', 'json',
-  ], { input: Buffer.concat(payload), stdio: ['pipe', 'pipe', 'inherit'], encoding: 'utf8' });
+  for (const target of targets) {
+    if (target.includes('\0')) throw new Error(`Indexed path contains a NUL byte: ${target}`);
+  }
+  const temp = await mkdtemp(join(tmpdir(), 'rug-rumdl-targets-'));
+  let result;
+  try {
+    const targetsFile = join(temp, 'targets');
+    await writeFile(targetsFile, [...targets].map((path) => `${path}\0`).join(''));
+    result = run([
+      'check', '--config', join(root, '.rumdl.toml'), '--stdin-batch', '--stdin-batch-closed-world',
+      '--stdin-batch-targets', targetsFile,
+      '--no-exclude', '--respect-gitignore=false', '--no-cache', '--deny-config-warnings', '--output-format', 'json',
+    ], { input: Buffer.concat(payload), stdio: ['pipe', 'pipe', 'inherit'], encoding: 'utf8' });
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
   if (![0, 1].includes(result.status)) {
     process.stderr.write(result.stdout ?? '');
     process.exitCode = 1;

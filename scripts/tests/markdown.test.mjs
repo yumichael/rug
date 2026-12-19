@@ -38,6 +38,12 @@ test('the real staged runner checks indexed math and ignores unchanged math', ()
     const links = run({ 'README.md': '# Test\n\n[Missing](missing.md)\n' }, []);
     assert.equal(links.status, 1, links.stderr);
     assert.match(links.stderr, /MD057/);
+    const nonMarkdown = run({
+      'README.md': '# Test\n\n[Script](scripts/app.js) and [Docs](docs/).\n',
+      'scripts/app.js': 'export const value = 1;\n',
+      'docs/page.md': '# Page\n',
+    }, ['README.md']);
+    assert.equal(nonMarkdown.status, 0, nonMarkdown.stderr);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
