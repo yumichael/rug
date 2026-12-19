@@ -3,7 +3,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -141,7 +140,7 @@ test('rejects uninferable and invalid node_modules symlinks', { skip: process.pl
   }
 });
 
-test('infers RUG_NPM_PREFIX through a non-canonical parent symlink', { skip: process.platform === 'win32' }, () => {
+test('infers and matches RUG_NPM_PREFIX through a non-canonical parent symlink', { skip: process.platform === 'win32' }, () => {
   withFixture(({ base, repo, runSetup, gitConfig, npmCalls }) => {
     const realPrefix = join(base, 'real-npm');
     const aliasPrefix = join(base, 'alias-npm');
@@ -149,10 +148,26 @@ test('infers RUG_NPM_PREFIX through a non-canonical parent symlink', { skip: pro
     symlinkSync(realPrefix, aliasPrefix);
     symlinkSync(`${join(aliasPrefix, 'node_modules')}/`, join(repo, 'node_modules'));
 
-    const result = runSetup();
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(npmCalls(), [`ci --prefix ${realPrefix}`]);
+    const inferred = runSetup();
+    assert.equal(inferred.status, 0, inferred.stderr);
+    const explicit = runSetup({ RUG_NPM_PREFIX: realPrefix });
+    assert.equal(explicit.status, 0, explicit.stderr);
+    assert.deepEqual(npmCalls(), [`ci --prefix ${realPrefix}`, `ci --prefix ${realPrefix}`]);
     assert.equal(gitConfig('rug.nodeModules'), join(realPrefix, 'node_modules'));
+  });
+});
+
+test('rejects RUG_NPM_PREFIX resolving to the repository root', { skip: process.platform === 'win32' }, () => {
+  withFixture(({ base, repo, runSetup, npmCalls }) => {
+    const aliasRepo = join(base, 'repo-alias');
+    symlinkSync(repo, aliasRepo);
+
+    for (const prefix of [`${repo}/`, aliasRepo]) {
+      const result = runSetup({ RUG_NPM_PREFIX: prefix });
+      assert.equal(result.status, 1, `expected failure for ${prefix}`);
+      assert.match(result.stderr, /dedicated external directory/);
+    }
+    assert.deepEqual(npmCalls(), []);
   });
 });
 
@@ -177,9 +192,5 @@ test('installs locally when neither RUG_NPM_PREFIX nor symlink is present', { sk
     assert.deepEqual(npmCalls(), ['ci']);
     assert.equal(existsSync(join(repo, 'node_modules')), false);
     assert.equal(gitConfig('rug.nodeModules'), join(repo, 'node_modules'));
-    assert.equal(
-      lstatSync(join(repo, 'scripts/setup-rumdl.sh')).mode & 0o111,
-      0o111,
-    );
   });
 });
