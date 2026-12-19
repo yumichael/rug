@@ -14,7 +14,7 @@ The shared [Markdown math compatibility guide](https://github.com/yumichael/mark
 
 ## Development
 
-Install Node.js 22.12 or newer with npm, then run:
+Install Node.js 26 LTS with npm (Node.js 22.12 or newer is supported), then run:
 
 ```sh
 sh setup-dev.sh
@@ -55,7 +55,7 @@ Install the research tools separately when working on Python patterns or noteboo
 sh research/interactive/setup.sh
 ```
 
-This optional setup requires uv, installs Python 3.15.2 and the locked research dependencies, and registers the notebook kernel. General HTML/JS app development requires only the app setup above. Research setup uses a local `research/interactive/.venv` by default; external Python environments are opt-in through `UV_PROJECT_ENVIRONMENT`, as described in the [workbench setup](research/interactive/README.md#setup-and-launch).
+This optional setup requires uv, installs Python 3.15.3 and the locked research dependencies, and registers the notebook kernel. General HTML/JS app development requires only the app setup above. Research setup uses a local `research/interactive/.venv` by default; external Python environments are opt-in through `UV_PROJECT_ENVIRONMENT`, as described in the [workbench setup](research/interactive/README.md#setup-and-launch).
 
 Use the [optional VS Code research workspace](research/interactive/README.md#vs-code) for notebook editing and Python format on save.
 

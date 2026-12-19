@@ -1,6 +1,6 @@
 # Interactive rug research
 
-Open `notebooks/explore.ipynb` with the **Rug research (Python 3.15)** kernel to start experimenting. Open `notebooks/reference.ipynb` for the worked examples and page controls. The versioned sources are [explore.py](notebooks/explore.py) and [reference.py](notebooks/reference.py), and their local `.ipynb` partners retain outputs and are ignored. Numerical and display logic lives in [ruglab](ruglab/).
+Open `notebooks/explore.ipynb` with the **Rug research** kernel to start experimenting. Open `notebooks/reference.ipynb` for the worked examples and page controls. The versioned sources are [explore.py](notebooks/explore.py) and [reference.py](notebooks/reference.py), and their local `.ipynb` partners retain outputs and are ignored. Numerical and display logic lives in [ruglab](ruglab/).
 
 Write mathematical Markdown reports according to the [Markdown math compatibility guide](https://github.com/yumichael/markdown-math/blob/main/GUIDE.md) and the repository’s [Markdown validation workflow](../../README.md#markdown).
 
@@ -33,7 +33,7 @@ The Python pin is in [.python-version](.python-version). Use a current uv releas
 
 1. Run `sh setup.sh` and synchronize the notebook pair you want to open using the commands above.
 1. Open [rug-research.code-workspace](rug-research.code-workspace) using **File → Open Workspace from File** and install its recommended extensions. The workspace opens the repository root with research-specific settings.
-1. If the status bar shows a different interpreter in a Python file, run **Python: Select Interpreter** and choose `research/interactive/.venv/bin/python`. In the notebook, select the **Rug research (Python 3.15)** kernel.
+1. If the status bar shows a different interpreter in a Python file, run **Python: Select Interpreter** and choose `research/interactive/.venv/bin/python`. In the notebook, select the **Rug research** kernel.
 1. Save the notebook and review its synced `.py` source before staging it. After editing a notebook's `.py` source directly, synchronize the pair before reopening it.
 
 The workspace uses the locked Ruff from the research environment for both Python and notebook format on save. The notebook is formatted before Jupytext Sync updates the tracked Python source. The editor, pre-commit hook, and CI use the same [Ruff configuration](../../ruff.toml). If the Basedpyright extension is installed, the workspace also uses the shared [type-check configuration](../../.vscode/basedpyright.json).

@@ -32,6 +32,18 @@ def test_setup_environment_is_opt_in(tmp_path, external):
     subprocess.run(["sh", str(script)], env=env, check=True)
     calls = [line.split("\t") for line in (tmp_path / "calls.tsv").read_text().splitlines()]
     assert calls[0][2:] == ["sync", "--locked"]
-    assert calls[1][2:6] == ["run", "--no-sync", "python", "-m"]
+    assert calls[1][2:] == [
+        "run",
+        "--no-sync",
+        "python",
+        "-m",
+        "ipykernel",
+        "install",
+        "--user",
+        "--name",
+        "rug-research",
+        "--display-name",
+        "Rug research",
+    ]
     assert all(call[:2] == [env.get("UV_PROJECT_ENVIRONMENT", "unset"), "unset"] for call in calls)
     assert not (tmp_path / ".venv").is_symlink()

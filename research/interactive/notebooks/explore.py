@@ -7,9 +7,9 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.6
 #   kernelspec:
-#     display_name: rug-research (3.15.2)
+#     display_name: Rug research
 #     language: python
-#     name: python3
+#     name: rug-research
 # ---
 
 # %%
