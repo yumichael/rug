@@ -171,6 +171,27 @@ test('rejects RUG_NPM_PREFIX resolving to the repository root', { skip: process.
   });
 });
 
+test('rejects an explicit RUG_NPM_PREFIX whose node_modules is a symlink', { skip: process.platform === 'win32' }, () => {
+  for (const withRepoLink of [false, true]) {
+    withFixture(({ base, repo, runSetup, npmCalls }) => {
+      const prefix = join(base, 'external-npm');
+      const real = join(base, 'real-modules');
+      mkdirSync(prefix, { recursive: true });
+      mkdirSync(real, { recursive: true });
+      symlinkSync(real, join(prefix, 'node_modules'));
+      if (withRepoLink) {
+        symlinkSync(join(prefix, 'node_modules'), join(repo, 'node_modules'));
+      }
+
+      const result = runSetup({ RUG_NPM_PREFIX: prefix });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /external node_modules is a symbolic link/);
+      assert.deepEqual(npmCalls(), []);
+      assert.equal(existsSync(join(prefix, 'package.json')), false);
+    });
+  }
+});
+
 test('rejects an explicit RUG_NPM_PREFIX that differs from the existing symlink', { skip: process.platform === 'win32' }, () => {
   withFixture(({ base, repo, runSetup, npmCalls }) => {
     const first = join(base, 'first');

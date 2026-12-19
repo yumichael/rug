@@ -46,10 +46,14 @@ if [ -n "$prefix" ]; then
     exit 1
   fi
   modules="$resolved_prefix/node_modules"
+  if [ -L "$modules" ]; then
+    echo 'Error: external node_modules is a symbolic link. Review that link before changing it.' >&2
+    exit 1
+  fi
   if [ -n "${RUG_NPM_PREFIX:-}" ] && [ -L node_modules ]; then
     existing_target=$(readlink node_modules)
     existing_prefix=$(infer_prefix) || existing_prefix=
-    if [ "$existing_target" != "$modules" ] && { [ "$existing_prefix" != "$resolved_prefix" ] || [ -L "$modules" ]; }; then
+    if [ "$existing_target" != "$modules" ] && [ "$existing_prefix" != "$resolved_prefix" ]; then
       echo 'Error: node_modules points to a different installation. Review that link before changing it.' >&2
       exit 1
     fi
