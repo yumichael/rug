@@ -30,7 +30,7 @@ For a cloud-synced checkout, install npm dependencies in a dedicated directory o
 RUG_NPM_PREFIX="$HOME/.local/share/rug/npm" ./setup-dev.sh
 ```
 
-Setup copies the package manifests to that prefix, installs there, and creates an ignored `node_modules` symbolic link for editor integration. Set `RUG_NPM_PREFIX` to the same prefix whenever rerunning setup. An existing local `node_modules` directory or a link to another installation requires you to move it aside before switching; setup preserves it. Without this variable, a fresh checkout installs locally. CI installs locally with `npm ci`.
+Setup copies the package manifests to that prefix, installs there, and creates an ignored `node_modules` symbolic link for editor integration. Subsequent runs reuse that prefix from the existing `node_modules` link; pass `RUG_NPM_PREFIX` when creating the link. An existing local `node_modules` directory or a link to another installation requires you to move it aside before switching; setup preserves it. Without this variable, a fresh checkout installs locally. CI installs locally with `npm ci`.
 
 ### Markdown
 
