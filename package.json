@@ -8,7 +8,7 @@
   },
   "devDependencies": {
     "markdown-math": "git+https://github.com/yumichael/markdown-math.git#60a2ba8eb10f43bf8d07c003e7ffeba5b9bd010a",
-    "rumdl": "0.2.77"
+    "rumdl": "0.4.1"
   },
   "overrides": {
     "@vscode/markdown-it-katex": {
