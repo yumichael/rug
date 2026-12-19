@@ -9,7 +9,7 @@ elif [ "${rug_node#*/}" = "$rug_node" ]; then
   rug_node=$(command -v "$rug_node" || true)
 fi
 if [ -z "$rug_node" ] || [ ! -x "$rug_node" ]; then
-  echo 'Error: Node.js is unavailable. Run sh scripts/setup-rumdl.sh after installing Node.js and npm.' >&2
+  echo 'Error: Node.js is unavailable. Run scripts/setup-rumdl.sh after installing Node.js and npm.' >&2
   exit 1
 fi
 git --no-pager diff --cached --check
@@ -17,7 +17,7 @@ git --no-pager diff --cached --check
 # App and documentation commits do not require Python or uv.
 if [ -n "$(git diff --cached --name-only -- ':(glob)research/interactive/**/*.py' ':(glob)research/interactive/**/*.pyi' research/interactive/pyproject.toml research/interactive/uv.lock .vscode/basedpyright.json ruff.toml)" ]; then
   if ! command -v uv >/dev/null 2>&1; then
-    echo 'Error: Research Python files or check configuration are staged. Install uv and run sh research/interactive/setup.sh.' >&2
+    echo 'Error: Research Python files or check configuration are staged. Install uv and run research/interactive/setup.sh.' >&2
     exit 1
   fi
   unset VIRTUAL_ENV

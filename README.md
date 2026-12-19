@@ -17,17 +17,17 @@ The shared [Markdown math compatibility guide](https://github.com/yumichael/mark
 Install Node.js 26 LTS with npm (Node.js 22.12 or newer is supported), then run:
 
 ```sh
-sh setup-dev.sh
+./setup-dev.sh
 ```
 
-Setup installs the pinned Markdown npm dependencies, records the Node.js executable and installation in local Git configuration as `rug.nodeExecutable` and `rug.nodeModules`, and activates the versioned hook with `git config --local core.hooksPath scripts/hooks`. The hook uses the recorded Node.js executable when committing from an editor. Rerun `sh scripts/setup-rumdl.sh` after npm dependency changes or after moving or replacing that runtime.
+Setup installs the pinned Markdown npm dependencies, records the Node.js executable and installation in local Git configuration as `rug.nodeExecutable` and `rug.nodeModules`, and activates the versioned hook with `git config --local core.hooksPath scripts/hooks`. The hook uses the recorded Node.js executable when committing from an editor. Rerun `scripts/setup-rumdl.sh` after npm dependency changes or after moving or replacing that runtime.
 
 ### External dependencies
 
 For a cloud-synced checkout, install npm dependencies in a dedicated directory outside the repository:
 
 ```sh
-RUG_NPM_PREFIX="$HOME/.local/share/rug/npm" sh setup-dev.sh
+RUG_NPM_PREFIX="$HOME/.local/share/rug/npm" ./setup-dev.sh
 ```
 
 Setup copies the package manifests to that prefix, installs there, and creates an ignored `node_modules` symbolic link for editor integration. Set `RUG_NPM_PREFIX` to the same prefix whenever rerunning setup. An existing local `node_modules` directory or a link to another installation requires you to move it aside before switching; setup preserves it. Without this variable, a fresh checkout installs locally. CI installs locally with `npm ci`.
@@ -52,7 +52,7 @@ The pre-commit hook checks formatting and lint in added, copied, modified, and r
 Install the research tools separately when working on Python patterns or notebooks:
 
 ```sh
-sh research/interactive/setup.sh
+research/interactive/setup.sh
 ```
 
 This optional setup requires uv, installs Python 3.15.3 and the locked research dependencies, and registers the notebook kernel. General HTML/JS app development requires only the app setup above. Research setup uses a local `research/interactive/.venv` by default; external Python environments are opt-in through `UV_PROJECT_ENVIRONMENT`, as described in the [workbench setup](research/interactive/README.md#setup-and-launch).
