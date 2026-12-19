@@ -73,3 +73,15 @@ Reusable workbench Python lives in `research/interactive/ruglab/`. The notebook 
 The pre-commit gate runs Ruff and Basedpyright on indexed research Python. Ruff checks staged Python files, or all indexed research Python when its configuration changes. Basedpyright checks the full indexed research tree when Python, its type-check configuration, or the research dependency files change. Stage the manifest and lockfile together after updating dependencies. App and documentation commits run the whitespace and Markdown checks without invoking uv or installing Python.
 
 CI runs Ruff, the import boundary check, and Basedpyright using the locked research environment. Basedpyright uses its standard ruleset with a wildcard import exception for notebook sources. CI also runs the workbench tests and fresh-kernel notebook execution on Linux. Notebook tests create a temporary kernel specification using their current interpreter.
+
+### Local validation workflows
+
+Run these commands from the repository root after installing the relevant development dependencies.
+
+- `scripts/hooks/pre-commit` previews the commit gate for staged changes.
+- `scripts/check-pr` runs the commit gate on a simulated merge of the checked-out commit into `origin/main`.
+- `scripts/check-pr main feature/my-change` checks a specified source ref against a specified target ref.
+- `scripts/check-ci` runs the repository-wide CI hygiene checks, including Markdown, math rendering, Ruff, the Python import boundary, and Basedpyright.
+- `scripts/check-ci --with-tests` also runs the Markdown compatibility tests and the Python workbench tests, including fresh-kernel notebook execution.
+
+The PR check uses committed content in a temporary checkout and preserves the current branch, index, and working tree. Fetch the target branch first when you need its latest remote state. The command reuses installed dependencies. Set up the dependencies required by the PR before checking it.
