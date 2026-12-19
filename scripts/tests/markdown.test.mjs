@@ -29,9 +29,12 @@ test('the real staged runner checks indexed math and ignores unchanged math', ()
     const good = run({ 'README.md': '# Test\n\npre- $H$-post.\n', 'unchanged.md': invalid }, ['README.md']);
     assert.equal(good.status, 0, good.stderr);
     assert.doesNotMatch(good.stderr, /MATH/);
-    // Full KaTeX rendering belongs to CI/on-demand, not the hook.
     const syntax = run({ 'README.md': '# Test\n\n$\\unknownRugCommand{x}$\n' }, ['README.md']);
-    assert.equal(syntax.status, 0, syntax.stderr);
+    assert.equal(syntax.status, 1, syntax.stderr);
+    assert.match(syntax.stderr, /README\.md:3: \[MATH008\]/);
+    const unchangedSyntax = run({ 'README.md': '# Test\n\n$H$\n', 'unchanged.md': '# Invalid\n\n$\\unknownRugCommand{x}$\n' }, ['README.md']);
+    assert.equal(unchangedSyntax.status, 0, unchangedSyntax.stderr);
+    assert.doesNotMatch(unchangedSyntax.stderr, /MATH/);
     const links = run({ 'README.md': '# Test\n\n[Missing](missing.md)\n' }, []);
     assert.equal(links.status, 1, links.stderr);
     assert.match(links.stderr, /MD057/);

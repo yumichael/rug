@@ -14,7 +14,7 @@ const markdown = (path) => /\.(md|markdown|mdown|mdwn|mkd|mkdn|mdx|qmd|rmd)$/.te
 const linkRules = new Set(['MD051', 'MD057']);
 const included = (path) => markdown(path) && !path.startsWith('archives/') && !path.split('/').includes('_vendor');
 
-async function mathDiagnostics(documents, modules, render) {
+async function mathDiagnostics(documents, modules) {
   let failed = false;
   let checkMath;
   for (const [path, source] of documents) {
@@ -29,7 +29,7 @@ async function mathDiagnostics(documents, modules, render) {
       }
       ({ checkMath } = await import(pathToFileURL(entry).href));
     }
-    for (const issue of checkMath(source, { render })) {
+    for (const issue of checkMath(source, { render: true })) {
       console.error(`${path}:${issue.line}: [${issue.rule}] ${issue.message}`);
       failed = true;
     }
@@ -84,7 +84,7 @@ async function main() {
         }
       }
     }
-    if (await mathDiagnostics(documents, modules, true)) process.exitCode = 1;
+    if (await mathDiagnostics(documents, modules)) process.exitCode = 1;
     return;
   }
 
@@ -122,7 +122,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  let failed = await mathDiagnostics([...documents].filter(([path]) => active.has(path) && staged.has(path)), modules, false);
+  let failed = await mathDiagnostics([...documents].filter(([path]) => active.has(path) && staged.has(path)), modules);
   for (const diagnostic of JSON.parse(result.stdout)) {
     if (active.has(diagnostic.file) && (staged.has(diagnostic.file) || linkRules.has(diagnostic.rule))) {
       console.error(`${diagnostic.file}:${diagnostic.line}:${diagnostic.column}: [${diagnostic.rule}] ${diagnostic.message}`);
