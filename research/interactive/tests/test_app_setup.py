@@ -29,7 +29,9 @@ def test_general_setup_does_not_install_research(tmp_path):
     setup.write_text((ROOT / 'setup-dev.sh').read_text())
     scripts = tmp_path / 'scripts'
     scripts.mkdir()
-    (scripts / 'setup-rumdl.sh').write_text('#!/bin/sh\nexit 0\n')
+    setup_rumdl = scripts / 'setup-rumdl.sh'
+    setup_rumdl.write_text('#!/bin/sh\nexit 0\n')
+    setup_rumdl.chmod(0o755)
     subprocess.run(['/bin/sh', str(setup)], env=env, check=True)
     assert not (tmp_path / 'research').exists()
 

@@ -11,7 +11,7 @@ This is an optional environment for Python research. The repository’s general 
 Run these commands from this directory:
 
 ```sh
-sh setup.sh
+./setup.sh
 uv run jupytext --sync notebooks/explore.py
 uv run jupytext --sync notebooks/reference.py
 uv run jupyter lab notebooks/explore.ipynb
@@ -22,7 +22,7 @@ Setup installs the locked dependencies and editable `ruglab` package in a local 
 An external environment is optional, using uv's standard project setting:
 
 ```sh
-UV_PROJECT_ENVIRONMENT="$HOME/.venvs/rug-research" sh setup.sh
+UV_PROJECT_ENVIRONMENT="$HOME/.venvs/rug-research" ./setup.sh
 ```
 
 Keep that variable set for subsequent uv commands, or optionally create a `.venv` symlink to the external installation for discovery without the variable. Setup does not create or replace symlinks. Before switching an existing environment's location, stop its kernels and preserve the existing environment; remove only an obsolete symlink, or move a real environment aside before recreating it. Virtual environments should be recreated at their final paths.
@@ -31,7 +31,7 @@ The Python pin is in [.python-version](.python-version). Use a current uv releas
 
 ### VS Code
 
-1. Run `sh setup.sh` and synchronize the notebook pair you want to open using the commands above.
+1. Run `./setup.sh` and synchronize the notebook pair you want to open using the commands above.
 1. Open [rug-research.code-workspace](rug-research.code-workspace) using **File → Open Workspace from File** and install its recommended extensions. The workspace opens the repository root with research-specific settings.
 1. If the status bar shows a different interpreter in a Python file, run **Python: Select Interpreter** and choose `research/interactive/.venv/bin/python`. In the notebook, select the **Rug research** kernel.
 1. Save the notebook and review its synced `.py` source before staging it. After editing a notebook's `.py` source directly, synchronize the pair before reopening it.

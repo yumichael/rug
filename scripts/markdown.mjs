@@ -25,7 +25,7 @@ async function mathDiagnostics(documents, modules) {
         entry = require.resolve('markdown-math');
       } catch (error) {
         if (error.code !== 'MODULE_NOT_FOUND') throw error;
-        throw new Error('markdown-math is unavailable. Run sh scripts/setup-rumdl.sh, preserving RUG_NPM_PREFIX for an external install.');
+        throw new Error('markdown-math is unavailable. Run scripts/setup-rumdl.sh, preserving RUG_NPM_PREFIX for an external install.');
       }
       ({ checkMath } = await import(pathToFileURL(entry).href));
     }
@@ -58,7 +58,7 @@ async function main() {
   modules = resolve(root, modules);
   const packagePath = join(modules, 'rumdl/package.json');
   const pkg = await readFile(packagePath, 'utf8').then(JSON.parse).catch(() => {
-    throw new Error('rumdl is unavailable. Run sh scripts/setup-rumdl.sh, preserving RUG_NPM_PREFIX for an external install.');
+    throw new Error('rumdl is unavailable. Run scripts/setup-rumdl.sh, preserving RUG_NPM_PREFIX for an external install.');
   });
   const executable = join(dirname(packagePath), typeof pkg.bin === 'string' ? pkg.bin : pkg.bin.rumdl);
   const run = (args, options = {}) => {
