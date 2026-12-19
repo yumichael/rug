@@ -7,14 +7,12 @@
     "test:markdown": "node --test scripts/tests/*.test.mjs"
   },
   "devDependencies": {
-    "@vscode/markdown-it-katex": "1.1.2",
-    "katex": "0.19.1",
-    "markdown-it": "14.3.3",
+    "markdown-math": "git+https://github.com/yumichael/markdown-math.git#60a2ba8eb10f43bf8d07c003e7ffeba5b9bd010a",
     "rumdl": "0.2.77"
   },
   "overrides": {
     "@vscode/markdown-it-katex": {
-      "katex": "$katex"
+      "katex": "0.19.1"
     }
   }
 }

@@ -2,9 +2,9 @@
 // Run the pinned rumdl installation for working-tree and indexed Markdown.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, join, posix, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { checkMath } from './math-policy.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
@@ -14,10 +14,22 @@ const markdown = (path) => /\.(md|markdown|mdown|mdwn|mkd|mkdn|mdx|qmd|rmd)$/.te
 const linkRules = new Set(['MD051', 'MD057']);
 const included = (path) => markdown(path) && !path.startsWith('archives/') && !path.split('/').includes('_vendor');
 
-function mathDiagnostics(documents, modules, render) {
+async function mathDiagnostics(documents, modules) {
   let failed = false;
+  let checkMath;
   for (const [path, source] of documents) {
-    for (const issue of checkMath(source, { modules, render })) {
+    if (!checkMath) {
+      const require = createRequire(join(modules, 'package.json'));
+      let entry;
+      try {
+        entry = require.resolve('markdown-math');
+      } catch (error) {
+        if (error.code !== 'MODULE_NOT_FOUND') throw error;
+        throw new Error('markdown-math is unavailable. Run sh scripts/setup-rumdl.sh, preserving RUG_NPM_PREFIX for an external install.');
+      }
+      ({ checkMath } = await import(pathToFileURL(entry).href));
+    }
+    for (const issue of checkMath(source, { render: true })) {
       console.error(`${path}:${issue.line}: [${issue.rule}] ${issue.message}`);
       failed = true;
     }
@@ -72,7 +84,7 @@ async function main() {
         }
       }
     }
-    if (mathDiagnostics(documents, modules, true)) process.exitCode = 1;
+    if (await mathDiagnostics(documents, modules)) process.exitCode = 1;
     return;
   }
 
@@ -110,7 +122,7 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  let failed = mathDiagnostics([...documents].filter(([path]) => active.has(path) && staged.has(path)), modules, false);
+  let failed = await mathDiagnostics([...documents].filter(([path]) => active.has(path) && staged.has(path)), modules);
   for (const diagnostic of JSON.parse(result.stdout)) {
     if (active.has(diagnostic.file) && (staged.has(diagnostic.file) || linkRules.has(diagnostic.rule))) {
       console.error(`${diagnostic.file}:${diagnostic.line}:${diagnostic.column}: [${diagnostic.rule}] ${diagnostic.message}`);
