@@ -10,7 +10,7 @@ The [original kickoff prompt](legacy/docs/prototype.md) records the instructions
 
 The [theory research](research/theory/) contains mathematical reports and their verification scripts. The [interactive research workbench](research/interactive/README.md) provides Python pattern tools, a notebook for experiments, and a reference notebook with worked examples.
 
-[LATEX.md](LATEX.md) defines mathematical Markdown conventions, compatibility evidence, and the process for extending the supported syntax.
+The shared [Markdown math compatibility guide](https://github.com/yumichael/markdown-math/blob/main/GUIDE.md) defines mathematical Markdown conventions and records the supporting rendering evidence.
 
 ## Development
 
@@ -20,7 +20,7 @@ Install Node.js 22.12 or newer with npm, then run:
 sh setup-dev.sh
 ```
 
-Setup installs the pinned Markdown npm dependencies, records the Node.js executable and installation in local Git configuration as `rug.nodeExecutable` and `rug.nodeModules`, and activates the versioned hook with `git config --local core.hooksPath scripts/hooks`. The hook uses the recorded Node.js executable when committing from an editor. Rerun `sh scripts/setup-rumdl.sh` after moving or replacing that runtime.
+Setup installs the pinned Markdown npm dependencies, records the Node.js executable and installation in local Git configuration as `rug.nodeExecutable` and `rug.nodeModules`, and activates the versioned hook with `git config --local core.hooksPath scripts/hooks`. The hook uses the recorded Node.js executable when committing from an editor. Rerun `sh scripts/setup-rumdl.sh` after npm dependency changes or after moving or replacing that runtime.
 
 ### External dependencies
 
@@ -41,11 +41,11 @@ npm run check:markdown
 npm run format:markdown
 ```
 
-Both commands accept optional paths, such as `npm run check:markdown -- README.md`. Formatting applies permitted fixes; structural issues that require a human decision remain errors. Use `1.` ordered-list markers. Follow the [LaTeX writing policy](LATEX.md) for mathematical Markdown.
+Both commands accept optional paths, such as `npm run check:markdown -- README.md`. Formatting applies permitted fixes; structural issues that require a human decision remain errors. Use `1.` ordered-list markers. Follow the [Markdown math compatibility guide](https://github.com/yumichael/markdown-math/blob/main/GUIDE.md) for mathematical Markdown. The pinned [markdown-math](https://github.com/yumichael/markdown-math) npm dependency implements the compatibility checks; the root npm override ensures its VS Code math plugin and checker use the same pinned KaTeX version. When upgrading the shared checker, update the dependency, the override if required, and the lockfile together.
 
 VS Code recommends the rumdl extension and uses `node_modules/.bin/rumdl` to format Markdown on save. Files under `.vscode/` use JSONC, allowing comments and trailing commas.
 
-The pre-commit hook checks formatting and lint in added, copied, modified, and renamed Markdown from the Git index. It also checks relative links and heading anchors throughout indexed Markdown, so deleting or renaming a target can fail the gate even when no Markdown is staged. Known math compatibility problems are checked only in staged Markdown, in the same Node process; full local equation rendering runs in the on-demand command and CI. Unstaged edits are left untouched. After formatting, review and stage the intended changes before committing. CI runs `npm run check:markdown` and the compatibility tests (`npm run test:markdown`) on pull requests and pushes to `main`.
+The pre-commit hook checks formatting and lint in added, copied, modified, and renamed Markdown from the Git index. It also checks relative links and heading anchors throughout indexed Markdown, so deleting or renaming a target can fail the gate even when no Markdown is staged. Known math compatibility problems are checked only in staged Markdown, using the shared checker API in the same Node process; full local KaTeX syntax validation runs in the on-demand command and CI. No network requests, browser rendering, or per-document subprocesses are needed after installation. Unstaged edits are left untouched. After formatting, review and stage the intended changes before committing. CI runs `npm run check:markdown` and the Markdown integration tests (`npm run test:markdown`) on pull requests and pushes to `main`.
 
 ### Optional Python research tools
 
@@ -82,6 +82,6 @@ Run these commands from the repository root after installing the relevant develo
 - `scripts/check-pr` runs the commit gate on a simulated merge of the checked-out commit into `origin/main`.
 - `scripts/check-pr main feature/my-change` checks a specified source ref against a specified target ref.
 - `scripts/check-ci` runs the repository-wide CI hygiene checks, including Markdown, math rendering, Ruff, the Python import boundary, and Basedpyright.
-- `scripts/check-ci --with-tests` also runs the Markdown compatibility tests and the Python workbench tests, including fresh-kernel notebook execution.
+- `scripts/check-ci --with-tests` also runs the Markdown integration tests and the Python workbench tests, including fresh-kernel notebook execution.
 
 The PR check uses committed content in a temporary checkout and preserves the current branch, index, and working tree. Fetch the target branch first when you need its latest remote state. The command reuses installed dependencies. Set up the dependencies required by the PR before checking it.
