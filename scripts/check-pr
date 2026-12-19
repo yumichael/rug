@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Check a simulated merge with the target branch's commit gate.
+
+set -eu
+
+usage() {
+  cat <<'EOF'
+Usage: scripts/check-pr [target-ref [source-ref]]
+
+  target-ref  Branch or commit to merge into (default: origin/main).
+  source-ref  Branch or commit to merge (default: HEAD, the checked-out commit).
+
+Examples:
+  scripts/check-pr
+  scripts/check-pr main feature/my-change
+EOF
+}
+
+if [[ "${1:-}" == --help ]]; then
+  usage
+  exit 0
+fi
+if [[ $# -gt 2 ]]; then
+  usage >&2
+  exit 2
+fi
+
+repo=$(git rev-parse --show-toplevel)
+target=$(git rev-parse --verify --end-of-options "${1:-origin/main}^{commit}")
+source=$(git rev-parse --verify --end-of-options "${2:-HEAD}^{commit}")
+objects=$(git rev-parse --path-format=absolute --git-path objects)
+config=$(git rev-parse --path-format=absolute --git-path config)
+
+snapshot=$(mktemp -d)
+trap 'rm -rf -- "$snapshot"' EXIT
+mkdir -p "$snapshot/git/objects/info" "$snapshot/git/refs" "$snapshot/tree"
+printf '%s\n' "$target" > "$snapshot/git/HEAD"
+printf '%s\n' "$objects" > "$snapshot/git/objects/info/alternates"
+git config --file "$snapshot/git/config" include.path "$config"
+
+export GIT_DIR="$snapshot/git"
+export GIT_WORK_TREE="$snapshot/tree"
+export GIT_INDEX_FILE="$snapshot/git/index"
+
+echo "Checking merge of $source into $target"
+if ! merged=$(git merge-tree --write-tree "$target" "$source"); then
+  printf '%s\n' "$merged" >&2
+  exit 1
+fi
+
+git read-tree "$merged"
+cd "$GIT_WORK_TREE"
+git checkout-index --all
+
+# Use installed dependencies without syncing the temporary project.
+export UV_NO_SYNC=1
+if [[ -d "$repo/node_modules" ]]; then
+  ln -s "$repo/node_modules" node_modules
+fi
+if [[ -d "$repo/research/interactive/.venv" ]]; then
+  ln -s "$repo/research/interactive/.venv" research/interactive/.venv
+fi
+
+git diff --cached --stat
+scripts/hooks/pre-commit

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Run the repository-wide CI hygiene checks locally.
+
+set -u
+
+usage() {
+  echo "Usage: scripts/check-ci [--with-tests]"
+}
+
+if [[ $# -gt 1 ]]; then
+  usage >&2
+  exit 2
+fi
+case "${1:-}" in
+  ""|--with-tests) ;;
+  --help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+repo=$(git rev-parse --show-toplevel) || exit 1
+cd "$repo" || exit 1
+failed=0
+check() {
+  printf '\nRunning: %s\n' "$*"
+  if ! "$@"; then
+    failed=1
+  fi
+}
+
+check npm run check:markdown
+check uv run --locked --project research/interactive ruff format --check .
+check uv run --locked --project research/interactive ruff check .
+check uv run --locked --project research/interactive python research/interactive/scripts/lint_staged_python.py --imports
+check uv run --locked --project research/interactive basedpyright --project .vscode/basedpyright.json --warnings
+
+if [[ "${1:-}" == --with-tests ]]; then
+  check npm run test:markdown
+  mpl_config=$(mktemp -d) || exit 1
+  trap 'rm -rf -- "$mpl_config"' EXIT
+  cd research/interactive || exit 1
+  export MPLBACKEND=Agg MPLCONFIGDIR="$mpl_config"
+  check uv run --locked pytest -q
+fi
+exit "$failed"
