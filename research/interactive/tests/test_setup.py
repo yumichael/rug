@@ -56,7 +56,6 @@ def setup_fixture(tmp_path: Path) -> SetupFixture:
     log = base / "calls.tsv"
     project.mkdir(parents=True)
     bin_dir.mkdir()
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
     shutil.copy2(SETUP_SCRIPT, project / "setup.sh")
     uv_stub = bin_dir / "uv"
     uv_stub.write_text(
@@ -219,11 +218,14 @@ def test_rejects_reserved_relative_and_file_paths(setup_fixture: SetupFixture) -
         str(alias_base / "repo/research/interactive"),
         str(repo),
         str(alias_base / "repo"),
+        str(setup_fixture.project / ".venv/nested"),
+        str(alias_base / "repo/research/interactive/.venv/nested/deeper"),
         f"{setup_fixture.base}/venvs/..",
     ]:
         result = setup_fixture.run({"UV_PROJECT_ENVIRONMENT": bad_path})
         assert result.returncode == 1, f"expected failure for {bad_path}"
         assert "dedicated external directory" in result.stderr
+        assert not (setup_fixture.project / ".venv").exists()
 
     relative = setup_fixture.run({"UV_PROJECT_ENVIRONMENT": "relative/venv"})
     assert relative.returncode == 1
