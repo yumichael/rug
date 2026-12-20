@@ -27,3 +27,8 @@ formats = "ipynb,py:percent"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: exercises real Git hooks, indexed Ruff checks, or a fresh Jupyter kernel"]
+filterwarnings = [
+    # Colorspacious 1.1.2 has an unescaped \Delta in its deltaE docstring.
+    # Remove when https://github.com/njsmith/colorspacious/issues/32 is fixed.
+    'ignore:"\\D" is an invalid escape sequence\.:SyntaxWarning:colorspacious\.comparison$:11',
+]
