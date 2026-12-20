@@ -25,7 +25,7 @@ An external environment is optional, using uv's standard project setting:
 UV_PROJECT_ENVIRONMENT="$HOME/.venvs/rug-research" ./setup.sh
 ```
 
-Keep that variable set for subsequent uv commands, or optionally create a `.venv` symlink to the external installation for discovery without the variable. Setup does not create or replace symlinks. Before switching an existing environment's location, stop its kernels and preserve the existing environment; remove only an obsolete symlink, or move a real environment aside before recreating it. Virtual environments should be recreated at their final paths.
+Setup installs at that path and creates an ignored `.venv` symbolic link so subsequent `uv`, editor, and setup commands discover it without setting `UV_PROJECT_ENVIRONMENT`. Subsequent runs reuse that path from the existing `.venv` link; pass `UV_PROJECT_ENVIRONMENT` when creating the link. An existing local `.venv` directory or a link to another environment requires you to stop its kernels and move or remove it before switching; setup preserves it. Virtual environments should be recreated at their final paths.
 
 The Python pin is in [.python-version](.python-version). Use a current uv release to obtain it.
 
@@ -37,8 +37,6 @@ The Python pin is in [.python-version](.python-version). Use a current uv releas
 1. Save the notebook and review its synced `.py` source before staging it. After editing a notebook's `.py` source directly, synchronize the pair before reopening it.
 
 The workspace uses the locked Ruff from the research environment for both Python and notebook format on save. The notebook is formatted before Jupytext Sync updates the tracked Python source. The editor, pre-commit hook, and CI use the same [Ruff configuration](../../ruff.toml). If the Basedpyright extension is installed, the workspace also uses the shared [type-check configuration](../../.vscode/basedpyright.json).
-
-For an external environment without a symlink, copy the workspace file to `rug-research.local.code-workspace` in this directory. In that local copy, point `python.defaultInterpreterPath`, `jupytextSync.pythonExecutable`, and `ruff.path` at the external environment directory, its Python executable, and its Ruff executable, respectively. Open the local workspace and select the kernel registered by setup. Run commits from a shell with `UV_PROJECT_ENVIRONMENT` exported so the hook can find the same environment.
 
 ### Optional terminal activation with direnv
 
