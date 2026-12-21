@@ -23,6 +23,9 @@
 - [ ] Next float down only for RGB.
 - [ ] Turn off combiner selection for checkerboard opposite tail.
 - [ ] Two stages for saved rugs, workspace and bundle.
+- [ ] Use the simple uniform pre-functions IID levels generation for head/tail and uniform operand functions IID levels generation for symmetric polynomials.
+- [ ] Distinguish diamond vs square tiles; for sticking with the same pattern across different resamplings of the tiling (i.e. doubling horizontally or vertically), anchor on the number of cells in the non-doubled pattern (which doesn't have to be a perfect square). Get feedback on how this affects UX of knowing exactly what size the resampled tile takes.
+- [ ] Limit max base pattern cell count to $4096^2$ for now.
 - [x] ...
 - [ ] Small tile size math.
   - Don't forget to link back research in the spec.

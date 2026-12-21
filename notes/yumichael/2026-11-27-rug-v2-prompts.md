@@ -470,3 +470,8 @@ Mass deletion proposal looks fine. Resetting workspace too.
 I actually wanted color levels to be the only shared control between color spaces.
 
 ---
+
+- I don't understand this: """The effective group set conditions the same equality-partition union defined under "Combiners"."""
+- What does "Keep the exact symmetry alignment for every multiplier." mean?
+- In the paragraph with this sentence, "Compare relative tile sizes by their intended ratios and use each component's own reference dimension to calculate its actual tile size.", should this exposition on tile size UI be there or rather consolidated in the tile size section under "Pattern style"?
+- "Concurrent tabs cannot silently overwrite newer workspace state with stale snapshots." How would this be implemented? Might it be better to just notice when the user has multiple tabs open on the rug app using the same save location and notify the user only one instance of the app can be open at a time, like how Netflix does for example?
