@@ -74,7 +74,7 @@ $$
 H=a(t-1)+b(t-1)(t-9)+c(t-1)(t-9)(t-25)\pmod{4096},
 $$
 
-where $a$ is uniform on $\{1,3,\ldots,511\}$, $b$ on $\{0,\ldots,31\}$, and $c$ on $\{0,1,2,3\}$. These give all 32,768 full-period pseudo-square classes at this fixed $M$, with 15 independent valid bits. This is broader than the earlier single-valuation polynomial family; its count is not one row of the older valuation table.
+where $a$ is uniform on $\lbrace1,3,\ldots,511\rbrace$, $b$ on $\lbrace0,\ldots,31\rbrace$, and $c$ on $\lbrace0,1,2,3\rbrace$. These give all 32,768 full-period pseudo-square classes at this fixed $M$, with 15 independent valid bits. This is broader than the earlier single-valuation polynomial family; its count is not one row of the older valuation table.
 
 ## 4. Fixed precision does not generally identify shift and order classes
 

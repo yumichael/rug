@@ -25,16 +25,16 @@ test('the real staged runner checks indexed math and ignores unchanged math', ()
     const invalid = '# Test\n\nword-$H$\n';
     const bad = run({ 'README.md': invalid }, ['README.md']);
     assert.equal(bad.status, 1, bad.stderr);
-    assert.match(bad.stderr, /README.md:3: \[MATH002\]/);
+    assert.match(bad.stderr, /README.md:3: \[delimiter-adjacency\]/);
     const good = run({ 'README.md': '# Test\n\npre- $H$-post.\n', 'unchanged.md': invalid }, ['README.md']);
     assert.equal(good.status, 0, good.stderr);
-    assert.doesNotMatch(good.stderr, /MATH/);
+    assert.doesNotMatch(good.stderr, /delimiter-adjacency/);
     const syntax = run({ 'README.md': '# Test\n\n$\\unknownRugCommand{x}$\n' }, ['README.md']);
     assert.equal(syntax.status, 1, syntax.stderr);
-    assert.match(syntax.stderr, /README\.md:3: \[MATH008\]/);
+    assert.match(syntax.stderr, /README\.md:3: \[katex-render\]/);
     const unchangedSyntax = run({ 'README.md': '# Test\n\n$H$\n', 'unchanged.md': '# Invalid\n\n$\\unknownRugCommand{x}$\n' }, ['README.md']);
     assert.equal(unchangedSyntax.status, 0, unchangedSyntax.stderr);
-    assert.doesNotMatch(unchangedSyntax.stderr, /MATH/);
+    assert.doesNotMatch(unchangedSyntax.stderr, /katex-render/);
     const links = run({ 'README.md': '# Test\n\n[Missing](missing.md)\n' }, []);
     assert.equal(links.status, 1, links.stderr);
     assert.match(links.stderr, /MD057/);
@@ -70,7 +70,7 @@ test('the working-tree runner renders selected Markdown using external npm modul
     assert.equal(selected.status, 0, selected.stderr);
     const full = run();
     assert.equal(full.status, 1, full.stderr);
-    assert.match(full.stderr, /invalid\.md:3: \[MATH008\]/);
+    assert.match(full.stderr, /invalid\.md:3: \[katex-render\]/);
     assert.doesNotMatch(full.stderr, /README\.md:/);
   } finally {
     rmSync(directory, { recursive: true, force: true });

@@ -242,13 +242,13 @@ Every representative now has probability $1/8$. If both post-power parities are 
 For odd powers only, select uniformly from
 
 $$
-p\in\{1,3,5,\ldots,C/4-1\}.
+p\in\lbrace1,3,5,\ldots,C/4-1\rbrace.
 $$
 
 For even powers only, select uniformly from
 
 $$
-p\in\{2,4,6,\ldots,C/16\}.
+p\in\lbrace2,4,6,\ldots,C/16\rbrace.
 $$
 
 The even set has $C/32$ members, one per structural family. At $C=256$, these are powers 2, 4, 6, 8, 10, 12, 14, and 16.
@@ -487,7 +487,7 @@ Changing the power alone reaches only eight of those arrangements. The following
 Larger powers in this family repeat these arrangements. In increasing order, the effective multipliers reachable through powers alone are
 
 $$
-a\in\{1,9,17,25,33,41,49,57\}.
+a\in\lbrace1,9,17,25,33,41,49,57\rbrace.
 $$
 
 An independent odd multiplier supplies all 32 odd values below 64, including multiplier 3, which is absent from that list.

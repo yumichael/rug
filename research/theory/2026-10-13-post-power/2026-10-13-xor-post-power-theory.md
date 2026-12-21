@@ -1379,13 +1379,13 @@ But those odd residue classes are exactly the canonical $u$-classes.
 Therefore the complete collection
 
 $$
-\{A_{v_0+1,u}\}
+\lbrace A_{v_0+1,u}\rbrace
 $$
 
 is merely a permutation of
 
 $$
-\{A_{v_0,u}\}.
+\lbrace A_{v_0,u}\rbrace.
 $$
 
 No new spatial motif appears.
@@ -1684,7 +1684,7 @@ $$
 and
 
 $$
-u\in\{1,3,\ldots,R/2-1\}.
+u\in\lbrace1,3,\ldots,R/2-1\rbrace.
 $$
 
 The largest numerical representative is
@@ -1748,11 +1748,11 @@ Then sample canonical odd $u$ uniformly.
 For fixed target period $R=2^r$:
 
 $$
-\boxed{ v\sim\mathrm{Uniform}\{0,\ldots,r-3\}, }
+\boxed{ v\sim\mathrm{Uniform}\lbrace0,\ldots,r-3\rbrace, }
 $$
 
 $$
-\boxed{ u\sim\mathrm{Uniform}\{1,3,\ldots,R/2-1\}, }
+\boxed{ u\sim\mathrm{Uniform}\lbrace1,3,\ldots,R/2-1\rbrace, }
 $$
 
 and set
@@ -1768,7 +1768,7 @@ Every canonical $A$-motif then receives the same probability.
 If only even post-powers are desired, sample
 
 $$
-v\in\{1,\ldots,r-3\}
+v\in\lbrace1,\ldots,r-3\rbrace
 $$
 
 uniformly instead.
@@ -1947,13 +1947,7 @@ $$
 R=128
 $$
 
-the high $v$ tail receives roughly
-
-$$
-6.25\%
-$$
-
-of the old even sampler's probability.
+the high $v$ tail receives roughly 6.25% of the old even sampler's probability.
 
 At large periods this tail is not the dominant source of redundancy. Repeated sampling of equivalent odd parts $u$ is usually much larger.
 
@@ -2052,9 +2046,9 @@ a mathematically clean XOR sampler for distinct spatial exponent motifs is:
 
 1. choose $C=2R$;
 
-2. sample $v \in \{0,\ldots,r-3\}$ uniformly;
+2. sample $v \in \lbrace0,\ldots,r-3\rbrace$ uniformly;
 
-3. sample $u \in \{1,3,\ldots,R/2-1\}$ uniformly;
+3. sample $u \in \lbrace1,3,\ldots,R/2-1\rbrace$ uniformly;
 
 4. set $p=2^v u$;
 
