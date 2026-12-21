@@ -16,7 +16,7 @@ For the four combiners OR, XOR, ADD, and ABSDIFF, the gallery's pre-moduli are $
 
 At fixed arithmetic and coloring, the full operand grid is the interlacing of its two checkerboards, and the same checkerboard interlaces even/even with odd/odd. Separately computed panels need not have the same post-modulus or rank palette, so the literal color-interlacing statement requires those choices to be held fixed.
 
-With an untwisted pre-power, the even/even operands at its enlarged modulus are $2^q$ times the full operands at their modulus. Bitwise OR commutes with a common binary shift. A monomial post-operation scales similarly, including its distinction-preserving modulus, so the rank patterns agree. For a twist the effective pre-function becomes $f(2^q t)/2^q$, and for a mixed post it becomes $H(2^q z)$. These generally alter the comparison. At $N = 8$, $q = 2$, post $z+z^2$ changes the ordering; $Q = 1$ with identity post changes the equality geometry.
+With an untwisted pre-power, the even/even operands at its enlarged modulus are $2^q$ times the full operands at their modulus. Bitwise OR commutes with a common binary shift. A monomial post-operation scales similarly, including its distinction-preserving modulus, so the rank patterns agree. For a twist the effective pre-function becomes $f(2^q t)/2^q$, and for a mixed post it becomes $H(2^q z)$. These generally alter the comparison. At $N = 8$, $q = 2$, post- $z+z^2$ changes the ordering; $Q = 1$ with identity post changes the equality geometry.
 
 ## 2. Zero occupancy
 
