@@ -97,9 +97,9 @@ $$
 
 There is a direct binary recipe for the whole valid set, not merely a large valid subset. First obtain independent cyclic generators $G_j$, with unique coefficients ranging from 0 through $2^{\ell_j}-1$. Section 5 gives a short constructive way to obtain them.
 
-Choose a generator $G_*$ with $\chi(G_*)=1$ whose order exponent $\ell_*$ is smallest among those with character one. Subtract $G_*$ from every other character-one generator. This is an invertible change of cyclic coordinates: the chosen generator's order divides the order of every generator being adjusted. All other resulting generators have character zero, and the only period condition is that the coefficient of $G_*$ be odd.
+Choose a generator $G_\ast$ with $\chi(G_\ast)=1$ whose order exponent $\ell_\ast$ is smallest among those with character one. Subtract $G_\ast$ from every other character-one generator. This is an invertible change of cyclic coordinates: the chosen generator's order divides the order of every generator being adjusted. All other resulting generators have character zero, and the only period condition is that the coefficient of $G_\ast$ be odd.
 
-Write that coefficient as $1+2t$. Every full-period pattern now has a unique expression consisting of the fixed base $G_*$ plus binary on/off additions. The additions are $2G_*,4G_*,\ldots,2^{\ell_*-1}G_*$ and $G_j,2G_j,\ldots,2^{\ell_j-1}G_j$ for every other generator. There are exactly
+Write that coefficient as $1+2t$. Every full-period pattern now has a unique expression consisting of the fixed base $G_\ast$ plus binary on/off additions. The additions are $2G_\ast,4G_\ast,\ldots,2^{\ell_\ast-1}G_\ast$ and $G_j,2G_j,\ldots,2^{\ell_j-1}G_j$ for every other generator. There are exactly
 
 $$
 \boxed{D=\sum_j\ell_j-1}
@@ -177,7 +177,7 @@ $$
 H(z)=(1+2A)(z-1)+Bz(z^2-1)+Ez(z^2-1)(z^2-9)\pmod{256},
 $$
 
-where $A=0,\ldots,63$, $B=0,\ldots,31$, and $E\in\{0,1\}$. These are six, five, and one independent bits, respectively: **12 bits and 4,096 patterns**, all with least axis periods 128. A phase can be added afterward.
+where $A=0,\ldots,63$, $B=0,\ldots,31$, and $E\in\lbrace0,1\rbrace$. These are six, five, and one independent bits, respectively: **12 bits and 4,096 patterns**, all with least axis periods 128. A phase can be added afterward.
 
 For valuation one, $M=512$. Put $w=z^2$. The short spanning list is $w-1$ and $w(w^2-1)$. A convenient independent replacement is
 
@@ -236,7 +236,7 @@ $$
 For shift classes, drop $k=0$: all other products already vanish at input 1. Put
 
 $$
-\ell_k=m-k-\nu_2(k!),\qquad S=\sum_{\substack{1\le k<n,\,\ell_k>0}}\ell_k.
+\ell_k=m-k-\nu_2(k!),\qquad S=\sum_{\substack{1\le k < n,\,\ell_k>0}}\ell_k.
 $$
 
 There are exactly $2^S$ anchored polynomial tables before filtering period. Their cyclic coordinates are explicit polynomials, with no matrix decomposition needed for this first step.

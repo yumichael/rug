@@ -7,7 +7,7 @@
     "test:markdown": "node --test scripts/tests/*.test.mjs"
   },
   "devDependencies": {
-    "markdown-math": "git+https://github.com/yumichael/markdown-math.git#60a2ba8eb10f43bf8d07c003e7ffeba5b9bd010a",
+    "markdown-math": "git+https://github.com/yumichael/markdown-math.git#688bbd13473470b4ead3b67bf8c9a0a32958c119",
     "rumdl": "0.4.1"
   },
   "overrides": {

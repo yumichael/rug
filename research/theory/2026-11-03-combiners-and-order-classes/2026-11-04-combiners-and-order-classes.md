@@ -74,7 +74,7 @@ $$
 Then $h$ is a period modulo $2^m$ exactly when $m\le d(h)$. For targets $R_x,R_y>1$, define
 
 $$
-\ell=1+\max\{d((R_x/2,0)),d((0,R_y/2))\},\qquad u=\min\{d((R_x,0)),d((0,R_y))\}.
+\ell=1+\max\lbrace d((R_x/2,0)),d((0,R_y/2))\rbrace,\qquad u=\min\lbrace d((R_x,0)),d((0,R_y))\rbrace.
 $$
 
 The valid exponents are exactly the finite integers $m\ge1$ with $\ell\le m\le u$. The minimum is $\ell$ when that interval is nonempty. This is the [earlier difference-depth theorem](../2026-10-25-pattern-space/2026-10-25-pattern-space-theory.md), Section 6.1, applied after fixing the new pre-modulus and sampling. For a target of one, omit that axis's half-period exclusion.
@@ -176,7 +176,7 @@ For scale, at a requested period of 512, squaring and sixth powering both have $
 There is also a closed pre-modulus rule on the opposite-parity checkerboard for AND when $P(x)=x^q$ itself. Let $q$ be even and $w=\nu_2(q)$. The bit positions that can survive the AND of an odd and an even pre-powered operand are exactly
 
 $$
-J_2=\{j:j\ge4\},\qquad J_q=\{q\}\cup\{j:j\ge q+w+2\}\quad(q\ge4).
+J_2=\lbrace j:j\ge4\rbrace,\qquad J_q=\lbrace q\rbrace\cup\lbrace j:j\ge q+w+2\rbrace\quad(q\ge4).
 $$
 
 At $K=2^k$, let $j$ be the largest member of $J_q$ below $k$. If there is no such member, the basic AND table is zero. Otherwise its two exact displayed axis periods are
@@ -185,13 +185,13 @@ $$
 \boxed{2^{j+1-w}.}
 $$
 
-For a requested $R=2^r\ge8$, take the smallest $j_*\in J_q$ with $j_*\ge r+w-1$. Then
+For a requested $R=2^r\ge8$, take the smallest $j_\ast\in J_q$ with $j_\ast\ge r+w-1$. Then
 
 $$
-\boxed{K_{\min}=2^{j_*+1}.}
+\boxed{K_{\min}=2^{j_\ast+1}.}
 $$
 
-**Bit-support proof.** Powers of odd inputs have bit zero set, bits one through $w+1$ zero, and can set every individual higher bit. For the last assertion, changing an odd input by $2^{j-w}$ toggles bit $j\ge w+2$ while preserving lower bits, by the lifting formula. An arbitrary integer input is an odd input times a power of two; its power shifts those possible bits by a multiple of $q$. For $q\ge4$, the possible bit positions of an arbitrary power with exponent $q$ are therefore $\{0\}\cup\{j\ge w+2\}$. For $q=2$ they are $\{0\}\cup\{j\ge2\}$. Restricting to even inputs shifts these sets by $q$. Intersect with the odd-input bit positions to obtain $J_q$.
+**Bit-support proof.** Powers of odd inputs have bit zero set, bits one through $w+1$ zero, and can set every individual higher bit. For the last assertion, changing an odd input by $2^{j-w}$ toggles bit $j\ge w+2$ while preserving lower bits, by the lifting formula. An arbitrary integer input is an odd input times a power of two; its power shifts those possible bits by a multiple of $q$. For $q\ge4$, the possible bit positions of an arbitrary power with exponent $q$ are therefore $\lbrace0\rbrace\cup\lbrace j\ge w+2\rbrace$. For $q=2$ they are $\lbrace0\rbrace\cup\lbrace j\ge2\rbrace$. Restricting to even inputs shifts these sets by $q$. Intersect with the odd-input bit positions to obtain $J_q$.
 
 **Period proof.** All AND bits above $j$ are identically zero. On the low $j+1$ bits, the odd branch has physical period $2^{j+1-w}$ and the even branch has a period dividing its half. A full shift by that period preserves the output. Choose an even operand with bit $j$ set. A half-period shift leaves that operand's low bits unchanged and toggles bit $j$ of the odd branch; both grid axes permit such a witness. Hence the half-period is excluded and the displayed period formula is exact.
 
@@ -209,7 +209,7 @@ Nevertheless, the pure-power minimum in Section 3.3 is exactly the **least commo
 
 For $q\ge4$, even inputs of the form $2t$ with $t$ odd have raw powers filling $2^q\pmod{2^{q+w+2}}$. After $f$, bit $q$ remains set because valuation is preserved, and every individual bit at position $q+w+2$ or higher is still attainable. Thus every position in the pure-power set $J_q$ remains usable by AND. For $q=2$, the even input four gives $f(16)\equiv16\pmod{32}$, guaranteeing position four. Even inputs twice an odd integer fill $4\pmod{32}$ before $f$, so every position from five upward is still attainable afterward. Again all of $J_2$ survives.
 
-At the selected pure-power critical position $j_*$, a half-period shift preserves the even branch's low bits and toggles that odd-branch bit, by the isometry lemma. Choose an even operand with that bit set to obtain the required AND witness on both axes. Hence every member retains periods at least $R$ at the pure-power minimum. No smaller modulus can work for the whole family, because its member $Q=0$ already requires this one.
+At the selected pure-power critical position $j_\ast$, a half-period shift preserves the even branch's low bits and toggles that odd-branch bit, by the isometry lemma. Choose an even operand with that bit set to obtain the required AND witness on both axes. Hence every member retains periods at least $R$ at the pure-power minimum. No smaller modulus can work for the whole family, because its member $Q=0$ already requires this one.
 
 This yields a consistent pre-modulus for all seven combiners and this entire pre-polynomial family. To find an individual member's smaller AND minimum, the same table test only needs to search up to this proved family bound. The common AND choice may give some members basic periods larger than the target; post-processing still undergoes its separate exact-period test.
 
@@ -242,7 +242,7 @@ For a sample map $t\mapsto Bt+e$, a displayed shift $h$ adds $Bh$ to the operand
 For $P(x)=x^q$, even $q$, and $w=\nu_2(q)$, let $L_q(h)$ be the least additive period of $x^q\bmod2^h$, taking $L_q(h)=1$ for $h\le0$. Its explicit formula is
 
 $$
-L_q(h)=2\quad(0<h\le\min(q,w+2)),\qquad L_q(h)=2^{\max(2,h-w)}\quad(h>\min(q,w+2)).
+L_q(h)=2\quad(0 < h\le\min(q,w+2)),\qquad L_q(h)=2^{\max(2,h-w)}\quad(h > \min(q,w+2)).
 $$
 
 The displayed periods of the separate branches are

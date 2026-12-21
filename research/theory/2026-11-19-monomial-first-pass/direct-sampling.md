@@ -126,7 +126,7 @@ For OR, the equality relation between the two even-branch slices records the top
 
 The top-bit tables also distinguish different active pre-valuations in the linear-twist regime. The map from a smaller $s$ row to a larger one is $B\mapsto aB+bB^2$ with $a$ odd and $\nu_2(b)=s-1$, from the even composition formula. For $s=t-1$, preservation on even inputs forces $a\equiv1\pmod H$ by the lower-half lemma. On odd inputs the map then adds a nonzero constant on each residue class modulo four. Such a translation cannot preserve the lower-half interval of that progression. For $s=t-2$, even inputs instead force $a+2b\equiv1\pmod H$. On odd inputs the shift is $b(1-2B)$ plus a multiple of $H$. It is again nonzero and constant on each progression modulo four. For $s\ge t$, the maps are linear and matching slopes share their rows. Thus the OR and odd-post ABSDIFF rows are indexed by their pre-slopes and post coordinates. The odd and even ABSDIFF branches are disjoint since their color counts differ.
 
-At side 64 the twisted group $\{6,8\}$ has 192 OR orders, 16 each for XOR and ADD, and 24 for ABSDIFF, counted as separate combiner families. The equality counts are 16, 1, 1 and 17 respectively.
+At side 64 the twisted group $\lbrace6,8\rbrace$ has 192 OR orders, 16 each for XOR and ADD, and 24 for ABSDIFF, counted as separate combiner families. The equality counts are 16, 1, 1 and 17 respectively.
 
 ## High pre-valuations in odd-odd ADD and CLMUL
 

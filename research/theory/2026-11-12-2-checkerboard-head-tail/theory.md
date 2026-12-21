@@ -37,7 +37,7 @@ Form a graph whose vertices are the distinct integer values attained by $Z$. For
 For a fixed $H$, define
 
 $$
-d=\min_{\{z,t\}\text{ an edge}}\nu_2(H(z)-H(t)),\qquad \nu_2(0)=\infty.
+d=\min_{\lbrace z,t\rbrace\text{ an edge}}\nu_2(H(z)-H(t)),\qquad \nu_2(0)=\infty.
 $$
 
 If $d=\infty$, the target is unattainable at every modulus. Otherwise the complete answer for all dyadic moduli is
@@ -50,10 +50,10 @@ $$
 
 ## 2. Exact meaning of the three modulus selectors
 
-Let $V=\{H(z):z\text{ a raw vertex}\}$ be the distinct integer outputs, allowing polynomial collisions. Set
+Let $V=\lbrace H(z):z\text{ a raw vertex}\rbrace$ be the distinct integer outputs, allowing polynomial collisions. Set
 
 $$
-s=\max_{v\ne t\in V}\nu_2(v-t),\qquad b=\max_{v\in V\setminus\{0\}}\nu_2(v),
+s=\max_{v\ne t\in V}\nu_2(v-t),\qquad b=\max_{v\in V\setminus\lbrace0\rbrace}\nu_2(v),
 $$
 
 with the maximum of an empty set defined as $-1$. Then

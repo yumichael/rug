@@ -72,14 +72,14 @@ Both have $F(5)=1$. The first has $F(25)=10$ and $\Delta=8$, whereas the second 
 
 ## 3. All later rows are exactly the same tail
 
-Every odd residue modulo $C$ has a unique expression $z=\epsilon5^j$ with $\epsilon\in\{1,-1\}$ and $j\pmod Q$. Define $L(z)=j$. Even exponents ignore the sign.
+Every odd residue modulo $C$ has a unique expression $z=\epsilon5^j$ with $\epsilon\in\lbrace1,-1\rbrace$ and $j\pmod Q$. Define $L(z)=j$. Even exponents ignore the sign.
 
 To see the representation directly, $\nu_2(5^{2^k}-1)=k+2$, so 5 has order $Q$ modulo $C$. Its powers fill the entire class 1 modulo four, and their negatives fill the class 3 modulo four. This proves existence and uniqueness of the stated sign and exponent. This standard odd-unit structure is also recorded in [Conrad, Theorem 2.3](https://kconrad.math.uconn.edu/blurbs/gradnumthy/primepowerunitsandGLnQ.pdf).
 
 **Theorem.** For every $v\ge V$,
 
 $$
-\boxed{\mathcal S_v=\{aL\pmod Q:a\text{ odd modulo }Q\}.}
+\boxed{\mathcal S_v=\lbrace aL\pmod Q:a\text{ odd modulo }Q\rbrace.}
 $$
 
 Thus the tail contains exactly $Q/2=C/8$ classes, independently of how large $v$ becomes.
@@ -114,7 +114,7 @@ $$
 
 Choose row $v$ with probability $2^{D_v}/T(C)$, then sample uniformly within its conditional space. Every union class receives probability $1/T(C)$ because the rows are disjoint. Every omitted higher valuation is already represented by row $V$.
 
-Equivalently, draw one uniform integer rank $r\in\{0,\ldots,T(C)-1\}$. Lay out consecutive blocks of sizes $2^{D_1},\ldots,2^{D_V}$, select its block, and decode the remaining conditional rank with the existing cyclic coordinates. The [prototype](union_sampler.py) implements this exact bijection. Its output specifies $C$, $v$, $M_v$, and coefficients of the finite factored spanning list from November 2; it can also expand them into ordinary integer monomial coefficients.
+Equivalently, draw one uniform integer rank $r\in\lbrace0,\ldots,T(C)-1\rbrace$. Lay out consecutive blocks of sizes $2^{D_1},\ldots,2^{D_V}$, select its block, and decode the remaining conditional rank with the existing cyclic coordinates. The [prototype](union_sampler.py) implements this exact bijection. Its output specifies $C$, $v$, $M_v$, and coefficients of the finite factored spanning list from November 2; it can also expand them into ordinary integer monomial coefficients.
 
 The conditional decoder chooses a character-one cyclic generator of smallest order, subtracts it from the other character-one generators, makes its own coefficient odd, and ranges all remaining coordinates independently. It then converts back through the stored polynomial column transformation. This is the existing coordinate proof expressed as deterministic rank decoding. No output-table catalogue, membership rejection, or cross-row deduplication is needed when drawing a class. Preparing the historical evaluation matrices scales with the input domain and spanning-list length, rather than the total number of classes; this prototype retains those matrices and has not been optimized as an app implementation.
 

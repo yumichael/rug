@@ -73,7 +73,7 @@ $$
 \boxed{T(s_1,\ldots,s_c)=\sum_{k=1}^c\frac{R_k}{2k}.}
 $$
 
-All counts use positive integer arithmetic. For computation, put $a_{j,\ell}=[u^\ell]((1+u)/(1-u))^j$. Then
+All counts use positive integer arithmetic. For computation, put $a_{j,\ell}=\left[u^\ell\right]\left((1+u)/(1-u)\right)^j$. Then
 
 $$
 a_{j,0}=1,\quad a_{j,1}=2j,\quad (\ell+1)a_{j,\ell+1}=2j a_{j,\ell}+(\ell-1)a_{j,\ell-1},\qquad A_j(n)=\sum_{\ell=0}^n\ell!S(n,\ell)a_{j,\ell}.

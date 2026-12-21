@@ -63,7 +63,7 @@ This is selector agreement for each fixed recipe. The common $M$ can change with
 **Proof.** The even branch is zero, so all four combiners return the odd pre-value. These values fill precisely
 
 $$
-\{1+Sa:0\le a<T\},\qquad S=2^{w+2},\quad T=N/4,\quad K=ST.
+\lbrace1+Sa:0\le a<T\rbrace,\qquad S=2^{w+2},\quad T=N/4,\quad K=ST.
 $$
 
 The post family has $d \le 1$, so its difference quotient on this class has valuation exactly $d$. At $M_0 = K\cdot 2^d$ it preserves all $T$ groups, and its outputs form the complete congruence class $H(1)$ modulo $S\cdot 2^d$. At $M_0/2$ that class has at most $T/2$ available residues, forcing mergers. Therefore the smallest distinction-preserving modulus is $M_0$. Since $1 \le H(1) \le 4 < S$, none of the residues is zero at $M_0$; the catalogue's additional zero-preservation condition imposes no extra bit. Catalogue and Distinct outputs both select $M_0$.

@@ -42,7 +42,7 @@ $$
 A=P(a\bmod C)\bmod C,\qquad B=P(b\bmod C)\bmod C.
 $$
 
-For a combiner $\circ\in\{\mathrm{XOR},\mathrm{AND},\mathrm{OR}\}$, define
+For a combiner $\circ\in\lbrace\mathrm{XOR},\mathrm{AND},\mathrm{OR}\rbrace$, define
 
 $$
 Z=A\circ B,\qquad 0\le Z<C.
@@ -221,7 +221,7 @@ $$
 For $C=2^c\ge32$, the complete set of these coefficient motifs is represented exactly once by
 
 $$
-0\le v\le c-4,\qquad u\in\{1,3,\ldots,C/4-1\}.
+0\le v\le c-4,\qquad u\in\lbrace1,3,\ldots,C/4-1\rbrace.
 $$
 
 There are $(c-3)C/8$ such exact coefficient motifs. The productive rows are disjoint; later rows add no new coefficient motifs. See [October 13, Sections 6–8](https://github.com/yumichael/rug/blob/e1fde1ca97c9644511d4b4e9a264f532a75b1090/research/2026-10-13-post-power/2026-10-13-xor-post-power-theory.md#6-stronger-valuation-result-the-whole-high-v-tail-repeats).
@@ -254,7 +254,7 @@ $$
 B_{v,u}(z)=\frac{z^{2^vu}-1}{2^{v+2}}\pmod N,\qquad N=C/4.
 $$
 
-They depend only on the pair $\{z,-z\}\pmod C$. The odd-unit representation $z=\pm5^j$ covers all those pairs. The structure of these units and the order of $5$ are standard; see [Conrad, Theorem 2.3](https://kconrad.math.uconn.edu/blurbs/gradnumthy/primepowerunitsandGLnQ.pdf).
+They depend only on the pair $\lbrace z,-z\rbrace\pmod C$. The odd-unit representation $z=\pm5^j$ covers all those pairs. The structure of these units and the order of $5$ are standard; see [Conrad, Theorem 2.3](https://kconrad.math.uconn.edu/blurbs/gradnumthy/primepowerunitsandGLnQ.pdf).
 
 Put
 
@@ -363,7 +363,7 @@ The primitive even table projects by reduction modulo its smaller primitive deno
 For both parities, draw an independent tag $h$ uniformly from five choices and a uniform binary index $k\bmod W$:
 
 $$
-t=4k+h,\quad u=2t+1,\quad v=0\qquad(h\in\{0,1,2,3\}).
+t=4k+h,\quad u=2t+1,\quad v=0\qquad(h\in\lbrace0,1,2,3\rbrace).
 $$
 
 For $h=4$, use even index $k$. This samples all $5W$ affine classes uniformly. It also preserves natural class reduction when the period changes. The five-way tag requires unbiased bounded sampling; the $W$-way index is a power-of-two reduction.
@@ -397,7 +397,7 @@ Fix $C$, the pre-operation, combiner, sample lattice, and $M=2^m$. Let $S_Z$ be 
 For nonzero even values define
 
 $$
-t_{\min}=\min\{\nu_2(z):z\in S_Z,\ z\ne0,\ z\text{ even}\}.
+t_{\min}=\min\lbrace\nu_2(z):z\in S_Z,\ z\ne0,\ z\text{ even}\rbrace.
 $$
 
 If there are such values, put
@@ -491,11 +491,11 @@ This is immediate from divisibility at every position, but it gives a complete m
 For requested equal axis periods $R=2^r>1$, put
 
 $$
-\ell=1+\max\{d((R/2,0)),d((0,R/2))\},
+\ell=1+\max\lbrace d((R/2,0)),d((0,R/2))\rbrace,
 $$
 
 $$
-u=\min\{d((R,0)),d((0,R))\}.
+u=\min\lbrace d((R,0)),d((0,R))\rbrace.
 $$
 
 **Theorem.** The exact axis periods are both $R$ precisely for the finite integers
@@ -563,7 +563,7 @@ Evaluate the primitive table, its occupancy distribution, and the intended color
 Axis periods do not specify every translation symmetry. The complete object is
 
 $$
-\Lambda_m=\{h\in\mathbb Z^2:d(h)\ge m\}.
+\Lambda_m=\lbrace h\in\mathbb Z^2:d(h)\ge m\rbrace.
 $$
 
 It is a lattice containing the coordinate torus periods. Compute its finite subgroup on the torus, then lift it to an integer lattice basis if a minimal fundamental tile is needed. Its index is the fundamental area; it may be smaller than the product of the two least axis periods.
@@ -647,7 +647,7 @@ The independent phase classes are $e\bmod B\mathbb Z^2$; their number is $|\det 
 The displayed period lattice is
 
 $$
-\Lambda_{\mathrm{sample}}=\{h\in\mathbb Z^2:Bh\in\Lambda_F\}.
+\Lambda_{\mathrm{sample}}=\lbrace h\in\mathbb Z^2:Bh\in\Lambda_F\rbrace.
 $$
 
 A spatial symmetry survives on a particular sample phase only if it preserves that coset and induces an integer transformation in the displayed coordinates. A transformation may exchange phases instead. Test all phases before declaring a style symmetric or counting its variants.
@@ -802,10 +802,10 @@ Under the inherited rule $m=c+\nu_2(p)$, this can happen at modest exponents. Od
 
 ### 8.5 AND already has an infinite fixed-period monomial family
 
-Use historical diagonal coordinates, squared pre-operation, AND, and $C=64$. Even pre-values are in $\{0,4,16,36\}$; odd pre-values are in $\{1,9,17,25,33,41,49,57\}$. The complete combined set is
+Use historical diagonal coordinates, squared pre-operation, AND, and $C=64$. Even pre-values are in $\lbrace0,4,16,36\rbrace$; odd pre-values are in $\lbrace1,9,17,25,33,41,49,57\rbrace$. The complete combined set is
 
 $$
-\boxed{S_Z=\{0,16,32\}.}
+\boxed{S_Z=\lbrace0,16,32\rbrace.}
 $$
 
 An axis shift by 16 leaves the even square unchanged and toggles bit five of the odd square. Thus it can exchange combined values zero and 32, while leaving combined value 16 unchanged. Both exchanges occur. A shift by 32 preserves both pre-values.
@@ -1139,7 +1139,7 @@ Other styles need their own projection theorem. Uniform re-decoding at every per
 For a complete sampled table, let $p_z$ be the fraction of cells assigned value $z$. Record:
 
 $$
-\text{support}=|\{z:p_z>0\}|,
+\text{support}=|\lbrace z:p_z>0\rbrace|,
 $$
 
 $$
