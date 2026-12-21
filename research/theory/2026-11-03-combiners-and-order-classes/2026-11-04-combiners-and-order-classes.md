@@ -300,7 +300,7 @@ $$
 
 These falling-factorial coordinates represent each function exactly once. Evaluating successively at $x=0,1,\ldots$ proves uniqueness, while divisibility of $(x)_j$ by $j!$ proves the coefficient reductions. Functional evenness and requested basic-combiner periods are subsequent admissibility conditions. Uniformly choosing these coefficients samples pre-functions, not necessarily resulting numerical patterns uniformly.
 
-A fixed $K$ classification does not classify all pre-powers at their individually selected minimum moduli. For example, the MULT/CLMUL minimum in Section 3 grows with $q$ even if $\nu_2(q)$ stays fixed. One cannot impose one finite pre-power list across changing $K$ without a separate proof.
+A fixed- $K$ classification does not classify all pre-powers at their individually selected minimum moduli. For example, the MULT/CLMUL minimum in Section 3 grows with $q$ even if $\nu_2(q)$ stays fixed. One cannot impose one finite pre-power list across changing $K$ without a separate proof.
 
 ### 5.2 All post-powers at a fixed final modulus
 

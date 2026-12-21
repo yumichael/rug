@@ -52,7 +52,7 @@ These counts concern the reference opposite-checkerboard XOR sampling. A polynom
 
 ## 4. All three selectors agree in the opposite-checkerboard tail
 
-**Theorem for the current post family.** Fix $N = 2^r \ge 8$, an even pre-power $q = 2^w u$ in the erased-even-branch tail $q \ge r+w$, any integer pre-twist $Q$ in the shared family, and any of OR, XOR, ADD, or ABSDIFF. Use the opposite checkerboard, $K = N\cdot 2^w$, and a post $H$ from [the ten-polynomial catalogue family](pre-power-families.md#6-the-catalogue-post-family). Then
+**Theorem for the current post family.** Fix $N = 2^r \ge 8$, an even pre-power $q = 2^w u$ in the erased-even-branch tail $q \ge r+w$, any integer pre-twist $Q$ in the shared family, and any of OR, XOR, ADD, or ABSDIFF. Use the opposite checkerboard, $K = N\cdot 2^w$, and a post- $H$ from [the ten-polynomial catalogue family](pre-power-families.md#6-the-catalogue-post-family). Then
 
 $$
 \boxed{M_{\mathrm{catalogue}}=M_{\mathrm{distinct\ outputs}}=M_{\mathrm{minimum\ period}}=K\,2^d,\qquad d=\nu_2(H'(1)).}
