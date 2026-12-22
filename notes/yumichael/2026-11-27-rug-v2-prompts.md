@@ -699,3 +699,9 @@ Review the Copilot comments.
 """Applying an explicit override preserves the stored "Share base pattern" setting.""" Do we even define what override is referring to? I got confused because I thought it might mean when you copy a pattern from another component. I'm also a little perplexed because I thought I also specified that the app should be able to import some hard coded pattern setting that doesn't come from a seed (is this even recorded here?), and this may or may conflict with the base sharing option. The newest Copilot comments also address this.
 
 Discuss only.
+
+---
+
+**Tile size**. Problem is, $N^2$ square tile, when doubled, takes up bounding square of size $(2N)^2$. So referring to a reference size of $N$ may be confusing. We may need to do something about this in other places. But regarding the original paragraph in question, I like the way the existing first sentence puts it, personally.
+
+The resolution to shared base issue sounds good.
