@@ -1,0 +1,335 @@
+{
+  "version": 6,
+  "references": {
+    "field": {
+      "width": 4096,
+      "height": 1024,
+      "period": null
+    },
+    "inner": {
+      "width": 4224,
+      "height": 1152,
+      "period": 64
+    },
+    "main": {
+      "width": 4480,
+      "height": 1408,
+      "period": 128
+    },
+    "outer": {
+      "width": 4608,
+      "height": 1536,
+      "period": 64
+    }
+  },
+  "resizeModes": {
+    "field": "crop",
+    "inner": "crop",
+    "main": "crop",
+    "outer": "crop"
+  },
+  "keepReference": false,
+  "cellScale": 2,
+  "alignmentVersion": 2,
+  "viewRotation": 90,
+  "k": 10,
+  "aspect": 4,
+  "border": 128,
+  "seed": "495635039",
+  "lock": true,
+  "shared": false,
+  "innerEnabled": true,
+  "outerEnabled": true,
+  "styles": {
+    "field": {
+      "originalHue": 0,
+      "saturationMin": 0,
+      "saturationMax": 1,
+      "toneMin": 0.09,
+      "toneMax": 1,
+      "redMin": 0,
+      "redMax": 1,
+      "greenMin": 0,
+      "greenMax": 1,
+      "blueMin": 0,
+      "blueMax": 1,
+      "gamma": 1,
+      "rgbSaturation": 2,
+      "family": "xor",
+      "parity": "odd",
+      "basis": "diagonal",
+      "rotation": 0,
+      "centered": true,
+      "phaseX": 0,
+      "phaseY": 0,
+      "mode": "rgb",
+      "preset": "heritage",
+      "mapping": "linear",
+      "levels": 0,
+      "lightMin": 0.19,
+      "lightMax": 0.94,
+      "chromaMin": 0.02,
+      "chroma": 0.24,
+      "hue": 0.12,
+      "arc": "short",
+      "contrast": false,
+      "power": 3146527,
+      "draws": [
+        "14129956169589025974",
+        "4341350430367895531",
+        "9274741200444507018",
+        "4830120986773925643",
+        "10256370040940131559",
+        "8038015472555325603"
+      ],
+      "reroll": 0
+    },
+    "inner": {
+      "originalHue": 0,
+      "saturationMin": 0,
+      "saturationMax": 1,
+      "toneMin": 0,
+      "toneMax": 1,
+      "redMin": 0,
+      "redMax": 1,
+      "greenMin": 0,
+      "greenMax": 1,
+      "blueMin": 0,
+      "blueMax": 1,
+      "gamma": 0.9,
+      "rgbSaturation": 1,
+      "family": "xor",
+      "parity": "even",
+      "basis": "diagonal",
+      "rotation": 90,
+      "centered": false,
+      "phaseX": 0,
+      "phaseY": 0,
+      "mode": "rgb",
+      "preset": "heritage",
+      "mapping": "linear",
+      "levels": 0,
+      "lightMin": 0.35,
+      "lightMax": 0.85,
+      "chromaMin": 0,
+      "chroma": 0.12,
+      "hue": 0,
+      "arc": "short",
+      "contrast": false,
+      "power": 1765352,
+      "draws": [
+        "6556017094629486467",
+        "14053772673281407820",
+        "5048417330420718184",
+        "14510466073536710826",
+        "7969454869800086126",
+        "14561788675823488215"
+      ],
+      "reroll": 0
+    },
+    "main": {
+      "originalHue": 0,
+      "saturationMin": 0,
+      "saturationMax": 1,
+      "toneMin": 0,
+      "toneMax": 1,
+      "redMin": 0,
+      "redMax": 1,
+      "greenMin": 0,
+      "greenMax": 1,
+      "blueMin": 0,
+      "blueMax": 1,
+      "gamma": 0.9,
+      "rgbSaturation": 1,
+      "family": "xor",
+      "parity": "even",
+      "basis": "diagonal",
+      "rotation": 90,
+      "centered": false,
+      "phaseX": 0,
+      "phaseY": 0,
+      "mode": "rgb",
+      "preset": "heritage",
+      "mapping": "linear",
+      "levels": 0,
+      "lightMin": 0.35,
+      "lightMax": 0.85,
+      "chromaMin": 0,
+      "chroma": 0.12,
+      "hue": 0,
+      "arc": "short",
+      "contrast": false,
+      "power": 4116968,
+      "draws": [
+        "10868907026468239591",
+        "9506006477971739108",
+        "4796012338449916784",
+        "5502066052503318034",
+        "9855585976672552321",
+        "15060625883986863606"
+      ],
+      "reroll": 0
+    },
+    "outer": {
+      "originalHue": 0,
+      "saturationMin": 0,
+      "saturationMax": 1,
+      "toneMin": 0,
+      "toneMax": 1,
+      "redMin": 0,
+      "redMax": 1,
+      "greenMin": 0,
+      "greenMax": 1,
+      "blueMin": 0,
+      "blueMax": 1,
+      "gamma": 1,
+      "rgbSaturation": 1,
+      "family": "xor",
+      "parity": "even",
+      "basis": "diagonal",
+      "rotation": 0,
+      "centered": true,
+      "phaseX": 0,
+      "phaseY": 0,
+      "mode": "hsv",
+      "preset": "heritage",
+      "mapping": "linear",
+      "levels": 0,
+      "lightMin": 0.35,
+      "lightMax": 0.85,
+      "chromaMin": 0,
+      "chroma": 0.12,
+      "hue": 0,
+      "arc": "short",
+      "contrast": false,
+      "power": 3095074,
+      "draws": [
+        "18155523893714898368",
+        "4282060437480670889",
+        "3225397194054412894",
+        "11074449502101479803",
+        "13852086551568686127",
+        "2411071960348645326"
+      ],
+      "reroll": 0
+    }
+  },
+  "resolved": {
+    "outer": {
+      "N": 16384,
+      "domain": 128,
+      "reference": {
+        "width": 4224,
+        "height": 1152,
+        "period": 64
+      },
+      "resizeMode": "crop",
+      "basis": "diagonal",
+      "cellScale": 2,
+      "alignmentVersion": 2,
+      "modulus": "1024",
+      "power": 1765352,
+      "channels": [
+        {
+          "multiply": "775",
+          "add": "844"
+        },
+        {
+          "multiply": "209",
+          "add": "170"
+        },
+        {
+          "multiply": "221",
+          "add": "215"
+        }
+      ]
+    },
+    "main": {
+      "N": 16384,
+      "domain": 256,
+      "reference": {
+        "width": 4480,
+        "height": 1408,
+        "period": 128
+      },
+      "resizeMode": "crop",
+      "basis": "diagonal",
+      "cellScale": 2,
+      "alignmentVersion": 2,
+      "modulus": "2048",
+      "power": 4116968,
+      "channels": [
+        {
+          "multiply": "463",
+          "add": "484"
+        },
+        {
+          "multiply": "1761",
+          "add": "1554"
+        },
+        {
+          "multiply": "771",
+          "add": "1526"
+        }
+      ]
+    },
+    "inner": {
+      "N": 16384,
+      "domain": 128,
+      "reference": {
+        "width": 4224,
+        "height": 1152,
+        "period": 64
+      },
+      "resizeMode": "crop",
+      "basis": "diagonal",
+      "cellScale": 2,
+      "alignmentVersion": 2,
+      "modulus": "1024",
+      "power": 1765352,
+      "channels": [
+        {
+          "multiply": "775",
+          "add": "844"
+        },
+        {
+          "multiply": "209",
+          "add": "170"
+        },
+        {
+          "multiply": "221",
+          "add": "215"
+        }
+      ]
+    },
+    "field": {
+      "N": 8192,
+      "domain": 8192,
+      "reference": {
+        "width": 4096,
+        "height": 1024,
+        "period": null
+      },
+      "resizeMode": "crop",
+      "basis": "diagonal",
+      "cellScale": 2,
+      "alignmentVersion": 2,
+      "modulus": "8192",
+      "power": 3146527,
+      "channels": [
+        {
+          "multiply": "6509",
+          "add": "4075"
+        },
+        {
+          "multiply": "1813",
+          "add": "3851"
+        },
+        {
+          "multiply": "2511",
+          "add": "6307"
+        }
+      ]
+    }
+  }
+}
