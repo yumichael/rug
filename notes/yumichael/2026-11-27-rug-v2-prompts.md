@@ -645,3 +645,7 @@ Discuss these changes.
 Instead of "Actual dimensions", let's do something like "Bounding square".
 
 "When switching between families with incompatible Full cell counts, the spec selects the nearest supported size, preferring the smaller one on a tie while remembering the intended size." To keep the size the same if we switch and then come back, we'll have to prefer the smaller one one way and the bigger one the other way.
+
+I would prefer a separate shared seed to generate the base pattern for the "Share base pattern".
+
+Discuss, don't edit.
