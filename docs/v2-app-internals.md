@@ -48,17 +48,17 @@ The two slot arrays can be empty. Local histories, counters, and UI state use se
 Each complete rug has the following fields:
 
 - `constructionVersion`: version of the rug construction geometry, supported dimensions, and construction size resolution rules.
-- `masterSeed`: the 128-bit master seed used to initialize component seeds, or null when unavailable.
+- `masterSeed`: the 128-bit master seed used to initialize channel seeds, or null when unavailable.
 - `construction`: all construction settings.
 - `components`: an object keyed by the 14 stable granular component IDs.
 
-The construction record contains `field` with a shape ID and base dimension in cells, `mainBorder` with an enabled flag and intended width ratio, and `innerGuard` and `outerGuard` with enabled flags, intended width ratios, construction IDs (`single`, `double`, `triple`), and triple-specific `widerBand` and `mirrorBands` fields. The outer guard also has `mirrorInnerGuard`.
+The construction record contains `field` with a shape ID and shorter-side dimension in cells, `mainBorder` with an enabled flag and intended width ratio, and `innerGuard` and `outerGuard` with enabled flags, intended width ratios, construction IDs (`single`, `double`, `triple`), and triple-specific `widerBand` and `mirrorBands` fields. The outer guard also has `mirrorInnerGuard`.
 
-Store intended ratios as reduced positive rational pairs of bounded integers (numerator and denominator), restricted to powers of two. Resolve actual and hypothetical construction dimensions according to the [construction rules](v2-app.md#rug-construction). Do not serialize derived dimensions as independent settings.
+Use the field shape choices and dimension limits in the app spec. Derive the longer side from the shape ratio and shorter-side cell count, with both dimensions at most 4096 cells. Store intended construction size ratios as reduced positive rational pairs of bounded integers (numerator and denominator), restricted to powers of two. Resolve actual and hypothetical construction dimensions according to the [construction rules](v2-app.md#rug-construction). Do not serialize derived dimensions as independent settings.
 
 For an interior rectangle of width and height `W` and `H`, let `D` be the greatest power of two dividing both. A frame of width `w` is fillable exactly when `w` divides both `W` and `H`. For a guard of total width `G`, the widest band has width `G` for Single and `G/2` for Double or Triple. The guard is fillable exactly when that widest width divides both interior dimensions: each preceding narrower band adds a multiple of the widest width to the dimensions. Thus its upper width bound is `D` for Single and `2D` for Double or Triple.
 
-With the main border width `B` dividing both field dimensions, an enabled inner guard must also have `2G` divisible by `B` when the main border is enabled. This gives the additional lower bound `B/2`. A mirrored guard's shared width must satisfy the constraints of both guards; since the widest band divides `2G`, the outer guard condition with the main border enabled further requires the widest band width to divide `2B`. Intersect these bounds with the construction minima. Resolve intended widths by clamping to the resulting power-of-two ranges.
+With the main border width `B` dividing both field dimensions, an enabled inner guard must also have `2G` divisible by `B` when the main border is enabled. This gives the additional lower bound `B/2`. A mirrored guard's shared width must satisfy the constraints of both guards; since the widest band divides `2G`, the outer guard condition with the main border enabled further requires the widest band width to divide `2B`. Intersect these bounds with the construction minima. Resolve intended widths by clamping to the resulting power-of-two ranges. Derive the clamping indicator and intended and actual cell widths from the stored ratios and resolved geometry.
 
 Use the following component IDs. These are also the IDs used in RNG paths and local history metadata. The history's display prefixes remain those in the app spec.
 
@@ -72,7 +72,7 @@ Store complete records even for mirrored members. Derive the mirrored groups fro
 
 A component consists of `patternStyle` and `colorStyle`. The pattern record contains:
 
-- `patternSeed`: the component's current 128-bit seed.
+- `channelSeeds`: an ordered array of three 128-bit seed strings indexed by sampled channel (0, 1, 2).
 - `rngVersion`: version of the deterministic seed expansion and stream primitive.
 - `samplerVersions`: a map from each pattern family ID to its sampler version, covering inactive families as well.
 - `patternFamily`: currently selected pattern family ID.
@@ -87,9 +87,9 @@ Use family IDs `checkerboard-xor-even`, `checkerboard-xor-odd`, `checkerboard-ev
 
 Resolve a relative tile side by multiplying the intended ratio by the component's resolved reference dimension and clamping to the supported power-of-two tile side range. Convert between the actual side length and the ratio when changing sizing modes. The sampler contract derives the mathematical domain from the actual tile size.
 
-For the checkerboard even pre-powers family, the versioned sampler contract maps the underlying mathematical domain to the checkerboard-opposite reference side N and its available group IDs, including small-domain extensions. Resolve the effective selection and fallback indicator from `prePowerGroups` according to the [pattern style rules](v2-app.md#pattern-style); neither is an independently serialized setting.
+For the checkerboard even pre-powers family, the versioned sampler contract maps the underlying mathematical domain to the checkerboard-opposite reference side N and its available group IDs, including small-domain extensions. Resolve the effective selection and fallback indicator from `prePowerGroups` according to the [pattern style rules](v2-app.md#pattern-style); neither is an independently serialized setting. The stored combiner set is retained but inapplicable when the effective group set contains only `tail`.
 
-The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The renderer's versioned control schema defines the exact allowed values and quantization.
+The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The renderer's versioned control schema defines the exact allowed values. After applying channel negation, phase, and assignment, use the normalized coordinate ranges, sinusoidal mapping, color-level quantization, and RGB byte rounding specified in the app's color style section. Hue remains circular; the non-circular mapped coordinates and normalized RGB coordinates have inclusive endpoints. Version the conversion pipeline as part of `renderVersion`.
 
 ### Mathematical draw descriptor and overrides
 
@@ -105,13 +105,13 @@ A draw descriptor is a JSON object containing the effective inputs to the mathem
 }
 ```
 
-The `patternFamily` and `samplerVersion` identify the versioned sampler contract. The `domainSize` identifies the underlying mathematical domain derived from the tile size before stretch; its encoding is defined by the sampler contract (the checkerboard-opposite reference side in this example). The sampler contract derives operand moduli and other mathematical parameters from that domain. Include the sorted `combiners` set only for even pre-power families, and the sorted effective `prePowerGroups` set only for checkerboard even pre-powers. Do not construct a descriptor for an invalid style. Include any additional effective sampler inputs in the corresponding versioned descriptor.
+The `patternFamily` and `samplerVersion` identify the versioned sampler contract. The `domainSize` identifies the underlying mathematical domain derived from the tile size before stretch; its encoding is defined by the sampler contract (the checkerboard-opposite reference side in this example). The sampler contract derives operand moduli and other mathematical parameters from that domain. Include the sorted `combiners` set only for odd-odd even pre-powers or checkerboard even pre-powers with at least one effective head group, and the sorted effective `prePowerGroups` set only for checkerboard even pre-powers. A tail-only checkerboard descriptor omits `combiners` regardless of the remembered selection. Do not construct a descriptor for an invalid style. Include any additional effective sampler inputs in the corresponding versioned descriptor.
 
 Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
 
 Use a fixed family-specific reference coordinate system for sampling and equality-class indexing. The sampler contract defines the mathematical domain for the requested tile size, including small-domain extensions. The placement contract maps the realization to display coordinates for each supported orientation.
 
-Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and optional `channelPhases`, `channelAssignment`, and `channelMappings` fields. For example, an override of the first channel's phase could be stored as:
+Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and optional `channelNegations`, `channelPhases`, `channelAssignment`, and `channelMappings` fields. For example, an override of the first channel's phase could be stored as:
 
 ```json
 [
@@ -126,11 +126,11 @@ Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and opti
 ]
 ```
 
-`channelPhases` contains three values in [0, 1) or null, indexed by sampled channel. A null entry or absent field uses the seed-derived phase. `channelAssignment` is a permutation of 0, 1, 2 in color-channel order, with identity as the default. `channelMappings` contains three explicit mathematical mappings or null; a null entry or absent field uses the seed-derived mapping. Apply phase values by sampled-channel index before applying the assignment permutation.
+`channelNegations` contains three booleans indexed by sampled channel; an absent field means all false. `channelPhases` contains three values in [0, 1) or null, indexed by sampled channel. A null entry or absent field uses the seed-derived phase. `channelAssignment` is a permutation of 0, 1, 2 in color-channel order, with identity as the default. `channelMappings` contains three explicit mathematical mappings or null; a null entry or absent field uses the seed-derived mapping. Evaluate the unphased mapping, negate its output if the corresponding flag is true, and add the resolved phase modulo one, all by sampled-channel index. Then apply the assignment permutation.
 
-The canonical JSON of a descriptor uniquely identifies its override record and can serve as a lookup key in an in-memory map. Serialize the override collection as an array of records sorted by this key, with no duplicate descriptor identities. The override collection belongs to the enclosing pattern record, so individual override records do not need to include the pattern seed or RNG version.
+The canonical JSON of a descriptor uniquely identifies its override record and can serve as a lookup key in an in-memory map. Serialize the override collection as an array of records sorted by this key, with no duplicate descriptor identities. The override collection belongs to the enclosing pattern record, so individual override records do not need to include the channel seeds or RNG version.
 
-Ordinary seed-derived realizations do not need to be serialized. The seed, versions and descriptor are enough to recover them. A generated realization may be cached as an implementation detail. Saving, copying or recording history must capture any explicit mappings and overrides needed to reconstruct the exact pattern, not a cache handle.
+Ordinary seed-derived realizations do not need to be serialized. The channel seeds, versions, and descriptor are enough to recover them. A generated realization may be cached as an implementation detail. Saving, copying or recording history must capture any explicit mappings and overrides needed to reconstruct the exact pattern, not a cache handle.
 
 ### Explicit mathematical realizations
 
@@ -140,7 +140,7 @@ Define a versioned tagged union of channel mapping representations. The initial 
 - `xor-polynomial`: canonical input modulus, post-modulus, sparse polynomial terms (exponent and coefficient), and exact normalization convention. Use a finite representative of the sampled class.
 - `partition-levels`: a versioned equality-class evaluator and assigned normalized values indexed by class ID. The evaluator can use a pre-power, twist polynomial, operand modulus, and combiner to identify a class by its raw output, or use a direct indexing formula (such as unordered operand-class pairs). The evaluator contract defines how to encode its class IDs and corresponding values.
 
-Every representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased channel mapping in the family's reference coordinates without consulting the seed. The effective channel phase is applied separately, including for explicit mappings. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
+Every representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased channel mapping in the family's reference coordinates without consulting the seed. Apply the effective channel negation and phase separately, including for explicit mappings. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
 
 For the XOR families, the anchored modular tables in the [positive-valuation union research](../research/theory/2026-11-14-2-xor-positive-valuation-union/report.md) provide a useful canonical comparison representation. For equality samplers, the raw partitions and class levels in the [odd-odd research](../research/theory/2026-11-21-odd-odd-samplers/report.md) are the corresponding representation. A canonical draw descriptor identifies which style the override belongs to; the explicit mapping itself need not be in that sampler's support. Validate its domain and spatial compatibility independently of sampler membership.
 
@@ -148,11 +148,11 @@ To represent a compatible legacy pattern, encode its mathematical channel mappin
 
 ### Loading, equality and versioning
 
-Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered component seed derived from `masterSeed` need not match a lost independently rerolled seed. Separate structural validation of a record from eligibility to sample its current pattern style.
+Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered channel seed derived from `masterSeed` need not match a lost seed from a later component generation action. Recover only missing channel seeds, retaining the present ones. Separate structural validation of a record from eligibility to sample its current pattern style.
 
-Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Normalize overrides by omitting identity channel assignments, phase or mapping arrays containing only null, and individual phase overrides equal to their seed-derived phases. Remove records with no remaining override fields. Retain intended settings even when temporarily unavailable. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
+Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Normalize overrides by omitting identity channel assignments, all-false channel negation arrays, phase or mapping arrays containing only null, and individual phase overrides equal to the corresponding channel's seed-derived phases. Remove records with no remaining override fields. Retain intended settings even when temporarily unavailable. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
 
-Implement [workspace imports](v2-app.md#workspace-state-export) using the built-in registry and normalized rug equality. Assign fresh user slot IDs to admitted slots when importing rugs. For workspace replacement, preserve unique user slot IDs and maintain a mapping of incoming IDs to resulting IDs, including slots converted from retired built-ins or deduplicated against existing slots. Resolve `selectedSlotId` through this mapping. Slot ID remapping never changes component seeds or overrides.
+Implement [workspace imports](v2-app.md#workspace-state-export) using the built-in registry and normalized rug equality. Assign fresh user slot IDs to admitted slots when importing rugs. For workspace replacement, preserve unique user slot IDs and maintain a mapping of incoming IDs to resulting IDs, including slots converted from retired built-ins or deduplicated against existing slots. Resolve `selectedSlotId` through this mapping. Slot ID remapping never changes channel seeds or overrides.
 
 Schema migrations may rewrite encodings but must retain the RNG, sampler, representation and rendering versions necessary for existing rugs. Preserve old versioned evaluators or migrate to equivalent explicit mathematical mappings. A newly generated component can adopt the current RNG and sampler versions; existing seed-derived draws keep their versions through ordinary editing, copying and restoration. Version numerical conversion and RGB quantization as part of the rendering contract.
 
@@ -172,9 +172,9 @@ Internally deduplicate immutable snapshots or mappings if useful, while ensuring
 
 ### Seed hierarchy
 
-Use `crypto.getRandomValues` to choose a fresh 16-byte master seed for each initialization and generation action. All deterministic derivation after that uses the versioned app RNG. Slot UUIDs, history counters and database keys are not pattern seeds.
+Use `crypto.getRandomValues` to choose a fresh 16-byte master seed for each initialization and generation action. All deterministic derivation after that uses the versioned app RNG. Slot UUIDs, history counters and database keys are not channel seeds.
 
-For initialization, apply the component seed derivation to each granular ID. For a generation transaction, apply it to each independently editable selected component's ID or mirrored group's source ID, then commit the resulting component states atomically.
+For initialization, derive three channel seeds for each granular component ID. For a generation transaction, derive three new channel seeds for each independently editable selected component's ID or mirrored group's source ID, then commit the resulting component states atomically. Store the three seeds explicitly, using the same three seeds for all members of a mirrored group. The channel seeds are stable across changes to draw descriptors or channel assignment.
 
 The initialization seed is optional recovery metadata; no action counter, generation history, current master seed, or sequence of previous draws is needed to reproduce a rug.
 
@@ -182,12 +182,12 @@ The initialization seed is optional recovery metadata; no action counter, genera
 
 Propose SHA-256 for path derivation and ChaCha20 for deterministic counter-based streams. These are precisely specified, portable primitives with no dependence on platform-specific random number generation or global mutable state. The app owns their versioned implementation and test vectors. The seed is not a security credential.
 
-Derive a 32-byte key from a 128-bit `seed` and a path using SHA-256 over the UTF-8 bytes of the canonical JSON array `["rug-rng-v1", seed, path]`. Use the seed's lowercase 32-digit hexadecimal encoding. The caller supplies a master seed for component seed derivation or a component's `patternSeed` for channel stream derivation.
+Derive a 32-byte key from a 128-bit `seed` and a path using SHA-256 over the UTF-8 bytes of the canonical JSON array `["rug-rng-v1", seed, path]`. Use the seed's lowercase 32-digit hexadecimal encoding. The caller supplies a master seed for channel seed derivation or an individual stored channel seed for stream derivation.
 
-For example, the input for deriving the field's seed from an illustrative master seed is:
+For example, the input for deriving the field's first channel seed from an illustrative master seed is:
 
 ```json
-["rug-rng-v1","0123456789abcdef0123456789abcdef",["component","field"]]
+["rug-rng-v1","0123456789abcdef0123456789abcdef",["component","field","channel","0"]]
 ```
 
 For seed derivation use the first 16 bytes of the resulting hash. For random streams use the entire hash as the ChaCha20 key. Use the IETF ChaCha20 construction with a 96-bit all-zero nonce, 32-bit block counter starting at zero, and the standard 20 rounds. A path-derived key is dedicated to its stream. Read output bytes in block order; the block counter and byte offset define the stream position. Reject stream exhaustion instead of wrapping the counter. A separate path for a further substream is available whenever a sampler requires more capacity.
@@ -196,9 +196,9 @@ Use explicit integer arithmetic, byte order and test vectors for cross-language 
 
 ### Paths
 
-Derive a component seed from a master seed using `["component", componentId]`. The same convention works for initialization and rerolling because each action uses a new master seed. For a mirrored group, `componentId` is the current source's granular ID.
+Derive each channel seed from a master seed using `["component", componentId, "channel", channelId]`, where `channelId` is the sampled-channel index as the string `"0"`, `"1"`, or `"2"`. The same convention works for initialization and generation because each action uses a new master seed. For a mirrored group, `componentId` is the current source's granular ID.
 
-From a component seed, derive channel streams with the prefix `["draw", descriptor, channelId]`, where `descriptor` is the draw descriptor object and `channelId` is the string `"0"`, `"1"` or `"2"`. Append a purpose string to create separate streams:
+From each stored channel seed, derive that channel's streams with the prefix `["draw", descriptor]`, where `descriptor` is the draw descriptor object. Append a purpose string to create separate streams:
 
 - `"mapping"`: select the mathematical mapping or equality partition, including any exact weighted choices and rejection sampling needed by the versioned sampler.
 - `"levels"`: place the selected equality classes on the numerical value grid.
@@ -206,18 +206,17 @@ From a component seed, derive channel streams with the prefix `["draw", descript
 
 Each sampler version defines any further subpaths, their encodings, and their consumption rules. Unneeded streams are left unused.
 
-For example, the mapping stream of sampled channel 1 in the earlier descriptor has the path:
+For example, the mapping stream of any sampled channel in the earlier descriptor uses that channel's seed with the path:
 
 ```json
 [
   "draw",
   {"combiners":["add","or","xor"],"domainSize":64,"patternFamily":"checkerboard-even-pre-powers","prePowerGroups":["head:-1","head:3","tail"],"samplerVersion":1},
-  "1",
   "mapping"
 ]
 ```
 
-The draw path intentionally excludes the rug slot ID, granular component ID, history ID, color space, channel assignment, channel phase, orientation, stretch, symmetry center, tile lock flag, and intended ratios. The component ID participates only when deriving a new component seed. The seed-derived mapping, levels, and phase depend only on the component seed, RNG version, descriptor, and stream path; overrides are applied to their outputs.
+The draw path excludes the rug slot ID, granular component ID, sampled-channel index, history ID, color space, channel assignment, channel negation, channel phase, orientation, stretch, symmetry center, tile lock flag, and intended ratios. The component ID and sampled-channel index participate only when deriving a new channel seed. The seed-derived mapping, levels, and phase of each channel depend only on that channel's stored seed, RNG version, descriptor, and stream path; overrides are applied to their outputs.
 
 ### Random primitives and distributions
 
@@ -231,21 +230,21 @@ Define the following shared primitives over a path stream:
 
 Implement the sampler targets specified in [Pattern style](v2-app.md#pattern-style) using exact integer choices and the versioned research coordinates. For XOR, evaluate the deterministic numerical shift-class representative produced by the versioned sampler.
 
-For equality samplers, use the canonical tail partition as the tail witness for checkerboard draws, and use a canonical spatial partition representation for deduplication across the requested scope. A reference level-assignment algorithm visits canonical class IDs in increasing order, drawing 53-bit numerators and rejecting previously used ones. Canonical class IDs must depend on the spatial partition, not raw combiner labels or enumeration order. The sampler contract must specify their deterministic order or a provably equivalent implicit indexing.
+For equality samplers, use the canonical tail partition as the tail witness for checkerboard draws when `tail` is effective, and use a canonical spatial partition representation for deduplication across the requested scope. A reference level-assignment algorithm visits canonical class IDs in increasing order, drawing 53-bit numerators and rejecting previously used ones. Canonical class IDs must depend on the spatial partition, not raw combiner labels or enumeration order. The sampler contract must specify their deterministic order or a provably equivalent implicit indexing.
 
-Use the sampled equality-class levels directly. For each family, add the resolved phase modulo one using ordinary floating-point arithmetic. Numerical differences may be lost to rounding or color conversion.
+Use the sampled equality-class levels directly. For each family, let $u$ be the normalized unphased output of the mapping (already anchored for XOR), $s$ be -1 when negated and 1 otherwise, and $\phi$ be the resolved phase. Evaluate $(su+\phi)\bmod 1$ as a circular value in [0, 1) using floating-point arithmetic, with a rounded endpoint of 1 interpreted as 0. In an anchored mapping, $u=0$ at the anchor, so its phased output is $\phi$ in either negation state. Numerical differences may be lost to rounding or color conversion.
 
 For large domains, an explicit set of used numerators and the full class table may be too expensive. The reference algorithm is a distributional and reproducibility specification, not a claim of practical performance at every requested size. Research a compact exact indexing and level-assignment algorithm before freezing the sampler versions. A different draw algorithm or canonical class ordering requires its own version. In particular, replacing the distinct uniform levels with independent hashes of raw labels is not equivalent to this sampler.
 
 ### Reproducibility and implementation checks
 
-Use pure draw functions of the component seed, versioned descriptor and explicit overrides. Cache by those inputs, never by slot identity. Each worker receives immutable inputs; cancellation, parallel execution, preview resolution, draw order and cache hits do not consume randomness belonging to another draw. A history entry or export must represent the committed settings even if an expensive evaluation is still pending.
+Use pure draw functions of the stored channel seeds, versioned descriptor, and explicit overrides. Cache by those inputs, never by slot identity. Each worker receives immutable inputs; cancellation, parallel execution, preview resolution, draw order and cache hits do not consume randomness belonging to another draw. A history entry or export must represent the committed settings even if an expensive evaluation is still pending.
 
 Before freezing the version 1 contracts, establish JavaScript tests against fixed reference vectors for canonical JSON encoding, seed derivation, stream blocks, rejection sampling, large integer weights, and representative channel realizations. Use existing mathematical research results as reference cases for the sampler tests. Keep tests and fixtures outside the app's HTML file so the deployed app can remain self-contained. Test the following implementation invariants in addition to the behavioral requirements in the app spec:
 
-- Equivalent effective inputs have byte-identical canonical descriptor encodings, including across all orientations at the same mathematical domain.
-- Independent stream outputs are invariant under evaluation order, parallel execution, and the presence of overrides. Verify that channel stream derivation uses only the component's pattern seed, and that equality-class levels are assigned directly from the level stream.
-- Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels.
+- Equivalent effective inputs have byte-identical canonical descriptor encodings, including across all orientations at the same mathematical domain and across all stored combiner selections for tail-only checkerboard draws.
+- Independent stream outputs are invariant under evaluation order, parallel execution, and the presence of overrides. Verify that each channel's stream derivation uses only its own stored seed, the RNG version, descriptor, and stream path, and that equality-class levels are assigned directly from the level stream. Verify that changing a single stored seed can affect only its channel's seed-derived realization, while the generation action replaces all three seeds together.
+- Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels. Verify channel negation before phase, preservation of the anchored phase, and that negations and phases follow sampled channels through assignment changes. Test color-level quantization at 0, 1, and internal boundaries, and RGB byte rounding at both endpoints and representative interior values.
 - Versioned sampler fixtures verify the requested class probabilities, equality signatures, tile sizes, and symmetry, including small-domain extensions. Geometry fixtures cover odd and even stretch multipliers, frame fillability, mirror constraints, and restoration of intended size ratios after clamping.
 - Workspace history navigation preserves later saves and unrelated slots, including when an imported or deleted slot is removed and restored. Verify multi-slot deletions and repeated undo/redo.
 - A second instance sharing the local database is blocked while another holds the lock. Verify that it cannot modify local state and that it loads the latest autosaved state after acquiring the lock when the first instance closes.
