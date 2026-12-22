@@ -571,4 +571,34 @@ Wait, I don't like this: `Math.min(n - 1, Math.floor(n * x)) / (n - 1)`. There's
 
 ---
 
-Let's just keep the quantization the same for simplicity; just to expand on that, it's not mostly the dyadic values that contribute to landing on the boundaries, because we add a random phase; rather it's the mapping to the color channel's space, e.g. the sinusoidal, that does it.
+Let's just keep the quantization the same for simplicity; just to expand on that, it's not mostly the dyadic values that contribute to landing on the boundaries, because we add a random phase; rather it's select mappings to the color channel's space, e.g. the sinusoidal, that does it.
+
+---
+
+Let's make minimum field dimensions have shorter side 2 cells. Actually, can you tell me how this will interact with logically possible border and guard sizes?
+
+Add a small clarification in the "Channel assignment" item that the color channel mapping follows after the transformations listed above.
+
+"Apply color-level quantization before range mapping and the remaining color adjustments." Doesn't this actually dissolve my concern about the asymmetry between 0 and 1 for the quantization? The values before "range mapping" (I guess that means the map to the color channel's numerical range) are all circular, having canonical range [0, 1), so 1 can always be treated as 0 (not just for hue).
+
+Reading the internals doc, you are still making the mistake of reiterating behavioral expectation in the internals doc, which is supposed to only cover under-the-hood design choices.
+
+"Use the field shape choices and dimension limits in the app spec." What's the point of this sentence in the internals doc? Similarly you say ", with both dimensions at most 4096 cells." in the next sentence, which just repeats the app spec.
+
+Similarly, is this sentence "Derive the clamping indicator and intended and actual cell widths from the stored ratios and resolved geometry." necessary in the internals doc?
+
+Is "The stored combiner set is retained but inapplicable when the effective group set contains only `tail`." necessary in the internals doc?
+
+Also "After applying channel negation, phase, and assignment, use the normalized coordinate ranges, sinusoidal mapping, color-level quantization, and RGB byte rounding specified in the app's color style section. Hue remains circular; the non-circular mapped coordinates and normalized RGB coordinates have inclusive endpoints. Version the conversion pipeline as part of `renderVersion`.".
+
+Is "The channel seeds are stable across changes to draw descriptors or channel assignment." necessary?
+
+Also review Copilot's comments on the PR.
+
+Discuss.
+
+---
+
+Ok just keep minimum short-side field dimension at 8 because it makes selecting aspect ratio easier. But allow border width to go down to 1; this shouldn't cause any (new) problems right?
+
+I'm not sure I understand why it's not good if we bring quantization before color mapping. Can you explain what happens? But otherwise I do like the separate treatment for hue.
