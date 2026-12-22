@@ -602,3 +602,40 @@ Discuss.
 Ok just keep minimum short-side field dimension at 8 because it makes selecting aspect ratio easier. But allow border width to go down to 1; this shouldn't cause any (new) problems right?
 
 I'm not sure I understand why it's not good if we bring quantization before color mapping. Can you explain what happens? But otherwise I do like the separate treatment for hue.
+
+---
+
+Let's edit the app v2 spec to include what I want for the pattern families.
+
+I want a separate option for each of these families:
+
+1. The established uniform odd post-powers only no-pre-op XOR post-polynomials (when the post-polynomials are restricted to have odd-sum coefficients). Suggest name for the family; "Opposite-parity XOR (odd)"?
+    - Use the same family-specific options as currently specified.
+2. The established uniform even post-powers only no-pre-op XOR post-polynomials (when the post-polynomials are restricted to have odd-sum coefficients), with the set of powers in the terms being of the same valuation class. Suggest name for the family; "Opposite-parity XOR (even)"?
+    - Use the same family-specific options as currently specified.
+3. Head/tail samplers using the simple and lightning-fast uniform pre-functions with IID levels. Suggest name for the family; "Even-pre-power opposite parity"?
+    - Use the same family-specific options as currently specified.
+4. Symmetric integer-coefficients-only polynomials centered at 0, sampled using the simple and lightning-fast uniform operand functions with IID levels, fixed at family minimum pre-modulus with no extra pre-bits. Suggest name for this family; "Symmetric 0-centered polynomial (square)"?
+    - Use similar family-specific combiners selector as the head/tail family (but there are more combiners here).
+5. Symmetric integer-coefficients-only polynomials centered at -1/2, sampled using the simple and lightning-fast uniform operand functions with IID levels, fixed at family minimum pre-modulus with no extra pre-bits. But exclude the XOR combiner. Suggest name for this family; "Symmetric -1/2-centered polynomial (square)"?
+    - Use similar combiners selector as centered-at-0 family.
+6. Same as above but with only XOR combiner, because XOR combiner is special in that its tile shape is diamond instead of square. Suggest name for this family; "Symmetric -1/2-centered polynomial (diamond)"?
+    - Do not include a combiner selector.
+
+Add a "Share base pattern" checkbox (default unchecked) in all the families. For the no-pre-op XOR families, this locks each channel to use the same polynomial, but with independently randomly drawn odd multipliers on the whole polynomial. For the other families, which are all equality class samplers, this locks each channel to the same function that generates the equality classes, offering variety between the channels only by independently choosing equality class levels.
+
+We need to specify how the pattern orientations work. Instead of "Diagonal", rename it to something like "Full" (other suggestions?). The reason is for most of the symmetric polynomials, the full orientation has square tiles. For the symmetric polynomials the doubled-full resamplings correspond to the doubled orientation options.
+
+For sticking with the same pattern across different orientations of the tiling, anchor on the number of cells in the full pattern (which doesn't have to be a perfect square). Display it to the user as e.g. $1024^2/2$. Please provide feedback on how this affects UX of knowing exactly what size the reoriented tile takes.
+
+Make the UI show distinction between square and diamond tiles (after considering orientation). I am thinking of using symbols to represent the fundamental tile shape alongside a label of "Tile shape".
+
+- Perfectly symmetric diamond: just a square rotated to make a diamond.
+- Perfectly symmetric square (centered at either 0 or -1/2): just a square.
+- Horizontally doubled versions: put a horizontal line segment in the middle of the shape, but don't make it reach the edges, just keep it floating in the middle.
+- Vertically doubled versions: same as horizontal but with a vertical line segment.
+- Square but with rectangle symmetry (just odd-powered no-pre-op XOR): not sure; suggestions?
+
+Lastly, for small tile sizes, the research lab already includes down to 2x2 sizes (which may break the claimed family tile shape, but the "Tile shape" label should flexibly reflect the actual tile shape given the specific degenerate size). Also allow down to 1x1 size. 1x1 size will just have a random phase in each channel.
+
+Discuss these changes.
