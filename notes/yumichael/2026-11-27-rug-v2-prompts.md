@@ -475,3 +475,62 @@ I actually wanted color levels to be the only shared control between color space
 - What does "Keep the exact symmetry alignment for every multiplier." mean?
 - In the paragraph with this sentence, "Compare relative tile sizes by their intended ratios and use each component's own reference dimension to calculate its actual tile size.", should this exposition on tile size UI be there or rather consolidated in the tile size section under "Pattern style"?
 - "Concurrent tabs cannot silently overwrite newer workspace state with stale snapshots." How would this be implemented? Might it be better to just notice when the user has multiple tabs open on the rug app using the same save location and notify the user only one instance of the app can be open at a time, like how Netflix does for example?
+
+---
+
+Before acting on the following ask, discuss with me on its design and be sure to clarify with me if you have any confusion or hangups about it:
+
+```md
+Update the `rug` v2 app specification and accompanying internals specification to incorporate a two-collection model:
+
+- **Workspace**: the user's primary collection of rug slots, including built-in rugs.
+- **Rug bundle**: an independently editable collection of rug slots for import, export, sharing, and archival.
+
+Both collections are autosaved in IndexedDB. The bundle is not associated with a particular external file.
+
+Support selecting, editing, saving, renaming, reordering, and deleting rugs in either collection, subject to the existing restrictions on built-in rugs. Support multi-selection and bulk collection-management operations, including selecting all.
+
+Use the following action terminology:
+
+- "Copy to bundle"
+- "Copy to workspace"
+- "Move to workspace"
+- "Replace bundle from file…"
+- "Append to bundle from file…"
+- "Export bundle to file…"
+- "Clear bundle"
+
+When the bundle is empty, change the export button's label to "Export workspace to file…" and export the workspace instead. Use the same `.rugs` file format in both cases. Exporting does not modify either collection.
+
+Copy and move entire rug slots, including their saved configurations and drafts. Copies are independent. Allow built-in rugs to be copied into the bundle as user-saved rug slots. Preserve the existing deduplication and name-conflict handling principles, adapting them to transfers between collections and appending from files.
+
+File imports act exclusively on the bundle. Validate files before applying their contents. Make destructive collection-management operations undoable, and make transfers between collections atomic and undoable as single editing actions.
+
+Integrate the bundle into the existing rug selection, component copying, edit history, generation histories, persistence, and responsive UI specifications. Resolve any resulting inconsistencies, particularly around slot identities, built-in rug handling, and selection state.
+
+These changes naturally mean the user cannot replace the workspace anymore. Also get rid of the "Reset workspace" action; if the user wants to clean up the workspace, they have to go to the multi-select menu and select all user-saved rugs in the workspace and delete them, which remains an undoable action.
+
+Revise the relevant sections in place so that the documents describe a coherent design, rather than presenting the bundle mechanism as an amendment to the previous proposal.
+```
+
+---
+
+About "Moving a duplicate": "Suppose the bundle contains a slot that would be skipped according to the deduplication rule.": In this case, still remove the slot from the bundle. No information is lost anyway, so I think it's better to be on the side that cleans up more.
+
+Just curious, do we want to save rug slot IDs in the save files, and keep them as the same when importing?
+
+Answers to your questions:
+
+1. No.
+2. Yes.
+3. Yes.
+4. Yes.
+5. Yes.
+
+~~If nothing else, make a new PR to incorporate this into the v2 spec.~~
+
+---
+
+(Note, I probably have to create a fork in the ongoing v2 design chat because I realized I wasn't 100% sure about the two-collection save design, so I'd rather get the other smaller misc changes in first before getting the two-collection change in. The misc changes prompts continue below.)
+
+---
