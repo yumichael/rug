@@ -679,3 +679,15 @@ In the internals, let's represent the `tileSize` with more details, e.g. adding 
 "When base sharing is effective, the complete set of explicit and seed-derived channel mappings must respect the shared-base relationship." What does this mean?
 
 "When the base is shared, sample an odd multiplier uniformly for each channel modulo the post-modulus and multiply the anchored polynomial values by it modulo that modulus. At reference side one and for the constant reference-side-two cases, use a zero unphased mapping with no multiplier or level draw." Isn't this just repeating what's in the app spec again?
+
+Discuss.
+
+---
+
+"Reference behavioral requirements in the app spec." Does this mean define behavioral requirements in the app spec, or make references to the app spec when mentioning behavioral requirements?
+
+I think we can skip the `referenceShape`. It's redundant for now, and only begs the question of what happens when it conflicts with the cell count.
+
+"Explicit mappings and sharing" I think it's fine to make base sharing be functionally enforced when checked, and also not become unchecked without the user explicitly unchecking it. So.. I guess the phrasing is fine? I'm not sure. I also didn't think through all the details of overridden explicit pattern specifications.
+
+Review the Copilot comments.
