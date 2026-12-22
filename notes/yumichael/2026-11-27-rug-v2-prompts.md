@@ -691,3 +691,11 @@ I think we can skip the `referenceShape`. It's redundant for now, and only begs 
 "Explicit mappings and sharing" I think it's fine to make base sharing be functionally enforced when checked, and also not become unchecked without the user explicitly unchecking it. So.. I guess the phrasing is fine? I'm not sure. I also didn't think through all the details of overridden explicit pattern specifications.
 
 Review the Copilot comments.
+
+---
+
+"When switching between families with Full square and diamond tiles, preserve the Full reference side by mapping $N^2$ to $N^2/2$ or the reverse. For either sizing mode, resolve the intended Full cell count by choosing the available power of two with the nearest exponent. Break a tie toward the smaller exponent for a Full diamond family and toward the larger exponent for a Full square family." The last two sentences seem like just a more confusing way to say the first sentence. Can you make this clearer?
+
+"""Applying an explicit override preserves the stored "Share base pattern" setting.""" Do we even define what override is referring to? I got confused because I thought it might mean when you copy a pattern from another component. I'm also a little perplexed because I thought I also specified that the app should be able to import some hard coded pattern setting that doesn't come from a seed (is this even recorded here?), and this may or may conflict with the base sharing option. The newest Copilot comments also address this.
+
+Discuss only.
