@@ -639,3 +639,9 @@ Make the UI show distinction between square and diamond tiles (after considering
 Lastly, for small tile sizes, the research lab already includes down to 2x2 sizes (which may break the claimed family tile shape, but the "Tile shape" label should flexibly reflect the actual tile shape given the specific degenerate size). Also allow down to 1x1 size. 1x1 size will just have a random phase in each channel.
 
 Discuss these changes.
+
+---
+
+Instead of "Actual dimensions", let's do something like "Bounding square".
+
+"When switching between families with incompatible Full cell counts, the spec selects the nearest supported size, preferring the smaller one on a tie while remembering the intended size." To keep the size the same if we switch and then come back, we'll have to prefer the smaller one one way and the bigger one the other way.
