@@ -705,3 +705,7 @@ Discuss only.
 **Tile size**. Problem is, $N^2$ square tile, when doubled, takes up bounding square of size $(2N)^2$. So referring to a reference size of $N$ may be confusing. We may need to do something about this in other places. But regarding the original paragraph in question, I like the way the existing first sentence puts it, personally.
 
 The resolution to shared base issue sounds good.
+
+---
+
+I don't like "Full bounding side" either. The side length is not unambiguously defined when the shape is a Full diamond. Can we get away with not using a concept like this one?
