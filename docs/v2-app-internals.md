@@ -105,7 +105,7 @@ A draw descriptor is a JSON object containing the effective inputs to the mathem
 }
 ```
 
-The `patternFamily` and `samplerVersion` identify the versioned sampler contract. The `domainSize` is the resolved Full reference side. Include the effective `shareBasePattern`, `combiners`, and `prePowerGroups` fields only when applicable under the [pattern style rules](v2-app.md#pattern-style). Omitting inapplicable inputs keeps the descriptor identity and RNG streams invariant under changes to their stored values. The descriptor must identify a valid effective draw.
+The `patternFamily` and `samplerVersion` identify the versioned sampler contract. Encode `domainSize` as the integer N in the effective Full tile size specified for the family in the app spec, or 1 for the one-cell size. Include the effective `shareBasePattern`, `combiners`, and `prePowerGroups` fields only when applicable under the [pattern style rules](v2-app.md#pattern-style). Omitting inapplicable inputs keeps the descriptor identity and RNG streams invariant under changes to their stored values. The descriptor must identify a valid effective draw.
 
 Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
 
@@ -127,7 +127,7 @@ Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and opti
 ]
 ```
 
-`channelNegations` contains three booleans indexed by sampled channel; an absent field means all false. `channelPhases` contains three values in [0, 1) or null, indexed by sampled channel. A null entry or absent field uses the seed-derived phase. `channelAssignment` is a permutation of 0, 1, 2 in color-channel order, with identity as the default. `channelMappings` contains three explicit mathematical mappings or null, indexed by sampled channel; a null entry or absent field uses the seed-derived mapping.
+`channelNegations` contains three booleans indexed by sampled channel; an absent field means all false. `channelPhases` contains three values in [0, 1) or null, indexed by sampled channel. A null entry or absent field uses the seed-derived phase. `channelAssignment` is a permutation of 0, 1, 2 in color-channel order, with identity as the default. `channelMappings`, when present, is the complete explicit mathematical realization defined below. When absent, derive all three mathematical mappings from the seeds.
 
 The canonical JSON of a descriptor uniquely identifies its override record and can serve as a lookup key in an in-memory map. Serialize the override collection as an array of records sorted by this key, with no duplicate descriptor identities. The override collection belongs to the enclosing pattern record, so individual override records do not need to include the pattern seeds or RNG version.
 
@@ -135,23 +135,33 @@ Ordinary seed-derived realizations do not need to be serialized. The pattern see
 
 ### Explicit mathematical realizations
 
-Define a versioned tagged union of channel mapping representations. The initial representations should cover the research samplers and compatible legacy patterns:
+The `channelMappings` object uses a `kind` tag to identify the complete realization:
+
+- `independent`: `channels` contains exactly three ordered unphased channel mapping representations.
+- `shared-xor`: `base` is one unphased `xor-polynomial` mapping, and `multipliers` contains three odd integer residues at that base's post-modulus. Multiply the base residues by the respective multipliers modulo the post-modulus before normalization.
+- `shared-partition`: `base` is one versioned equality-class evaluator, and `levels` contains three complete distinct-value tables indexed in the same class-ID order.
+
+For descriptors with effective `shareBasePattern: true`, use `shared-xor` for the two no-pre-operation XOR families and `shared-partition` for equality samplers. Otherwise use `independent`. Validate the kind against the descriptor and validate each base, multiplier, and level table against the [explicit realization requirements](v2-app.md#state-format).
+
+The individual mapping representations available in the independent variant are:
 
 - `constant`: one normalized channel value.
 - `xor-polynomial`: canonical input modulus, post-modulus, sparse polynomial terms (exponent and coefficient), and exact normalization convention. Use a finite representative of the sampled class.
-- `partition-levels`: a versioned equality-class evaluator and assigned normalized values indexed by class ID. The evaluator can use a pre-power and twist, symmetric operand-polynomial coordinates, or an equivalent operand function, together with the operand modulus and combiner to identify a class by its raw output. It can also use a direct indexing formula. The evaluator contract defines how to encode its class IDs and corresponding values.
+- `partition-levels`: an equality-class evaluator with an assigned normalized level table indexed by class ID.
 
-Every representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased channel mapping in the family's reference coordinates without consulting the seed. Apply the effective channel negation and phase separately, including for explicit mappings. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
+The equality-class evaluator can use a pre-power and twist, symmetric operand-polynomial coordinates, or an equivalent operand function, together with the operand modulus and combiner to identify a class by exact raw output. It can also use a direct indexing formula. Its versioned contract defines how to encode its class IDs and corresponding values.
 
-For the XOR families, the anchored modular tables in the [positive-valuation union research](../research/theory/2026-11-14-2-xor-positive-valuation-union/report.md) provide a useful canonical comparison representation. For equality samplers, use the raw partition and class levels as the mathematical representation, with the versioned uniform pre-function or operand-function sampler providing the base. A canonical draw descriptor identifies which style the override belongs to; the explicit mapping itself need not be in that sampler's support. Validate the combined explicit and seed-derived mappings for domain and spatial compatibility, including the [shared-base requirement](v2-app.md#state-format), independently of sampler membership.
+Every mathematical mapping or shared base representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased mapping in the reference coordinates without consulting the seed. Apply the effective channel negation and phase separately. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
 
-To represent a compatible legacy pattern, encode its mathematical channel mappings in `channelMappings` in the override record for the corresponding `drawDescriptor`. Supply explicit `channelPhases` that reproduce the original values (zero for a mapping that includes the original phase).
+For the XOR families, the anchored modular tables in the [positive-valuation union research](../research/theory/2026-11-14-2-xor-positive-valuation-union/report.md) provide a useful canonical comparison representation. For equality samplers, the partition and corresponding level tables provide the mathematical representation. Validate domain and spatial compatibility independently of sampler membership.
+
+Encode a compatible legacy pattern as an `independent` realization in `channelMappings` and supply explicit `channelPhases` to reproduce its original values (zero for a mapping that includes the original phase).
 
 ### Loading, equality and versioning
 
 Decode and migrate supported schemas into a temporary in-memory workspace before committing the import. Apply the [missing-setting recovery rules](v2-app.md#state-format). Distinguish missing fields from explicit empty arrays and recognized but currently unavailable group IDs. A recovered pattern seed derived from `masterSeed` need not match a lost seed from a later component generation action. Separate structural validation of a record from eligibility to sample its current pattern style.
 
-Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Normalize overrides by omitting identity channel assignments, all-false channel negation arrays, phase or mapping arrays containing only null, and individual phase overrides equal to the corresponding channel's seed-derived phases. Remove records with no remaining override fields. Retain intended settings even when temporarily unavailable. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
+Define structural equality over normalized complete rug records: normalize record ordering, combiner and pre-power group sets, rational ratios, number encodings, and the ordering of override records by their canonical descriptors. Normalize overrides by omitting identity channel assignments, all-false channel negation arrays, phase arrays containing only null, and individual phase overrides equal to the corresponding channel's seed-derived phases. Remove records with no remaining override fields. Retain intended settings even when temporarily unavailable. Use this equality for saved-rug comparisons and to represent a working snapshot identical to its saved record as a null draft.
 
 Implement [workspace imports](v2-app.md#workspace-state-export) using the built-in registry and normalized rug equality. Assign fresh user slot IDs to admitted slots when importing rugs. For workspace replacement, preserve unique user slot IDs and maintain a mapping of incoming IDs to resulting IDs, including slots converted from retired built-ins or deduplicated against existing slots. Resolve `selectedSlotId` through this mapping. Slot ID remapping preserves pattern seeds and overrides.
 
@@ -244,7 +254,7 @@ Before freezing the version 1 contracts, establish JavaScript tests against fixe
 
 - Equivalent effective inputs have byte-identical canonical descriptor encodings, including across all orientations at the same mathematical domain and across changes to settings that are inapplicable in the current domain.
 - Independent stream outputs are invariant under evaluation order, parallel execution, and the presence of overrides. Verify that independent mappings use their channel seeds, shared bases use the shared base seed, and each channel independently derives its multiplier, levels, and phase from its own seed. Changing any channel seed preserves the shared base, and changing the shared base seed preserves independent realizations and the channel streams. Verify that distinct RNG versions use distinct cache keys.
-- Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels.
+- Encoding, decoding, and supported migrations preserve normalized record equality and rendered pixels. Verify rejection of incomplete mapping sets, shared-base representation mismatches, and invalid multipliers or level tables.
 - Versioned sampler fixtures verify the requested class probabilities, equality signatures, tile sizes, and symmetry, including the small-domain cases. Geometry fixtures cover odd and even stretch multipliers, frame fillability, mirror constraints, reversible Full size resolution across square and diamond families, and restoration of intended size ratios after clamping.
 - Workspace history navigation preserves later saves and unrelated slots, including when an imported or deleted slot is removed and restored. Verify multi-slot deletions and repeated undo/redo.
 - A second instance sharing the local database is blocked while another holds the lock. Verify that it cannot modify local state and that it loads the latest autosaved state after acquiring the lock when the first instance closes.
