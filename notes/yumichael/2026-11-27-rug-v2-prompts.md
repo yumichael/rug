@@ -531,6 +531,44 @@ Answers to your questions:
 
 ---
 
-(Note, I probably have to create a fork in the ongoing v2 design chat because I realized I wasn't 100% sure about the two-collection save design, so I'd rather get the other smaller misc changes in first before getting the two-collection change in. The misc changes prompts continue below.)
+(Note, I probably have to create a fork in the ongoing v2 design chat because I realized I wasn't 100% sure about the two-collection save design, so I'd rather get the other misc changes in first before getting the two-collection change in. The misc changes prompts continue below.)
 
 ---
+
+I want to implement these samplers only:
+
+- The established uniform odd post-powers only no-pre-op XOR post-polynomials (I believe this is when the post-polynomials are restricted to have odd-sum coefficients).
+- The established uniform even post-powers only no-pre-op XOR post-polynomials (I believe this is when the post-polynomials are restricted to have odd-sum coefficients), with the set of powers in the terms being of the same valuation class.
+- Head/tail samplers using the simple and lightning-fast uniform pre-functions with IID levels, at least as it was intended, not necessarily as it is currently implemented if there could potentially be a bug.
+- Symmetric polynomials, either centered at 0 or -1/2, sampled using the simple and lightning-fast uniform operand functions with IID levels, fixed at family minimum pre-modulus with no extra pre-bits. At least as it was intended, not necessarily as it is currently implemented if there could potentially be a bug.
+  - I also want separate families for the square shaped tile producing conditional samplers and the diamond shaped ones. As I understand, the diamond shaped ones only include just XOR with center -1/2.
+
+Is there a problem due to errors in the research?
+
+---
+
+I forgot to say, I only want integer coefficient polynomials for the symmetric polynomials.
+
+---
+
+Some more misc changes or double-check requests to the spec:
+
+- Don't forget to have clamped border or guard sizes be marked in UI.
+- Allow user to negate a channel (i.e. reverse the values) in the advanced customization.
+- ~~Allow users to reroll just one channel?~~ No, but at least make each channel's pattern generation be governed by a seed, so the future can potentially support individual channel generation easily.
+- Have the UI make it clear which sample channel goes to which color channel (use the actual color channel name).
+- Limit the max aspect ratio to the field being 4 times longer than its width, and limit the max field side length in cells to be 4096, at least for the first working v2 version.
+- The original code from which the legacy app was based on calculates the color channel values in a funny way: it takes the next float down from 1 in some places. Don't do that. Just do something like `round(255 * x)`, and I think that covers all the cases.
+- Don't forget to turn off combiner selection for checkerboard opposite tail, as it's redundant.
+
+Anything not clear?
+
+---
+
+Yes, negate before applying phase. But wait, I just realized, negating the channel values is awkward if the anchor input value to be fixed at output 0 is not 0. Is this a problem?
+
+Wait, I don't like this: `Math.min(n - 1, Math.floor(n * x)) / (n - 1)`. There's a teeny asymmetry biased towards the `x=0` end. Any way around that?
+
+---
+
+Let's just keep the quantization the same for simplicity; just to expand on that, it's not mostly the dyadic values that contribute to landing on the boundaries, because we add a random phase; rather it's the mapping to the color channel's space, e.g. the sinusoidal, that does it.
