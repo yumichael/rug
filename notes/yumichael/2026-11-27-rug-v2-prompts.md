@@ -709,3 +709,15 @@ The resolution to shared base issue sounds good.
 ---
 
 I don't like "Full bounding side" either. The side length is not unambiguously defined when the shape is a Full diamond. Can we get away with not using a concept like this one?
+
+---
+
+I'm not sure about "Full" as the term for the undoubled orientation. At least, it may confuse the implementer due to being the same word as the "full" sampling method.
+
+`$1,4,16,\ldots,4096^2$" and "$1,2,8,\ldots,4096^2/2$`: please put the numbers also in factored form, e.g. 1 should be $1^2$ and 2 should be $2^2/2$. Same with the other numbers in this section. But wait. We may not keep these at all. We use the full cell count form in the spec and suggest using it for the user facing interface too, but I think it's probably more confusing than using 1 dimensional sizes. I'm thinking maybe we put a disclaimer early on that we just use the reference side length $N$ to mean the bounding side length at Full orientation, and perhaps spell out exactly what that implies just to avoid any confusion. Then we can just use $N$ directly throughout the rest of the doc. Whereas the user sees the more verbosely communicated characteristics of the tile shape. What do you think?
+
+"For an independent pattern, supply the three channel mappings." What's an "independent pattern"? It's a vague term to use here I think.
+
+"Reject an incompatible imported record with an explanation. Retain the user's chosen sharing setting." What exactly is the sharing setting being retained here?
+
+Also review the Copilot comment(s).
