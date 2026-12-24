@@ -52,13 +52,13 @@ Each complete rug has the following fields:
 - `construction`: all construction settings.
 - `components`: an object keyed by the 14 stable granular component IDs.
 
-The construction record contains `field` with a shape ID and shorter-side dimension in cells, `mainBorder` with an enabled flag and intended width ratio, and `innerGuard` and `outerGuard` with enabled flags, intended width ratios, construction IDs (`single`, `double`, `triple`), and triple-specific `widerBand` and `mirrorBands` fields. The outer guard also has `mirrorInnerGuard`.
+The construction record contains `field` with a shape ID and shorter-side dimension in cells, `mainBorder` with an enabled flag and intended width ratio, and `innerGuard` and `outerGuard` with enabled flags, intended width ratios, construction IDs (`single`, `double`, `triple`), and triple-specific `widerBand` and `mirrorBands` fields. The outer guard also has `mirrorInnerGuard`. Guards require `mainBorder.enabled` to be true, and `mirrorInnerGuard` requires both guards to be enabled. `mirrorBands` continues synchronizing the triple inner and outer bands even when the guard construction is not `triple`.
 
 Store intended construction size ratios as reduced positive rational pairs of bounded integers (numerator and denominator), restricted to powers of two. Resolve actual and hypothetical construction dimensions according to the [construction rules](v2-app.md#rug-construction). Do not serialize derived dimensions as independent settings.
 
-For an interior rectangle of width and height `W` and `H`, let `D` be the greatest power of two dividing both. A frame of width `w` is fillable exactly when `w` divides both `W` and `H`. For a guard of total width `G`, the widest band has width `G` for Single and `G/2` for Double or Triple. The guard is fillable exactly when that widest width divides both interior dimensions: each preceding narrower band adds a multiple of the widest width to the dimensions. Thus its upper width bound is `D` for Single and `2D` for Double or Triple.
+For a field of shorter side `S` and an interior rectangle of width and height `W` and `H`, let `D` be the greatest power of two dividing both `W` and `H`. A frame of width `w` is fillable exactly when `w` divides both `W` and `H`. The main border width `B` has upper bound `min(S/2, D)`. For a guard of total width `G`, the widest band has width `G` for Single and `G/2` for Double or Triple. The guard is fillable exactly when that widest width divides both interior dimensions: each preceding narrower band adds a multiple of the widest width to the dimensions. Thus its fillability upper bound is `D` for Single and `2D` for Double or Triple, capped further at `S/2`.
 
-With the main border width `B` dividing both field dimensions, an enabled inner guard must also have `2G` divisible by `B` when the main border is enabled. This gives the additional lower bound `B/2`. A mirrored guard's shared width must satisfy the constraints of both guards; since the widest band divides `2G`, the outer guard condition with the main border enabled further requires the widest band width to divide `2B`. Intersect these bounds with the construction minima. Resolve intended widths by clamping to the resulting power-of-two ranges.
+With the main border width `B` dividing both field dimensions, an inner guard must also have `2G` divisible by `B`, giving the additional lower bound `B/2`. A mirrored guard's shared width must satisfy the constraints of both guards alongside the main border; since the widest band divides `2G`, the outer guard condition further requires the widest band width to divide `2B`. Intersect these bounds with the construction minima (1, 2, and 4 for Single, Double, and Triple) and the `S/2` cap. Resolve intended widths by clamping to the resulting power-of-two ranges.
 
 Use the following component IDs. These are also the IDs used in RNG paths and local history metadata. The history's display prefixes remain those in the app spec.
 
@@ -84,11 +84,24 @@ A component consists of `patternStyle` and `colorStyle`. The pattern record cont
 - `placementVersion`: version of the sampling-to-display coordinate mapping, stretch, and centering conventions.
 - `patternRealizationOverrides`: an array of override records associated with their mathematical draw descriptors, defined below.
 
-Use family IDs `opposite-parity-xor-odd`, `opposite-parity-xor-even`, `opposite-parity-even-pre-powers`, `symmetric-zero-square`, `symmetric-half-square`, and `symmetric-half-diamond`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `native` where applicable. Use combiner IDs `and`, `or`, `xor`, `add`, `absdiff`, `mul`, and `clmul`. Serialize a combiner set in lexicographic order, without duplicates. Store the opposite-parity even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
+Use family IDs `opposite-parity-xor-odd`, `opposite-parity-xor-even`, `opposite-parity-even-pre-powers`, `symmetric-zero-square`, `symmetric-half-square`, and `symmetric-half-diamond`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `native` where applicable. Use combiner IDs `or`, `xor`, `add`, and `absdiff` for `opposite-parity-even-pre-powers`, and `and-or`, `xor`, `add`, `absdiff`, `mul`, and `clmul` as applicable for the two symmetric square families (`and-or` evaluates one fixed representative, such as bitwise AND, because operand complementation makes AND and OR identically distributed). Serialize a combiner set in lexicographic order, without duplicates. Store the opposite-parity even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
 
 The geometry and pattern-settings resolvers implement the [app specification](v2-app.md#pattern-style). Serialize the intended settings. Use the resolved mathematical domain and effective settings to construct the draw descriptor. The displayed bounds, shape, availability and fallback indicators are derived values.
 
-The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The renderer's versioned control schema defines the exact allowed values.
+The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). The ordered color channels are `(Red, Green, Blue)` for `rgb`, `(Hue, Saturation, Value)` for `hsv`, `(Hue, Saturation, Lightness)` for `hsl`, and `(Hue, Chroma, Lightness)` for `oklch`. Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The `oklch` color-space record also contains a `gamutMapping` object with `mode` (`oklab-clip` or `raw-clip`), `lightnessPull` ($s\in[0,1]$, default 0), and `anchorMix` ($t\in[0,1]$, default 0). The renderer's versioned control schema defines the exact allowed values.
+
+For `oklch` rendering, convert OKLCH to linear sRGB using Björn Ottosson's standard OKLab matrices and apply the IEC 61966-2-1 sRGB transfer function after gamut mapping. Under `raw-clip`, clamp linear sRGB channels directly to $[0,1]$. Under `oklab-clip`, use Ottosson's sRGB cusp lookup $L_{\mathrm{cusp}}(H)$ and `find_gamut_intersection` with a generalized projection anchor $L_{\mathrm{anchor}}=(1-t)\cdot 0.5+t\cdot L_{\mathrm{cusp}}(H)$ and pull strength $\alpha=s^2/(1-s)$ (with $\alpha=\infty$ at $s=1$). For input lightness $L_1\in[0,1]$ and chroma $C_1\ge 0$, take $L_0=L_1$ when $C_1=0$ or $s=0$, take $L_0=L_{\mathrm{anchor}}$ when $s=1$ or $L_1=L_{\mathrm{anchor}}$, and otherwise compute:
+
+$$
+L_d=L_1-L_{\mathrm{anchor}},\qquad k=2\begin{cases}
+1-L_{\mathrm{anchor}} & L_d>0, \\
+L_{\mathrm{anchor}} & L_d\le 0,
+\end{cases}\qquad e_1=\frac{k}{2}+\lvert L_d\rvert+\frac{\alpha C_1}{k},
+$$
+
+$$
+L_0=L_{\mathrm{anchor}}+\mathrm{sgn}(L_d)\frac{k\lvert L_d\rvert}{e_1+\sqrt{\max\bigl(0,\,e_1^2-2k\lvert L_d\rvert\bigr)}}.
+$$
 
 ### Mathematical draw descriptor and overrides
 
@@ -109,7 +122,7 @@ The `patternFamily` and `samplerVersion` identify the versioned sampler contract
 
 Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
 
-The sampler and placement versions share a fixed Native reference coordinate system, including a deterministic class-ID order. The placement evaluator maps display coordinates into that reference system.
+The sampler and placement versions share a fixed Native reference coordinate system. The placement evaluator maps display coordinates into that reference system so every pattern is mirror-symmetric horizontally and vertically through the center of the rug.
 
 Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and optional `channelNegations`, `channelPhases`, `channelAssignment`, and `channelMappings` fields. For example, an override of the first channel's phase could be stored as:
 
@@ -213,7 +226,7 @@ From the stored pattern seeds, derive streams with the prefix `["draw", descript
 
 - `"mapping"`: select the mathematical base (polynomial, pre-function and combiner, or symmetric operand function and combiner) using the descriptor with the `shareBasePattern` field omitted. If the effective descriptor contains `shareBasePattern: true`, derive the mapping stream once from the shared base seed. Otherwise derive it separately from each channel seed.
 - `"multiplier"`: for shared no-pre-operation XOR patterns, choose an independent odd multiplier at the sampled post-modulus from each channel seed.
-- `"levels"`: assign IID levels to the raw equality classes using each channel's own seed.
+- `"levels"`: derive the 32-byte hash key used to map exact raw combiner outputs to uniform 53-bit levels in [0, 1) using each channel's own seed.
 - `"phase"`: sample the initial circular value phase using `uniformUnitInterval()` from each channel's own seed, independently of the mapping, multiplier, and levels.
 
 For the multiplier, levels, and phase streams, use the complete effective draw descriptor. Each sampler version defines any further subpaths, their encodings, and their consumption rules. Unneeded streams are left unused.
@@ -240,11 +253,11 @@ Define the following shared primitives over a path stream:
 - `weightedChoice(weights)`: sum nonnegative integer weights exactly, draw below the positive total, and find the containing cumulative interval in the versioned candidate order.
 - `shuffle(values)`: Fisher-Yates, descending from the last index to the first, using `below(i + 1)`.
 
-Implement the [sampler targets](v2-app.md#pattern-style) using exact integer arithmetic and the versioned research coordinates. For equality samplers, identify equal combiner outputs exactly. A reference level-assignment algorithm visits canonical class IDs in increasing order, drawing 53-bit numerators and rejecting previously used ones. Canonical class IDs must depend on the spatial partition, independently of raw labels and enumeration order. The sampler contract must specify their deterministic order or a provably equivalent implicit indexing.
+Implement the [sampler targets](v2-app.md#pattern-style) using exact integer arithmetic and the versioned research coordinates. At `domainSize: 2` for `opposite-parity-xor-even`, use the single canonical anchored mapping ($0$ on input 1 and $1/2$ on input 3, matching $H(z)=(z^2-1)\bmod 16$ normalized by 16) directly without consuming `"mapping"` or `"multiplier"` streams. For constant small-domain cases (`domainSize: 1` in any family, and `domainSize: 2` in `opposite-parity-even-pre-powers`, `symmetric-half-square`, and `symmetric-half-diamond`), use unphased channel value 0 directly without consuming `"mapping"` or `"levels"` streams.
 
-Use the sampled equality-class levels directly. Evaluate the circular channel transformations using floating-point arithmetic, with a rounded endpoint of 1 interpreted as 0. Numerical differences may be lost to rounding or color conversion.
+For nonconstant equality-sampler draws, compute the exact integer raw combiner output $r$ at each evaluated coordinate and map $r$ directly to a uniform 53-bit level in [0, 1) using a versioned deterministic hash keyed by the 32-byte key derived from the channel's `"levels"` path (for example, SHA-256 over the key and canonical big-endian encoding of $r$, taking the first 53 bits divided by $2^{53}$). This evaluates in constant time per pixel without materializing a class table or tile; rare collisions between distinct raw values are permitted because sufficiently close channel values render identically.
 
-For large domains, an explicit set of used numerators and the full class table may be too expensive. The reference algorithm is a distributional and reproducibility specification, not a claim of practical performance at every requested size. Research a compact exact indexing and level-assignment algorithm before freezing the sampler versions. A different draw algorithm or canonical class ordering requires its own version. In particular, replacing the distinct uniform levels with independent hashes of raw labels is not equivalent to this sampler.
+Use the resulting channel levels directly. Evaluate the circular channel transformations using floating-point arithmetic, with a rounded endpoint of 1 interpreted as 0. Numerical differences may be lost to rounding or color conversion.
 
 ### Reproducibility and implementation checks
 
@@ -261,4 +274,4 @@ Before freezing the version 1 contracts, establish JavaScript tests against fixe
 - A second instance sharing the local database is blocked while another holds the lock. Verify that it cannot modify local state and that it loads the latest autosaved state after acquiring the lock when the first instance closes.
 - Closing or reloading the app during an editing gesture or before the coalescing timeout leaves the autosaved workspace and edit history consistent.
 
-The sampler algorithms and representation variants for the largest domains still need mathematical and computational validation. Verify the existing small-domain constructions and the constant side-one case in the app. This proposal fixes the boundary between storage, deterministic randomness and sampling so that those algorithms can be developed and versioned independently.
+Verify the small-domain constructions, the constant cases, and the raw-value hash vectors across the full range of domain sizes before freezing version 1. This specification fixes the boundary between storage, deterministic randomness, sampling, and color rendering so that each layer can be tested and versioned independently.
