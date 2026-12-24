@@ -721,3 +721,243 @@ I'm not sure about "Full" as the term for the undoubled orientation. At least, i
 "Reject an incompatible imported record with an explanation. Retain the user's chosen sharing setting." What exactly is the sharing setting being retained here?
 
 Also review the Copilot comment(s).
+
+---
+
+**Unbounded guard widths and runaway rug dimensions**
+
+Make total cell length of the whole rug in either axis at most 8192.
+
+**Hidden-controls trap and unclear active scope for "Mirror inner guard"**
+
+Uncheck "Mirror inner guard" when either guard is unchecked, disabling the "Mirror inner guard" option.
+
+`mirrorBands` continues syncing the bands even when construction is not triple.
+
+**Open-ended "Share base pattern" applicability breaks descriptor & RNG determinism**
+
+Determine all the cases for me and note them in the spec.
+
+**Cross-doc mismatch on whether patternOrientation is per-family or component-level**
+
+Make `patternOrientation` per-family.
+
+**Hypothetical dimensions for an inactive Main border are ambiguous**
+
+Make disabling border also disable guards.
+
+**Spatial-partition canonical class IDs vs non-materialized rendering at N = 4096**
+
+Just use hash based on the raw value; I don't even care about collisions, as close enough color channel values get turned into identical colors anyway.
+
+**Small-domain edge cases (N = 2) and 2× pixel-centering contract**
+
+- **Even-power XOR at N = 2**: Suggest reasonable resolution.
+- **Constant N = 2 equality-sampler cases**: Use constant mechanics (color depends just on the random phase).
+- **Degenerate symmetry centers**: Suggest reasonable resolution.
+- **2× pixel centering & reference orientation**: No need for exact formula; the ask is simply that the placement of the pattern on the rug makes it always mirror-symmetric horizontally and vertically, which determines how the pattern phase is set.
+
+**OKLCH conversion, color channel order, and legacy color dependencies**
+
+1. Use the most accurate standard formula there is. For gamut mapping, actually give the user multiple options under a by-default collapsed "Advanced color settingns" section, shown only when the color style is OKLCH:
+   - "Preserve lightness" (default): use Björn Ottosson constant- $L$;
+   - "Adaptive": use Björn Ottosson Adaptive $L_0 = 0.5$ ($\alpha = 0.05$);
+   - "Preserve saturation": use Björn Ottosson $L_0 = L_{\text{cusp}}$;
+   - "Raw clip": use naïve RGB channel clamping $[0, 1]$.
+2. Use RGB, HSV, HSL, and OKHCL.
+3. Referencing the legacy app is fine. Default and recover to the minimum value for everything, except for the values representing maximums, which should default to the maximum value instead.
+
+**Minor bugs & missing tables in v2-app-internals.md**
+
+Most of these I don't understand as it's hard to check back and forth with the context. I'll defer canvassing this section for after the other fixes are made first.
+
+**State-machine, UX, and persistence edge cases**
+
+None of these matter or else are intended (as specified or underspecified so as to be intentionally up to implementer due it not being important).
+
+---
+
+**Total rug length ≤ 8192 + disabling Main border disables guards**
+
+Actually never mind the 8192 limit. Instead limit border width to half of shorter field side and also limit each of inner guard and outer guard width to half of shorter field side.
+
+**Complete list of cases where "Share base pattern" is inapplicable**
+
+Make "Share base pattern" inapplicable in all exact cases.
+
+**Suggested resolutions for the two N = 2 / small-domain items**
+
+**Even-power XOR at N = 2**: Ok.
+
+**Degenerate symmetry centers**: Ok, but wait:
+
+- "Opposite-parity XOR (even powers)": Since tile shape with symmetry is now labelled with an icon, I think it's ok to give the user freedom to use all 4 symmetry centers with this family.
+- Can we review all of the options which can become inapplicable or hidden? And say whether it currently will be hidden or just inapplicable. I wonder if I should systematically favor one way of doing it, i.e. either keep showing them but just as inapplicable, or always hide them, possibly leaving empty room so as to not trigger UI elements moving too much, OR choose on a per-option basis? And yes, I am aware of options that should definitively be hidden, like cross-pattern family inapplicable options, which can be specially treated.
+
+**OKLCH / OKHCL, gamut mapping, and recovery defaults**
+
+**Color space label**: Show the user "OKLCH"; the channel order is `(H, C, L)`.
+
+**Gamut mapping & "Advanced color settings"**: Yes to the math (but no need to put it in the spec; since it's standard we can refer to outside resources as the source of truth), and actually for the Adaptive option only, show the user a slide that lets them adjust alpha (which still defaults at 0.05) along with a button to reset alpha back to the default.
+
+**Default/recovery rule for non-range numeric controls (gamma, rgbSaturation)**: My bad; when there's a better neutral value, that should be the default and recovery... Let me know if there are any more ambiguous cases.
+
+---
+
+**Full inventory of inapplicable / disabled / hidden options**
+
+I looked over the whole list and these are the changes or additional specifications I want:
+
+- "Inner guard", "Outer guard" checkboxes -> "Main border" unchecked (new rule) -> Hidden
+- "Mirror inner guard" -> Either guard is unchecked -> Hidden
+- "Outer guard size" & "Outer guard construction" -> "Outer guard" checked & "Mirror inner guard" checked -> Disabled for editing but kept updated with currently mirrored values
+- "Mirror inner/outer guard bands" -> "Triple" selected, "Wider band" ≠ "Middle" -> Disabled for editing, shown as unchecked
+- "Combiners" (within applicable family) -> Tail-only, or constant N = 1, 2 -> Disabled (while saying something informative in the would-be select box, something like "All the same" maybe? (But "All the same" doesn't really sound good in my opinion...))
+- "Pre-power groups" (within even pre-powers) -> Constant N = 1, 2 (individual depth groups also appear/disappear with N) -> Disabled (...also say something informative?)
+- "Share base pattern" -> Exact unique-base cases (depends on N, Tail-only, and combiners at N = 2, 4, 8) -> Disable while marking as checked
+- "Symmetry center" (whole control) -> 1 × 1 constant tiles (N = 1, constant N = 2) -> Disabled (say something informative like "Constant" in the would-be select box maybe)
+
+**Audit of all default & missing-setting recovery values**
+
+Here's additional input from me:
+
+- `patternOrientation`: "Native" if the family's typical native tile shape is square, "Horizontally doubled" otherwise (if the family's typical native tile shape is diamond).
+- `tileSize`: Relative `1:1` is nice in principle, however I do want to note that for the field of a rectangular rug I would always prefer seeing the tile size being the longer field side rounded up to the next power of two - will this be a problem in practice, considering the user always builds rugs off of presets?
+- `combiners`: First available only.
+- `prePowerGroups`: First available only.
+- Construction width ratios (`mainBorder`, `innerGuard`, `outerGuard`): Use your recommended neutral ratios.
+- `field.shorterSide`: 256.
+- `symmetryCenter`: Corner.
+- `field.shape`: Make it 1:2 instead.
+- Booleans: I'm not sure everything should be false; can you list them all and let me see?
+- `colorSpace`: Make it HSV instead.
+
+The combiners reminded me: I believe it's true that for the symmetric polynomial families, AND and OR have the exact same set of equality classes, meaning they can and should be merged into one combiner option (e.g. "AND/OR")?
+
+---
+
+**All persisted booleans (for default & missing-setting recovery)**
+
+Make all the construction booleans true by default.
+
+**`tileSize` for a rectangular field (`nextPowerOfTwo(longer side)`)**
+
+Jut do default `tileSize` being relative `1:1`, keeping the shorter side as reference for field.
+
+**Constant 1×1 tiles**
+
+Keep the settings enabled.
+
+**OKLCH Adaptive alpha slider**
+
+I am thinking about this. Wait for my next response for more input from me.
+
+---
+
+I consulted another agent and they gave me this response, which I want incorporated into our yet-to-be-drafted update. Walk me through the decision points in including it.
+
+````md
+### 1. Internal Code Names vs. UI Labels
+
+**No—keep them separate.** UI labels are designed for scanning by users (*what visually happens*), while internal IDs should be concise, unambiguous, and stable enough to sit inside saved `rug` slot configs and exported Bundle files even if you later tweak the wording or add localization.
+
+For example, `"adaptive"` works well in a dropdown, but in code or JSON it hides whether you mean $L_0 \to 0.5$ or $L_0 \to L_{\text{cusp}}$ and what $\alpha$ value was used. If you kept named modes, a clean split would look like:
+
+| UI Label | Internal ID / Schema Value |
+| --- | --- |
+| Preserve Lightness | `constant_l` (or `ottosson` with `alpha: 0`) |
+| Adaptive | `adaptive_mid` (or `ottosson` with `alpha: 0.05, anchorMix: 0`) |
+| Preserve Saturation | `cusp_project` (or `ottosson` with `alpha: Infinity, anchorMix: 1`) |
+| Soft Roll-Off | `soft_knee` |
+| Raw Clip | `raw_clip` |
+
+*(Wait to pick `ottosson` vs. `oklab_adaptive` or `oklab_clip` depending on whether you want algorithm-named or behavior-named IDs—either is fine as long as it doesn't drift when UI copy changes.)*
+
+---
+
+### 2. Simplifying to `raw_clip` + a Two-Slider Ottosson Model
+
+**Yes—with one important tweak to what the two sliders control.**
+
+In your framing, two independent $\alpha$ sliders (one pulling toward $0.5$, one pulling toward $L_{\text{cusp}}(H)$) aren't actually orthogonal, because Ottosson's two adaptive formulas are the **exact same equation** with a different anchor lightness. Putting both $\alpha$ values in the UI would force you to invent an awkward order of operations or blend between two full projections.
+
+Instead, the two true independent dimensions of Ottosson's framework are:
+
+1. **Anchor Mix ($t \in [0, 1]$):** blends the projection anchor between middle gray and the hue's cusp lightness:
+
+$$L_{\text{anchor}} = (1 - t)\cdot 0.5 + t \cdot L_{\text{cusp}}(H)$$
+
+
+2. **Pull / Alpha ($\alpha \ge 0$):** controls how strongly $L_0$ bends from $\text{clamp}(L_1, 0, 1)$ toward $L_{\text{anchor}}$ as chroma grows.
+
+Substituting $L_{\text{anchor}}$ into Ottosson's adaptive $L_0$ equation unifies **all five** of his methods into one formula (since `0.5` is simply the special case where $k = 2 \cdot 0.5 = 1$):
+
+$$L_d = L_1 - L_{\text{anchor}}, \qquad k = 2 \cdot \begin{cases} 1 - L_{\text{anchor}} & L_d > 0 \\ L_{\text{anchor}} & L_d \le 0 \end{cases}$$
+
+$$e_1 = 0.5k + \vert{}L_d\vert{} + \frac{\alpha C_1}{k}$$
+
+$$L_0 = L_{\text{anchor}} + 0.5\,\operatorname{sgn}(L_d)\left(e_1 - \sqrt{e_1^2 - 2k\vert{}L_d\vert{}}\right)$$
+
+You then pass that single $L_0$ directly into Ottosson's standard `find_gamut_intersection`. Every one of his five methods falls out as a point in `(alpha, anchorMix)`:
+
+| Ottosson Method | `alpha` | `anchorMix` ($t$) |
+| --- | --- | --- |
+| **1. Constant-$L$ (Pure Chroma Compression)** | `0` | any value |
+| **2. Project to Mid-Gray ($0.5$)** | $\infty$ | `0` |
+| **3. Project to Cusp ($L_{\text{cusp}}$)** | $\infty$ | `1` |
+| **4. Adaptive $L_0$, Hue-Independent** | `0.05` (typical) | `0` |
+| **5. Adaptive $L_0$, Hue-Dependent** | `0.05` (typical) | `1` |
+
+#### Implementation Tips for the Two Sliders
+
+* **Map the $\alpha$ slider nonlinearly.** Because $\alpha \in [0, \infty)$ is unbounded and changes visual behavior rapidly near zero (e.g., `0.05` vs. `0.5` vs. `5`), a linear slider feels cramped at the low end and can't reach true single-point projection ($\alpha = \infty$). Backing a UI slider $s \in [0, 1]$ with a curve like $\alpha = \frac{s^2}{1 - s}$ (or $\frac{k_0 s}{1 - s}$) gives fine control around `0.01–0.2` and reaches exact single-point projection at $s = 1$.
+* **Use the rationalized form to avoid precision loss.** When $\alpha$ is large, `e1 - sqrt(e1*e1 - 2*k*|Ld|)` suffers floating-point cancellation; multiplying by the conjugate fixes it cleanly:
+
+```ts
+function computeL0(
+  L1: number,
+  C1: number,
+  L_cusp: number,
+  alpha: number,
+  anchorMix: number,
+): number {
+  if (C1 <= 0 || alpha === 0) return Math.min(1, Math.max(0, L1));
+
+  const L_anchor = 0.5 * (1 - anchorMix) + L_cusp * anchorMix;
+  if (!Number.isFinite(alpha)) return L_anchor;
+
+  const Ld = L1 - L_anchor;
+  if (Ld === 0) return L_anchor;
+
+  const absLd = Math.abs(Ld);
+  const k = 2 * (Ld > 0 ? 1 - L_anchor : L_anchor);
+  const e1 = 0.5 * k + absLd + (alpha * C1) / k;
+  const disc = Math.sqrt(Math.max(0, e1 * e1 - 2 * k * absLd));
+
+  const term = (2 * k * absLd) / (e1 + disc);
+  return L_anchor + 0.5 * Math.sign(Ld) * term;
+}
+
+```
+
+#### What This Two-Slider Model Covers—and Doesn't
+
+* **Covers cleanly:** `raw_clip` vs. `ottosson` (`alpha`, `anchorMix`) covers every Ottosson projection method, plus smooth hybrids between mid-gray and cusp anchoring. If you still want quick discoverability in the UI, optional preset chips (*Preserve Lightness*, *Adaptive*, *Cusp*) can simply snap those two sliders to fixed values without adding extra modes to your data model.
+* **Does not cover:** **Soft Roll-Off** (compressing high chroma *inside* the gamut boundary before clipping). All five Ottosson variants leave in-gamut colors untouched and hard-clip at the gamut wall. If you still want soft roll-off, you can treat it as a separate optional pre-clip compression slider/toggle (orthogonal to the projection line) rather than another mutually exclusive mode.
+
+Do you still want soft chroma roll-off available in v2, or is hard-boundary Ottosson plus `raw_clip` enough for the look you're going for?
+````
+
+---
+
+1. A (use $\alpha = \frac{s^2}{1 - s}$)
+2. - Preset buttons/chips: Yes.
+   - When "Raw clip" is selected: Yes.
+   - When alpha=0 (constant-L): Disabled.
+   - Exact UI labels & internal IDs: Come up with names consistent with the rest of the app spec; yes I still want a reset button.
+3. - Still "Preserve lightness" as default.
+   - Anchor mix (t): 0 as default.
+4. Only the hard boundary and raw clip for now.
+5. Ok.
+
+Unrelated question I want to visit: What happens when the user multi-edits components, some of which have an option being inapplicable or having no effect, some of which have that option mattering?
