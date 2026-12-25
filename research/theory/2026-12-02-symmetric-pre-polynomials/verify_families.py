@@ -98,7 +98,8 @@ def check_gallery(archives=False):
         if side is None:
             try:
                 sample_field(catalogue.build(center, family, extra, "equality_equal", 0), 4, "full")
-            except PeriodTargetError:
+            except PeriodTargetError as error:
+                assert str(error).startswith("Computational limit."), error
                 print(f"{center} {family} +{extra}: exceeds work limit at side 4 as expected.", flush=True)
                 continue
             raise AssertionError(f"Recheck upper bound for {center} {family} +{extra}")
@@ -123,8 +124,13 @@ def check_gallery(archives=False):
             # Replay the full tile on small sides, or an origin crop on large sides, through the native evaluator.
             if side <= 64:
                 native = evaluate(field.spec)
-                assert periods(native, certified_torus=True) == (side, side)
                 assert np.array_equal(field.values.expand(), native.values)
+                axes = field.spec.get("pre_axes")
+                if axes is not None:
+                    torus = evaluate({**field.spec, "origin": [0, 0], "shape": [axes["y"][0][1], axes["x"][0][1]]})
+                else:
+                    torus = native
+                assert periods(torus, certified_torus=True) == (side, side)
             else:
                 crop = min(side // 2, 8)
                 native = evaluate({**field.spec, "origin": [0, 0], "shape": [crop, crop]})
@@ -134,8 +140,8 @@ def check_gallery(archives=False):
         if side < 4096:
             try:
                 sample_field(catalogue.build(center, family, extra, "equality_equal", 0), 2 * side, "full")
-            except PeriodTargetError:
-                pass
+            except PeriodTargetError as error:
+                assert str(error).startswith("Computational limit."), error
             else:
                 raise AssertionError(f"Recheck upper bound for {center} {family} +{extra}")
         print(f"{center} {family} +{extra}: all {len(SYMMETRIC_STRATEGIES)} strategies at side {side}.", flush=True)

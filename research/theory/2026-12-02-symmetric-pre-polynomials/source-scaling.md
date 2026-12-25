@@ -93,17 +93,17 @@ $$
 P(x)=r+4f(u)\pmod{4T},\qquad r\in\lbrace0,1,2,3\rbrace,
 $$
 
-where $f:\mathbb Z/T\mathbb Z\to\mathbb Z/T\mathbb Z$ is represented in the Newton binomial basis by $f(u)=\sum_{j\ge0}d_j\binom{u}{j}\pmod T$ with $2$-adic digit valuations $v_0=v_1=0$ and $v_j=2j-2-s_2(j)$ for $j\ge2$ (so $d_2=2c_2$ is always even). Writing $c_1=2a_1$ and shifting $x$ by $N/2$ adds $T/2$ to $u$ modulo $T$; in the monomial expansion every $k\ge2$ term vanishes modulo $4T$ because $4T\mid T^2$ for $T\ge4$, leaving $f(u+T/2)-f(u)\equiv a_1(T/2)\pmod T$. In the Newton basis $d_1=f(1)-f(0)\equiv a_1+c_2\pmod2$, so $P$ has exact least period $N$ if and only if $a_1$ is odd (equivalently $d_1+d_2/2$ is odd).
+where $f:\mathbb Z/T\mathbb Z\to\mathbb Z/T\mathbb Z$ is represented in the Newton binomial basis by $f(u)=\sum_{j\ge0}d_j\binom{u}{j}\pmod T$ with $2$-adic digit valuations $v_0=v_1=0$ and $v_j=2j-2-s_2(j)$ for $j\ge2$ (so $d_2\equiv2c_2\pmod4$ is always even, giving $d_2/2\equiv c_2\pmod2$). Writing $c_1=2a_1$ and shifting $x$ by $N/2$ adds $T/2$ to $u$ modulo $T$; in the monomial expansion of $(2u+T)^k-(2u)^k$ for $k\ge2$, first-order terms $k(2u)^{k-1}T$ vanish modulo $4T$ because $4\mid k(2u)^{k-1}$, and higher-order terms vanish because $4T\mid T^2$ for $T\ge4$, leaving $f(u+T/2)-f(u)\equiv a_1(T/2)\pmod T$. In the Newton basis $d_1=f(1)-f(0)\equiv a_1+c_2\equiv a_1+d_2/2\pmod2$, so $P$ has exact least period $N$ if and only if $a_1$ is odd (equivalently $d_1+d_2/2$ is odd).
 
-The exact-period space splits by the parity of $c_2=d_2/2$ (equivalently, $d_2\bmod4\in\lbrace0,2\rbrace$, or the parity of $d_1$) into two disjoint branches. Because identical raw rows recover the operand equivalence classes for every combiner, Branch A (with $T$ distinct rows) and Branch B (with $T/2$ distinct rows) have completely disjoint raw partition sets across all seven combiners.
+The exact-period space splits by the parity of $c_2$ (equivalently, $d_2\bmod4\in\lbrace0,2\rbrace$, or the parity of $d_1$) into two disjoint branches. Because identical raw rows recover the operand equivalence classes for every combiner, Branch A (with $T$ distinct rows) and Branch B (with $T/2$ distinct rows) have completely disjoint raw partition sets across all seven combiners.
 
 ### Branch A: the permutation group at second difference divisible by four
 
-When $c_2=d_2/2$ is even ($4\mid d_2$ and $d_1$ odd), $f(u+1)-f(u)\equiv d_1\equiv1\pmod2$, so $f$ is a bijection on $\mathbb Z/T\mathbb Z$. Every $f$ in Branch A belongs to the permutation subgroup $G_1(\mathbb Z/T\mathbb Z)$ with Newton valuations $v_0=0$, $v_1=0$ ($d_1$ odd), $v_2=2$, and $v_j=2j-2-s_2(j)$ for $j\ge3$. Writing $4f(u)=F(4u)$ for an integer polynomial $F$ with $4\mid F(0)$ shows that $G_1(\mathbb Z/T\mathbb Z)$ is closed under composition and contains the identity, hence is a finite group acting on the base tables on $\lbrace r+4u:0\le u<T\rbrace$.
+When $c_2$ is even ($4\mid d_2$ and $d_1$ odd), $f(u+1)-f(u)\equiv d_1\equiv1\pmod2$, so $f$ is a bijection on $\mathbb Z/T\mathbb Z$. Every $f$ in Branch A belongs to the permutation subgroup $G_1(\mathbb Z/T\mathbb Z)$ with Newton valuations $v_0=0$, $v_1=0$ ($d_1$ odd), $v_2=2$, and $v_j=2j-2-s_2(j)$ for $j\ge3$. Writing $4f(u)=F(4u)$ for an integer polynomial $F$ with $4\mid F(0)$ shows that $G_1(\mathbb Z/T\mathbb Z)$ is closed under composition and contains the identity, hence is a finite group acting on the base tables on $\lbrace r+4u:0\le u<T\rbrace$.
 
 ### Branch B: two-to-one surjections and the left-composition group
 
-When $c_2=d_2/2$ is odd ($d_2\equiv2\pmod4$ and $d_1$ even), every forward difference of $f$ is even, so $f(u)$ has constant parity across all $u\in\mathbb Z/T\mathbb Z$ and every operand takes the form
+When $c_2$ is odd ($d_2\equiv2\pmod4$ and $d_1$ even), every forward difference of $f$ is even, so $f(u)$ has constant parity across all $u\in\mathbb Z/T\mathbb Z$ and every operand takes the form
 
 $$
 P(x)=s+8h(u)\pmod{4T},\qquad s\in\lbrace0,1,\ldots,7\rbrace,

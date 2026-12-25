@@ -747,9 +747,9 @@ def test_split_global_rectangles_enforce_reflected_target_period():
         recipe = catalogue.build("split", "integer_coefficients", 1, "equality_equal", draw, ("and", "or", "xor"))
         field = sample_field(recipe, 4, "full", centered=True)
         native = studio.evaluate(field.spec)
-        assert studio.periods(native, certified_torus=True) == (4, 4)
         assert studio.np.array_equal(native.values, field.values.expand())
-        torus = studio.evaluate({**field.spec, "origin": [0, 0], "shape": [8, 8]})
+        axes = field.spec["pre_axes"]
+        torus = studio.evaluate({**field.spec, "origin": [0, 0], "shape": [axes["y"][0][1], axes["x"][0][1]]})
         assert studio.periods(torus, certified_torus=True) == (4, 4)
 
 
