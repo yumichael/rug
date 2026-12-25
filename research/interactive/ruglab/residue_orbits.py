@@ -492,21 +492,11 @@ def _unordered_residue_orbits(modulus, max_width, combiners, max_cells):
 def _is_diamond_word(tbl_py, word, sy):
     """Test whether a shared-center reflection-orbit word has diagonal half-shift symmetry."""
     m = len(word)
-    fwd = {}
-    rev = {}
     for i in range(m):
         ri = tbl_py[word[i]]
         rsi = tbl_py[word[sy[i]]]
         for j in range(i, m):
-            a = ri[word[j]]
-            b = rsi[word[sy[j]]]
-            fa = fwd.get(a)
-            if fa is None:
-                if b in rev:
-                    return False
-                fwd[a] = b
-                rev[b] = a
-            elif fa != b:
+            if ri[word[j]] != rsi[word[sy[j]]]:
                 return False
     return True
 

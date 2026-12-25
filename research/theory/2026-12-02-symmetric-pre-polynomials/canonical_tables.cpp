@@ -31,9 +31,10 @@ extern "C" void orbit_keys(const int* tables, int count, int rows, int cols, int
                            int shared, uint16_t* output, int* metadata) {
     const int cells = rows * cols;
     const int key_size = shared ? rows * (rows + 1) / 2 : cells;
-    vector<int> frequency(alphabet), label(alphabet), seen(alphabet, -1);
+    vector<int> frequency(alphabet), label(alphabet);
+    vector<int64_t> seen(alphabet, -1);
     vector<uint16_t> candidate(key_size);
-    int generation = 0;
+    int64_t generation = 0;
     for (int i = 0; i < count; ++i) {
         const int* raw = tables + i * cells;
         int* result = metadata + 2 * i;

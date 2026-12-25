@@ -5,7 +5,9 @@ from asyncio import Event as AsyncEvent
 from asyncio import get_running_loop, run, wait_for
 from importlib import util
 from io import BytesIO
+from itertools import permutations
 from pathlib import Path
+from random import Random
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -22,11 +24,13 @@ from jupyter_client.manager import KernelManager
 from nbclient import NotebookClient
 from nbformat.v4 import new_code_cell
 from PIL import Image
-from ruglab import exploration, odd_odd, pager, sampler_comparison, studio
+from ruglab import exploration, odd_odd, pager, residue_orbits, sampler_comparison, studio, symmetric_split
 from ruglab._preview_work import PreviewCancelled, check_preview_cancelled
 from ruglab.exploration import PatternRecipe, RecipeCatalogue, sample_field
+from ruglab.indexed import combination_table
 from ruglab.pager import recipe_gallery
 from ruglab.plotting import colorize
+from ruglab.symmetric_pre import MAX_CELLS
 
 NOTEBOOKS = Path("notebooks")
 
@@ -710,6 +714,59 @@ def test_split_symmetric_pre_keeps_independent_axis_centers(size, family, extra_
     doubled = sample_field(recipe, size, "doubled_full", centered=True)
     assert studio.np.array_equal(doubled.values.expand(), studio.evaluate(doubled.spec).values)
     assert doubled.spec["pre_axes"] == field.spec["pre_axes"]
+
+
+def test_unordered_residue_square_rejects_only_true_diamonds():
+    ops = studio.np.arange(16, dtype=studio.np.int64)
+    add_table = combination_table(ops, ops, "add").indices.tolist()
+    xor_table = combination_table(ops, ops, "xor").indices.tolist()
+    mult_table = combination_table(ops, ops, "mult").indices.tolist()
+    absdiff_table = combination_table(ops, ops, "absdiff").indices.tolist()
+
+    # Label-permuting half-shifts are squares, not diamonds.
+    assert not residue_orbits._is_diamond_word(add_table, (0, 1, 2), (2, 1, 0))
+    assert not residue_orbits._is_diamond_word(xor_table, (1, 2, 0, 8, 4), (4, 3, 2, 1, 0))
+    assert not any(residue_orbits._is_diamond_word(mult_table, word, (2, 1, 0)) for word in permutations((1, 2, 3)))
+    assert residue_orbits._is_diamond_word(absdiff_table, (0, 1, 2), (2, 1, 0))
+
+    # Collision-free MULT/ABSDIFF square draws terminate and yield genuine squares.
+    for seed in range(20):
+        name, _, y, x = residue_orbits.unordered_residue_draw(
+            4, "0", 16, ("mult", "absdiff"), "square", True, Random(seed), MAX_CELLS
+        )
+        raw = combination_table(y, x, name).indices
+        assert not studio.np.array_equal(raw, studio.np.roll(raw, (2, 2), axis=(0, 1)))
+
+
+def test_split_global_rectangles_enforce_reflected_target_period():
+    assert sum(len(bucket) for _, bucket in symmetric_split._global_rectangles(4, 16, ("and",), MAX_CELLS, "any")) == 93
+    assert sum(len(bucket) for _, bucket in symmetric_split._global_rectangles(4, 16, ("xor",), MAX_CELLS, "any")) == 8
+
+    catalogue = exploration.symmetric_pre_catalogue(draws=20)
+    for draw in range(20):
+        recipe = catalogue.build("split", "integer_coefficients", 1, "equality_equal", draw, ("and", "or", "xor"))
+        field = sample_field(recipe, 4, "full", centered=True)
+        native = studio.evaluate(field.spec)
+        assert studio.periods(native, certified_torus=True) == (4, 4)
+        assert studio.np.array_equal(native.values, field.values.expand())
+        torus = studio.evaluate({**field.spec, "origin": [0, 0], "shape": [8, 8]})
+        assert studio.periods(torus, certified_torus=True) == (4, 4)
+
+
+def test_side2_center0_xor_diamond_at_high_fixed_modulus():
+    catalogue = exploration.symmetric_pre_catalogue(draws=1)
+    for combiners in (("xor",), ("xor", "absdiff")):
+        for shape in ("any", "diamond"):
+            recipe = catalogue.build("0", "integer_valued", 3, "equality_equal", 0, combiners, tile_shape=shape)
+            field = sample_field(recipe, 2, "full", centered=True)
+            assert field.spec["symmetric_pre_sample"]["raw_partitions"] == 1
+            assert field.repeat_shape == "diamond"
+            native = studio.evaluate(field.spec)
+            assert studio.periods(native, certified_torus=True) == (2, 2)
+            assert studio.np.array_equal(native.values, field.values.expand())
+        sq = catalogue.build("0", "integer_valued", 3, "equality_equal", 0, combiners, tile_shape="square")
+        with pytest.raises(exploration.PeriodTargetError, match=r"^Empty sampling space"):
+            sample_field(sq, 2, "full")
 
 
 def _m_choices(gallery):
