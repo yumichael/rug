@@ -392,7 +392,7 @@ There are only **two equality partitions** across the entire balanced XOR power 
 
 ### 5.1 The reachable input set controls exponent equivalence
 
-Fix $C$, the pre-operation, combiner, sample lattice, and $M=2^m$. Let $S_Z$ be the set of combined values actually encountered in the complete motif. Do not replace this set by every integer below $C$ unless that replacement is justified.
+Fix $C$, the pre-operation, combiner, sample lattice, and $M=2^m$ with $m\ge1$. Let $S_Z$ be the set of combined values actually encountered in the complete motif. Do not replace this set by every integer below $C$ unless that replacement is justified.
 
 For nonzero even values define
 

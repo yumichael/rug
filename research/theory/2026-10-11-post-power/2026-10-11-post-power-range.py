@@ -120,9 +120,8 @@ def run():
                 assert (a*pow(z,3 << v,modulus)+b)%modulus == (a+b+(1 << v)*(a%domain)*A)%modulus
                 checks['stable_channel_offset_identity'] += 1
     result={"checks":dict(checks),"total_checks":sum(checks.values()),"range_results":range_results,"or_results":or_results}
-    target=Path(__file__).with_suffix('.json')
-    target.write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps({"total_checks":result['total_checks'],"range_results":range_results},indent=2))
+    return result
 
 
 
@@ -131,7 +130,9 @@ def favorite_examples():
     """Verify reductions against saved random arithmetic, without editing files."""
     root=Path(__file__).resolve().parents[3]
     results=[]
-    for file in sorted((root/'saved-settings').glob('*.json')):
+    files=sorted((root/'legacy'/'saved-settings').glob('*.json'))
+    assert files, 'No saved-settings JSON files found under legacy/saved-settings'
+    for file in files:
         s=json.loads(file.read_text())
         for name in ['field','inner','main','outer']:
             source_name='inner' if name=='outer' and s['lock'] else name
@@ -166,11 +167,9 @@ def favorite_examples():
             # The stored affine channel parameters have the same modulus.
             assert valuation(candidate)==v
             results.append({'file':file.name,'region':name,'domain':domain,'power':p,'equivalent_power':candidate,'v':v,'bases_checked':len(bases)})
-    target=Path(__file__).with_suffix('.json')
-    result=json.loads(target.read_text());result['favorite_reductions']=results
-    result['favorite_bases_checked']=sum(x['bases_checked'] for x in results)
-    target.write_text(json.dumps(result,indent=2)+'\n')
-    print(f"Verified {len(results)} saved region reductions across {result['favorite_bases_checked']} reachable/superset bases.")
+    bases_checked=sum(x['bases_checked'] for x in results)
+    print(f"Verified {len(results)} saved region reductions across {bases_checked} reachable/superset bases.")
+    return {'favorite_reductions':results,'favorite_bases_checked':bases_checked}
 
 
 
@@ -203,14 +202,12 @@ def spatial_periods():
                         expected=T if pre in [1,2] else D//4 if D>=32 else 1 if diagonal else 2
                         assert px==py==expected,(D,pre,diagonal,p,px,py,expected)
                         results.append({'domain':D,'pre':pre,'diagonal':diagonal,'power':p,'axis_period':px})
-    target=Path(__file__).with_suffix('.json')
-    result=json.loads(target.read_text());result['spatial_period_checks']=len(results)
-    result['spatial_periods']=results
-    target.write_text(json.dumps(result,indent=2)+'\n')
     print(f'Confirmed {len(results)} complete motif spatial-period cases.')
+    return {'spatial_period_checks':len(results),'spatial_periods':results}
 
 
 if __name__ == '__main__':
-    run()
-    favorite_examples()
-    spatial_periods()
+    result=run()
+    result.update(favorite_examples())
+    result.update(spatial_periods())
+    Path(__file__).with_suffix('.json').write_text(json.dumps(result,indent=2)+'\n')
