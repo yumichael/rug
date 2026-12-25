@@ -26,6 +26,8 @@ BIN = {
 
 
 def _positive_hint(value: object) -> int | None:
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value.item()
     if not isinstance(value, bool) and isinstance(value, (int, np.integer)) and int(value) > 0:
         return int(value)
     return None

@@ -937,6 +937,8 @@ def test_operations_precision_lookup_fallback_and_validation():
     assert int(neg_expr[0]) == (3**2) % -7
     neg_chan = dsl.channel("4;;^;**2:%-7;gray")
     assert int(neg_chan.values[0, 3]) == (3**2) % -7
+    fused_expr = np.asarray(dsl.expression("z0**1099511627776 % (2**8)", {"z0": np.array([3], dtype=object)}))
+    assert int(fused_expr[0]) == pow(3, 1 << 40, 256)
 
     # self preserves arbitrary-precision object arrays for scalar inputs.
     id_scalar = operation(5, "self", 0)
