@@ -870,8 +870,19 @@ def test_even_power_and_even_sum_tail_strata_cover_expected_valuations():
         ((8, "even only", 0, 0, 0), "positive valuation offset"),
         ((16, "even only", 0, 0, 0), "positive valuation offset"),
         ((16, "even sum", 0, 0, 0), "positive valuation"),
-        ((16, "monomial", -1, 0, 0), "nonnegative"),
         ((16, "unknown", 0, 0, 0), "Unknown post-polynomial family"),
     ):
         with pytest.raises(ValueError, match=expected_error):
             draw_post_polynomial(*bad_args)
+    for family in (
+        "odd power",
+        "even power",
+        "monomial",
+        "odd sum",
+        "even sum",
+        "even sum tail",
+        "even only",
+        "any powers",
+    ):
+        with pytest.raises(ValueError, match="nonnegative"):
+            draw_post_polynomial(16, family, -1, 0, 0)

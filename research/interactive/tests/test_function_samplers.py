@@ -195,7 +195,9 @@ def test_gallery_renders_function_samples_without_partition_counts(catalogue, sa
 
 @pytest.mark.parametrize("combiner", ("mult", "clmul"))
 def test_odd_odd_code_table_handles_wide_operands_without_overflow(combiner):
-    from ruglab.odd_odd import code_table
+    from sys import getsizeof
+
+    from ruglab.odd_odd import _table_bytes, code_table
     from ruglab.operations import clmul
 
     shift = 1 << 32
@@ -206,3 +208,6 @@ def test_odd_odd_code_table_handles_wide_operands_without_overflow(combiner):
         dtype=object,
     )
     assert np.array_equal(table.expand(), expected)
+    assert table.labels.dtype == object
+    assert _table_bytes(table) == table.nbytes + table.labels.size * getsizeof(int(table.labels[-1]))
+    assert _table_bytes(table) > table.nbytes

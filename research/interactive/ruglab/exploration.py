@@ -200,7 +200,7 @@ def xor_valuation_catalogue(*, size=128, draws=64, seed=0, valuations=None):
         raise CatalogueUnavailable("XOR valuation sampling requires a power-of-two side from 2 to 4096.")
     requested = None if valuations is None else tuple(valuations)
     valuations = tuple(range(xor_valuation_tail(2 * size) + 1)) if requested is None else requested
-    if draws < 1 or not valuations or any(not isinstance(v, int) or v < 0 for v in valuations):
+    if draws < 1 or not valuations or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in valuations):
         raise ValueError("Choose positive draws and nonnegative integer valuations")
     valuations = tuple(sorted(set(valuations)))
 
@@ -230,6 +230,8 @@ def sampler_comparison_catalogue(
     max_isometry_tables=MAX_ISOMETRY_TABLES,
 ):
     """Compare exact unions of selected combiners, with explicit feasibility limits."""
+    strategies = () if strategies is None else tuple(strategies)
+    isometry_offsets = () if isometry_offsets is None else tuple(isometry_offsets)
     if draws < 1 or not np.isfinite(concentration) or concentration <= 0 or max_bases < 1 or max_isometry_tables < 1:
         raise ValueError("Use positive draws, concentration, and work limits")
     if not strategies or set(strategies) - STRATEGIES.keys():
@@ -241,7 +243,7 @@ def sampler_comparison_catalogue(
     except sampler_comparison.ComparisonUnavailable as error:
         raise CatalogueUnavailable(str(error)) from error
     return RecipeCatalogue(
-        {"power_group": groups, "strategy": tuple(strategies), "draw": tuple(range(draws))},
+        {"power_group": groups, "strategy": strategies, "draw": tuple(range(draws))},
         lambda power_group, strategy, draw, combiners=ORDER_COMBINERS: ComparisonRecipe(
             power_group,
             strategy,
@@ -249,7 +251,7 @@ def sampler_comparison_catalogue(
             seed,
             concentration,
             max_bases,
-            tuple(isometry_offsets),
+            isometry_offsets,
             max_isometry_tables,
             combiners=combiners,
         ),
@@ -274,6 +276,7 @@ def post_polynomial_recipes(draws=24, seed=0):
 
 def odd_odd_catalogue(*, draws=16, seed=0, concentration=1.0, strategies=tuple(ODD_STRATEGIES), max_cells=16_000_000):
     """Draw from the deduplicated union of the checked odd-odd combiners."""
+    strategies = () if strategies is None else tuple(strategies)
     if draws < 1 or max_cells < 1 or not np.isfinite(concentration) or concentration <= 0:
         raise ValueError("Use positive draws, concentration, and a positive cell-work limit.")
     if not strategies or set(strategies) - ODD_STRATEGIES.keys():
@@ -286,9 +289,7 @@ def odd_odd_catalogue(*, draws=16, seed=0, concentration=1.0, strategies=tuple(O
         ordered = tuple(combiner for combiner in ODD_COMBINERS if combiner in subset)
         return OddOddRecipe(ordered, strategy, draw, seed, concentration, max_cells)
 
-    return RecipeCatalogue(
-        {"strategy": tuple(strategies), "draw": tuple(range(draws))}, build, combiner_pool=ODD_COMBINERS
-    )
+    return RecipeCatalogue({"strategy": strategies, "draw": tuple(range(draws))}, build, combiner_pool=ODD_COMBINERS)
 
 
 def symmetric_pre_catalogue(
@@ -301,11 +302,15 @@ def symmetric_pre_catalogue(
     max_cells=MAX_CELLS,
 ):
     """Browse complete raw unions at selected dyadic pre-precisions."""
+    strategies = () if strategies is None else tuple(strategies)
+    extra_pre_bits = () if extra_pre_bits is None else tuple(extra_pre_bits)
     if draws < 1 or max_cells < 1 or not np.isfinite(concentration) or concentration <= 0:
         raise ValueError("Use positive draws, concentration, and a positive cell-work limit.")
     if not strategies or set(strategies) - SYMMETRIC_STRATEGIES.keys():
         raise ValueError("Choose known nonmerging strategies.")
-    if not extra_pre_bits or any(not isinstance(bits, int) or not 0 <= bits < 32 for bits in extra_pre_bits):
+    if not extra_pre_bits or any(
+        isinstance(bits, bool) or not isinstance(bits, int) or not 0 <= bits < 32 for bits in extra_pre_bits
+    ):
         raise ValueError("Choose pre-precision offsets from 0 to 31.")
 
     def build(
@@ -346,7 +351,7 @@ def symmetric_pre_catalogue(
             "pre_modulus_strategy": tuple(PRE_MODULUS_STRATEGIES),
             "extra_pre_bits": tuple(sorted(set(extra_pre_bits))),
             "tile_shape": TILE_SHAPES,
-            "strategy": tuple(strategies),
+            "strategy": strategies,
             "draw": tuple(range(draws)),
         },
         build,

@@ -99,6 +99,8 @@ def draw_post_polynomial(domain, family, valuation, seed, draw):
     """Return anchored coefficients and modulus for one draw within a stratum."""
     if domain < 8 or domain & (domain - 1):
         raise ValueError("Choose a power-of-two coordinate domain of at least 8")
+    if valuation < 0:
+        raise ValueError("Valuation must be nonnegative")
     if family in ("odd power", "even power", "monomial"):
         if family == "odd power":
             power_valuation, powers = 0, domain // 8
@@ -111,8 +113,6 @@ def draw_post_polynomial(domain, family, valuation, seed, draw):
             power_valuation = (power & -power).bit_length() - 1
             return _anchored_power(power, 2 * multiplier_index + 1), domain << power_valuation
         else:
-            if valuation < 0:
-                raise ValueError("Valuation must be nonnegative")
             power_valuation = valuation
             # One exponent per odd-affine family: at positive v the odd part
             # is taken modulo max(1, C / 2^(v+4)).
@@ -127,8 +127,6 @@ def draw_post_polynomial(domain, family, valuation, seed, draw):
         raise ValueError("Unknown post-polynomial family: " + str(family))
     if family == "even sum tail":
         valuation = max(5, xor_valuation_tail(domain))
-    elif valuation < 0:
-        raise ValueError("Valuation must be nonnegative")
     if family == "even only" and valuation < 1:
         raise ValueError("Even-only post-polynomials require a positive valuation offset")
     if family == "even sum" and valuation < 1:

@@ -323,12 +323,37 @@ def test_isometric_tail_has_no_full_period_merged_partitions(size):
 
 
 def test_comparison_recipe_validation_and_repeat_shapes():
+    from ruglab.exploration import odd_odd_catalogue, symmetric_pre_catalogue
+
     group = power_groups(64)[0]
     for bad_offsets in ((), (-1,), (0, -2), (True,)):
         with pytest.raises(ValueError, match="isometry offsets"):
             ComparisonRecipe(group, "isometric_window", 0, 0, isometry_offsets=bad_offsets)
     with pytest.raises(ValueError, match="isometry precision offsets"):
         sampler_comparison_catalogue(isometry_offsets=(True,))
+
+    # One-shot iterables must be materialized before validation so builders and for_size see them.
+    gen_cat = sampler_comparison_catalogue(
+        size=16,
+        draws=1,
+        strategies=(s for s in ("equality_iid", "isometric_window")),
+        isometry_offsets=(v for v in (0, 1)),
+    )
+    assert gen_cat.dimensions["strategy"] == ("equality_iid", "isometric_window")
+    assert gen_cat.build(power_groups(16)[0], "equality_iid", 0).isometry_offsets == (0, 1)
+    assert gen_cat.for_size is not None
+    resized = gen_cat.for_size(8)
+    assert resized.build(power_groups(8)[0], "isometric_window", 0).isometry_offsets == (0, 1)
+
+    odd_cat = odd_odd_catalogue(draws=1, strategies=(s for s in ("equality_iid",)))
+    assert odd_cat.dimensions["strategy"] == ("equality_iid",)
+    sym_cat = symmetric_pre_catalogue(
+        draws=1,
+        strategies=(s for s in ("equality_iid",)),
+        extra_pre_bits=(b for b in (0, 2)),
+    )
+    assert sym_cat.dimensions["strategy"] == ("equality_iid",)
+    assert sym_cat.dimensions["extra_pre_bits"] == (0, 2)
 
     cat = sampler_comparison_catalogue(size=64, draws=1)
     for strategy in ("equality_iid", "polynomial_orders"):
