@@ -296,8 +296,8 @@ def _global_rectangles(size, modulus, combiners, max_cells, tile_shape):
     entries, retained = {}, 0
     operand_dtype = np.min_scalar_type(modulus - 1)
     labels_dtype = np.min_scalar_type(dy * dx - 1)
-    rows = np.arange(y.shape[1]) % size
-    cols = np.arange(x.shape[1]) % size
+    rows = _reflection_indices(size, _VERTICAL_CENTER)[np.arange(y.shape[1]) % size]
+    cols = _reflection_indices(size, _HORIZONTAL_CENTER)[np.arange(x.shape[1]) % size]
     batch_size = max(1, min(512, 512_000 // width))
     for code, name in enumerate(active):
         for start in range(0, ny * nx, batch_size):
