@@ -24,7 +24,16 @@ from jupyter_client.manager import KernelManager
 from nbclient import NotebookClient
 from nbformat.v4 import new_code_cell
 from PIL import Image
-from ruglab import exploration, odd_odd, pager, residue_orbits, sampler_comparison, studio, symmetric_split
+from ruglab import (
+    exploration,
+    odd_odd,
+    pager,
+    residue_orbits,
+    sampler_comparison,
+    studio,
+    symmetric_dependent,
+    symmetric_split,
+)
 from ruglab._preview_work import PreviewCancelled, check_preview_cancelled
 from ruglab.exploration import PatternRecipe, RecipeCatalogue, sample_field
 from ruglab.indexed import combination_table
@@ -756,6 +765,7 @@ def test_split_global_rectangles_enforce_reflected_target_period():
 def test_side2_center0_xor_diamond_at_high_fixed_modulus():
     catalogue = exploration.symmetric_pre_catalogue(draws=1)
     for combiners in (("xor",), ("xor", "absdiff")):
+        assert symmetric_dependent.fixed_diamond_group_counts(2, "0", 16, combiners, MAX_CELLS) == {2: 1}
         for shape in ("any", "diamond"):
             recipe = catalogue.build("0", "integer_valued", 3, "equality_equal", 0, combiners, tile_shape=shape)
             field = sample_field(recipe, 2, "full", centered=True)
