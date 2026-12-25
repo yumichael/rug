@@ -1625,7 +1625,7 @@ $$
 
 There is no universal finite cutoff on $v$ if the allowed spatial period can grow without bound.
 
-At a fixed balanced domain $C$, the last productive valuation is
+At a fixed balanced domain $C\ge32$ ($R\ge16$), the last productive valuation is
 
 $$
 v_{\max}=c-4.
@@ -1643,21 +1643,17 @@ $$
 \boxed{ v_{\max}=\log_2R-3. }
 $$
 
-Equivalently, valuation $v$ can introduce a genuinely new spatial family only once
+Equivalently, for $v\ge2$, valuation $v$ can introduce a genuinely new spatial family only once
 
 $$
-\boxed{ R\ge2^{v+3}. }
+\boxed{ R\ge2^{v+3} }
 $$
+
+(while $v=1$ already introduces a distinct even-power family at $R=4$ and $R=8$).
 
 Thus higher $v$ is not intrinsically meaningless. It requires exponentially larger periods to reveal a new spatial family.
 
-If the application imposes a maximum period
-
-$$
-R_{\max},
-$$
-
-then it immediately obtains a global useful valuation cap
+If the application imposes a maximum period $R_{\max}\ge16$, then it immediately obtains a global useful valuation cap
 
 $$
 \boxed{ v_{\max} = \log_2R_{\max}-3 }

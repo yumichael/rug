@@ -131,7 +131,9 @@ def favorite_examples():
     """Verify reductions against saved random arithmetic, without editing files."""
     root=Path(__file__).resolve().parents[3]
     results=[]
-    for file in sorted((root/'saved-settings').glob('*.json')):
+    files=sorted((root/'legacy'/'saved-settings').glob('*.json'))
+    assert files, 'No saved-settings JSON files found under legacy/saved-settings'
+    for file in files:
         s=json.loads(file.read_text())
         for name in ['field','inner','main','outer']:
             source_name='inner' if name=='outer' and s['lock'] else name

@@ -88,14 +88,14 @@ class Basic:
 
     @cached_property
     def nodes_edges(self):
-        odd = sorted(set(self.pre[1::2]))
-        even = sorted(set(self.pre[::2]))
+        half = self.N // 2
+        odd = {(self.pre[x], self.pre[(x + half) % self.N]) for x in range(1, self.N, 2)}
+        even = {(self.pre[x], self.pre[(x + half) % self.N]) for x in range(0, self.N, 2)}
         edges = set()
-        for o in odd:
-            partner = o ^ (self.K // 2)
-            for e in even:
+        for o, shifted_o in odd:
+            for e, shifted_e in even:
                 z = combine(self.combiner, o, e)
-                t = combine(self.combiner, partner, e)
+                t = combine(self.combiner, shifted_o, shifted_e)
                 edges.add((min(z, t), max(z, t)))
         nodes = tuple(sorted({v for edge in edges for v in edge}))
         index = {v: i for i, v in enumerate(nodes)}
@@ -134,7 +134,8 @@ class Basic:
     def indices(self):
         """Materialize only when a displayed tile or union membership is needed."""
         j, i = np.indices((self.N, self.N))
-        pre = np.array(self.pre, dtype=np.int64)
+        dtype = np.int64 if self.K < (1 << 62) else object
+        pre = np.array(self.pre, dtype=dtype)
         a, b = pre[(i + j) % self.N], pre[(j - i - 1) % self.N]
         if self.combiner == 'or':
             z = a | b
@@ -144,7 +145,7 @@ class Basic:
             z = a + b
         else:
             z = abs(a - b)
-        return np.searchsorted(self.nodes, z)
+        return np.searchsorted(np.array(self.nodes, dtype=dtype), z)
 
     def full(self, values):
         return any(values[a] != values[b] for a, b in self.edges)
