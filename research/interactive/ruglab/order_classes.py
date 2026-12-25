@@ -24,14 +24,18 @@ class OrderSampleUnavailable(ValueError):
     """The selected base does not belong to the requested family."""
 
 
+def head_powers(size):
+    """All even exponents that retain a varying even branch at this dyadic side."""
+    if size < 2 or size & (size - 1):
+        raise ValueError("Use a power-of-two side of at least 2")
+    r = size.bit_length() - 1
+    return tuple(q for q in range(2, 2 * r, 2) if q < r + int(nu(q)))
+
+
 def tail_power(size):
     """First even exponent after which the even branch stays erased."""
-    r = size.bit_length() - 1
-    return next(q for q in range(2, 66, 2) if all(p >= r + int(nu(p)) for p in range(q, 66, 2)))
-
-
-def head_powers(size):
-    return tuple(range(2, tail_power(size), 2))
+    heads = head_powers(size)
+    return heads[-1] + 2 if heads else 2
 
 
 @dataclass(frozen=True)

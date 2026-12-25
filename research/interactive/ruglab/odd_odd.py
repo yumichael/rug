@@ -91,7 +91,10 @@ def pre_spaces(period, *, product_tail=False):
 
 @byte_lru(48, 24 << 20, lambda table: table.nbytes)
 def code_table(period, shift, combiner):
-    values = 1 + shift * np.arange(period, dtype=np.int64)
+    if (1 + shift * (period - 1)).bit_length() <= 31:
+        values = 1 + shift * np.arange(period, dtype=np.int64)
+    else:
+        values = np.array([1 + shift * i for i in range(period)], dtype=object)
     return combination_table(values, values, combiner)
 
 

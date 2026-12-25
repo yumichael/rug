@@ -234,7 +234,7 @@ def sampler_comparison_catalogue(
         raise ValueError("Use positive draws, concentration, and work limits")
     if not strategies or set(strategies) - STRATEGIES.keys():
         raise ValueError("Choose known comparison strategies")
-    if not isometry_offsets or any(not isinstance(v, int) or v < 0 for v in isometry_offsets):
+    if not isometry_offsets or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in isometry_offsets):
         raise ValueError("Choose nonnegative integer isometry precision offsets")
     try:
         groups = power_groups(size)
@@ -961,7 +961,7 @@ def _sample_field(
             base, outputs, counts, spec = comparison_sample(recipe, size, sampling)
         except sampler_comparison.ComparisonUnavailable as error:
             raise PeriodTargetError(str(error)) from error
-        repeat = "constant" if size == 2 else (size, size)
+        repeat = "constant" if size == 2 else (_repeat_shape(base.indices) or "smaller tile")
         return _finish_field(base, outputs, counts, spec, repeat, m_selection)
     if isinstance(recipe, OrderClassRecipe):
         if sampling not in ("checkerboard_opposite", "doubled_checkerboard_opposite"):

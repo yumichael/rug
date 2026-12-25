@@ -191,3 +191,18 @@ def test_gallery_renders_function_samples_without_partition_counts(catalogue, sa
     )
     assert specs
     assert bytes(gallery.children[1].value).startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize("combiner", ("mult", "clmul"))
+def test_odd_odd_code_table_handles_wide_operands_without_overflow(combiner):
+    from ruglab.odd_odd import code_table
+    from ruglab.operations import clmul
+
+    shift = 1 << 32
+    table = code_table(4, shift, combiner)
+    operands = [1 + shift * i for i in range(4)]
+    expected = np.array(
+        [[a * b if combiner == "mult" else clmul(a, b) for b in operands] for a in operands],
+        dtype=object,
+    )
+    assert np.array_equal(table.expand(), expected)

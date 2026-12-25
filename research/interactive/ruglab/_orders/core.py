@@ -152,7 +152,8 @@ class Basic:
     def indices(self):
         """Materialize only when a displayed tile or union membership is needed."""
         j, i = np.indices((self.N, self.N))
-        pre = np.array(self.pre, dtype=np.int64)
+        dtype = np.int64 if self.K < (1 << 62) else object
+        pre = np.array(self.pre, dtype=dtype)
         a, b = pre[(i + j) % self.N], pre[(j - i - 1) % self.N]
         if self.combiner == 'or':
             z = a | b
@@ -162,7 +163,7 @@ class Basic:
             z = a + b
         else:
             z = abs(a - b)
-        return np.searchsorted(self.nodes, z)
+        return np.searchsorted(np.array(self.nodes, dtype=dtype), z)
 
     def full(self, values):
         return any(values[a] != values[b] for a, b in self.edges)
