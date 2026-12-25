@@ -980,3 +980,59 @@ def test_indexed_research_previews_and_plotting_edge_cases():
     result = evaluate(spec)
     with pytest.raises(ValueError, match="Color mode"):
         colorize(result, mode="invalid")
+
+
+def test_engine_dsl_fusion_float_object_and_legacy_sampling_fixes():
+    from ruglab.sampling import legacy_sample
+
+    # Native expression does not prematurely reduce modulo M before non-polynomial post steps.
+    mod_res = evaluate({"n": 4, "K": 16, "M": 8, "combine": ["add"], "expression": "z0 + 4", "post": [["mod", 5]]})
+    assert int(mod_res.values[3, 3]) == 0
+    bin_res = evaluate({"n": 4, "K": 16, "M": 8, "combine": ["add"], "expression": "z0 + 4", "post": [["binary", 8]]})
+    assert int(bin_res.values[3, 3]) == 7
+
+    # Empty combine list raises ValueError cleanly instead of KeyError.
+    with pytest.raises(ValueError, match="at least one combiner"):
+        evaluate({"n": 4, "K": 4, "M": 4, "combine": []})
+
+    # Compound ** exponents are never reduced modulo modulus.
+    z2 = {"z0": np.array([2], dtype=object)}
+    z3 = {"z0": np.array([3], dtype=object)}
+    assert int(np.asarray(dsl.expression("z0 ** (8 + 8) % 16", z2))[0]) == 0
+    assert int(np.asarray(dsl.expression("z0 ** (5 + 6) % 10", z3))[0]) == 7
+    with pytest.raises(ValueError, match="Negative powers"):
+        dsl.expression("z0 ** (1 - 2) % 16", z2)
+
+    # Float arithmetic and float moduli disable integer modular fusion.
+    z1 = {"z": np.array([1], dtype=object)}
+    z2_var = {"z": np.array([2], dtype=object)}
+    assert float(np.asarray(dsl.expression("((z + 2) * 0.5) % 2", z1))[0]) == pytest.approx(1.5)
+    assert float(np.asarray(dsl.expression("(z + 1) % 2.5", z2_var))[0]) == pytest.approx(0.5)
+    assert float(dsl.channel("4;;^;+2:*0.5:%2;gray").values[0, 1]) == pytest.approx(1.5)
+    assert float(dsl.channel("4;;^;+1:%2.5;gray").values[0, 2]) == pytest.approx(0.5)
+
+    # Bare-name non-polynomial DSL steps break lookahead modular fusion.
+    assert int(dsl.channel("16;;^;+8:bitrev:%8;gray").values[0, 0]) == 1
+    assert int(dsl.channel("16;;^;+16:gray:%8;gray").values[0, 8]) == 4
+    assert float(dsl.channel("16;;^;%16:+16:map01:%2;gray").values[0, 5]) == pytest.approx(0.3125)
+
+    # Non-integer / non-positive moduli are rejected in power_mod and expression.
+    for bad_dsl in ("4;;^;power_mod(3,0);gray", "4;;^;power_mod(3,-2);gray", "4;;^;power_mod(3,2.5);gray"):
+        with pytest.raises(ValueError, match="positive integer modulus"):
+            dsl.channel(bad_dsl)
+    with pytest.raises(ValueError, match="positive integer"):
+        dsl.expression("z0 + 1", z2, modulus=0)
+
+    # Floating-point object arrays in DSL clear modulus instead of rendering solid black.
+    frac_chan = dsl.channel("8;;^;%8:/8;gray")
+    assert frac_chan.modulus is None
+    assert frac_chan.values.dtype.kind == "f"
+    assert frac_chan.values.max() == pytest.approx(0.875)
+    assert np.allclose(dsl.render(["8;;^;%8:/8;gray"]), dsl.render(["8;;^;%8:map01;gray"]))
+    disc_chan = dsl.channel("8;;^;%8:/8:discrete(4);gray")
+    assert disc_chan.modulus is None
+    assert set(np.round(disc_chan.values.ravel(), 6)) == {0.0, round(1 / 3, 6), round(2 / 3, 6), 1.0}
+
+    # Unknown legacy_sample names raise ValueError instead of falling through to diag1.
+    with pytest.raises(ValueError, match="Unknown legacy sampling"):
+        legacy_sample(np.zeros((4, 4), dtype=object), "unknown")

@@ -8,6 +8,11 @@ from typing import SupportsIndex, SupportsInt
 import numpy as np
 
 PACKED_LOOKUP_MIN_ENTRIES = 4096
+POLYNOMIAL_OPERATIONS = frozenset({"add", "mult", "pow", "poly", "self"})
+
+
+def step_op(item):
+    return item["op"] if isinstance(item, dict) else item[0]
 
 
 def elementwise(function, *arrays) -> np.ndarray:
@@ -200,10 +205,7 @@ def steps(values, instructions, *, modulus=None, width=None):
     # Reduction can pass through ordinary integer polynomial operations only.
     for i, item in enumerate(instructions):
         name, arg = item if not isinstance(item, dict) else (item["op"], item["value"])
-        safe = all(
-            (s[0] if not isinstance(s, dict) else s["op"]) in ("add", "mult", "pow", "poly", "self")
-            for s in instructions[i:]
-        )
+        safe = all(step_op(s) in POLYNOMIAL_OPERATIONS for s in instructions[i:])
         future = modulus if safe else None
         if name == "pow" and future is None:
             for following in instructions[i + 1 :]:
@@ -213,7 +215,7 @@ def steps(values, instructions, *, modulus=None, width=None):
                     if candidate > 0:
                         future = candidate
                     break
-                if op not in ("add", "mult", "pow", "poly", "self"):
+                if op not in POLYNOMIAL_OPERATIONS:
                     break
         values = operation(values, name, arg, width=width, modulus=future)
         if future is not None:

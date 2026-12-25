@@ -7,7 +7,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from .operations import combine, steps
+from .operations import POLYNOMIAL_OPERATIONS, combine, step_op, steps
 from .sampling import coordinates
 from .specs import resolve
 
@@ -40,6 +40,8 @@ def _basic(key):
     A = steps(a, pre_axes.get("x", s["pre"]), modulus=s["K"], width=width)
     B = steps(b, pre_axes.get("y", s["pre"]), modulus=s["K"], width=width)
     names = s["combine"] if isinstance(s["combine"], list) else [s["combine"]]
+    if not names:
+        raise ValueError("combine must contain at least one combiner")
     stages = {"A": A, "B": B}
     for i, name in enumerate(names):
         stages[f"z{i}"] = combine(name, A, B)
@@ -66,7 +68,8 @@ def evaluate(spec):
             )
         from .dsl import expression
 
-        z = expression(s["expression"], {**stages, "z": z}, modulus=s["M"])
+        post_safe = all(step_op(item) in POLYNOMIAL_OPERATIONS for item in s["post"])
+        z = expression(s["expression"], {**stages, "z": z}, modulus=s["M"] if post_safe else None)
     out = steps(z, s["post"], modulus=s["M"], width=(s["M"] - 1).bit_length())
     out = np.broadcast_to(np.asarray(out, dtype=object), tuple(s["shape"]))
     return Result(out, s["M"], s, dict(stages), s.get("color", "gray"))
