@@ -902,10 +902,17 @@ def test_operations_precision_lookup_fallback_and_validation():
         assert big.values.dtype == object
         assert int(big.values[0, 1]) == ((1 << (big_m - 1).bit_length()) - 1) % big_m
 
-    # pack_lookup_column rejects out-of-range values; lookup_step falls back to hex lookup.
+    # pack_lookup_column rejects out-of-range values and preserves exact uint64 lists;
+    # lookup_step preserves mixed-width integer lists and falls back to hex lookup above uint64.
     for bad_values in ([], [-1, 0], [0, 1 << 64]):
         with pytest.raises(ValueError, match="Packed lookup columns"):
             pack_lookup_column(bad_values)
+    max_u64 = (1 << 64) - 1
+    packed = pack_lookup_column([0, max_u64])
+    assert packed[0] == 8
+    mixed_step = lookup_step([0, (1 << 63) + 1], [0, max_u64])
+    assert mixed_step == ["lookup", {"0": "0x0", str((1 << 63) + 1): hex(max_u64)}]
+    assert operation(np.array([0, (1 << 63) + 1], dtype=object), mixed_step[0], mixed_step[1]).tolist() == [0, max_u64]
     wide_keys = np.arange(PACKED_LOOKUP_MIN_ENTRIES, dtype=np.int64)
     wide_outputs = np.array([1 << 64 if i == 0 else i for i in range(PACKED_LOOKUP_MIN_ENTRIES)], dtype=object)
     step = lookup_step(wide_keys, wide_outputs)
@@ -919,16 +926,23 @@ def test_operations_precision_lookup_fallback_and_validation():
     with pytest.raises(ValueError, match="Negative exponents"):
         evaluate({"n": 4, "K": 4, "M": 8, "origin": [-2, -2], "pre": [["expo", 2]]})
 
-    # Nonpositive and boolean moduli are rejected instead of silently skipped.
+    # Nonpositive and boolean moduli are rejected instead of silently skipped, while
+    # negative-divisor % expressions still evaluate normally without power fusion.
     for bad_mod in (0, -4, True):
         with pytest.raises(ValueError, match="positive integer"):
             operation(np.array([3], dtype=object), "pow", 3, modulus=bad_mod)
         with pytest.raises(ValueError, match="positive integer"):
             steps(np.array([3], dtype=object), [["pow", 3]], modulus=bad_mod)
+    neg_expr = np.asarray(dsl.expression("z0**2 % -7", {"z0": np.array([3], dtype=object)}))
+    assert int(neg_expr[0]) == (3**2) % -7
+    neg_chan = dsl.channel("4;;^;**2:%-7;gray")
+    assert int(neg_chan.values[0, 3]) == (3**2) % -7
 
-    # self accepts scalar inputs without AttributeError.
-    assert int(operation(5, "self", 0)) == 5
-    assert int(operation(5, "self", 1)) == -5
+    # self preserves arbitrary-precision object arrays for scalar inputs.
+    id_scalar = operation(5, "self", 0)
+    assert id_scalar.dtype == object and int(id_scalar) == 5
+    neg_wide = operation((1 << 63) + 1, "self", 1)
+    assert neg_wide.dtype == object and int(neg_wide) == -((1 << 63) + 1)
     scalar_res = evaluate({"n": 4, "K": 4, "M": 8, "expression": "5", "post": [["self", 0]]})
     assert np.all(scalar_res.values == 5)
 

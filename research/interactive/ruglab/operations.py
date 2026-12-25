@@ -52,8 +52,14 @@ def combine(name, a, b):
     return elementwise(functions[name], a, b)
 
 
+def _exact_array(values):
+    if isinstance(values, np.ndarray) and (values.dtype == object or np.issubdtype(values.dtype, np.integer)):
+        return values
+    return np.asarray(values, dtype=object)
+
+
 def pack_lookup_column(values):
-    array = np.asarray(values)
+    array = _exact_array(values)
     if not array.size:
         raise ValueError("Packed lookup columns cannot be empty.")
     low, high = int(array.min()), int(array.max())
@@ -66,7 +72,7 @@ def pack_lookup_column(values):
 
 def lookup_step(keys, outputs, packed_keys=None):
     """Serialize a sorted nonnegative lookup, packing large tables for gallery pages."""
-    keys_array, outputs_array = np.asarray(keys), np.asarray(outputs)
+    keys_array, outputs_array = _exact_array(keys), _exact_array(outputs)
     if len(keys_array) != len(outputs_array):
         raise ValueError("Lookup keys and outputs must have the same length.")
     if len(keys_array) >= PACKED_LOOKUP_MIN_ENTRIES:
@@ -161,12 +167,12 @@ def operation(
         if width is None or isinstance(width, bool) or width < 0:
             raise ValueError("binary requires a nonnegative bit width")
         high = (1 << width) - 1
-        return np.where(np.asarray(values) >= arg, np.array(high, dtype=object), np.array(0, dtype=object))
+        return np.where(_exact_array(values) >= arg, np.array(high, dtype=object), np.array(0, dtype=object))
     if name == "self":
         if arg not in (0, 1):
             raise ValueError("self accepts identity=0 or negative=1")
-        array = np.asarray(values)
-        return -array if arg else array.copy()
+        array = np.asarray(values, dtype=object)
+        return np.asarray(-array, dtype=object) if arg else array.copy()
     if name in ("gray", "bitrev", "rotl", "inv"):
         if width is None or width < 1:
             raise ValueError(name + " requires a positive bit width")

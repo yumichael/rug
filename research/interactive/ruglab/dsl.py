@@ -25,6 +25,12 @@ BIN = {
 }
 
 
+def _positive_hint(value: object) -> int | None:
+    if not isinstance(value, bool) and isinstance(value, (int, np.integer)) and int(value) > 0:
+        return int(value)
+    return None
+
+
 def expression(text, variables, modulus=None):
     tree = ast.parse(text, mode="eval")
     if any(
@@ -48,7 +54,7 @@ def expression(text, variables, modulus=None):
         if isinstance(node, ast.BinOp):
             if isinstance(node.op, ast.Mod):
                 divisor = visit(node.right)
-                return expression(ast.unparse(node.left), variables, modulus=int(divisor)) % divisor
+                return expression(ast.unparse(node.left), variables, modulus=_positive_hint(divisor)) % divisor
             a, b = visit(node.left), visit(node.right)
             if isinstance(node.op, ast.Pow):
                 if np.ndim(b):
@@ -143,7 +149,7 @@ def channel(text):
         # Fuse only polynomial arithmetic up to an explicit modulo.
         for step in [part, *later]:
             if step.startswith("%"):
-                future = int(_scalar(expression(step[1:], variables), "Modulus"))
+                future = _positive_hint(_scalar(expression(step[1:], variables), "Modulus"))
                 break
             probe = (variable + step) if step[0] in "*+-" else step
             try:
