@@ -886,3 +886,97 @@ def test_even_power_and_even_sum_tail_strata_cover_expected_valuations():
     ):
         with pytest.raises(ValueError, match="nonnegative"):
             draw_post_polynomial(16, family, -1, 0, 0)
+
+
+def test_operations_precision_lookup_fallback_and_validation():
+    from ruglab.operations import PACKED_LOOKUP_MIN_ENTRIES, lookup_step, operation, pack_lookup_column, steps
+
+    # binary returns dtype=object so subsequent wide arithmetic does not overflow int64.
+    spec = {"n": 4, "K": 4, "M": 16, "post": [["binary", 1], ["mult", 1 << 62], ["mod", 17]]}
+    result = evaluate(spec)
+    assert result.values.dtype == object
+    expected = ((15 * (1 << 62)) % 17) % 16
+    assert int(result.values[0, 1]) == expected
+    for big_m in (1 << 63, (1 << 63) + 1, 1 << 64, (1 << 64) + 1):
+        big = evaluate({"n": 4, "K": 4, "M": big_m, "post": [["binary", 1]]})
+        assert big.values.dtype == object
+        assert int(big.values[0, 1]) == ((1 << (big_m - 1).bit_length()) - 1) % big_m
+
+    # pack_lookup_column rejects out-of-range values and preserves exact uint64 lists;
+    # lookup_step preserves mixed-width integer lists and falls back to hex lookup above uint64.
+    for bad_values in ([], [-1, 0], [0, 1 << 64]):
+        with pytest.raises(ValueError, match="Packed lookup columns"):
+            pack_lookup_column(bad_values)
+    max_u64 = (1 << 64) - 1
+    packed = pack_lookup_column([0, max_u64])
+    assert packed[0] == 8
+    mixed_step = lookup_step([0, (1 << 63) + 1], [0, max_u64])
+    assert mixed_step == ["lookup", {"0": "0x0", str((1 << 63) + 1): hex(max_u64)}]
+    assert operation(np.array([0, (1 << 63) + 1], dtype=object), mixed_step[0], mixed_step[1]).tolist() == [0, max_u64]
+    wide_keys = np.arange(PACKED_LOOKUP_MIN_ENTRIES, dtype=np.int64)
+    wide_outputs = np.array([1 << 64 if i == 0 else i for i in range(PACKED_LOOKUP_MIN_ENTRIES)], dtype=object)
+    step = lookup_step(wide_keys, wide_outputs)
+    assert step[0] == "lookup"
+    recovered = operation(np.array([0, 1, 5], dtype=object), step[0], step[1])
+    assert recovered.tolist() == [1 << 64, 1, 5]
+
+    # expo rejects negative exponents instead of returning floats.
+    with pytest.raises(ValueError, match="Negative exponents"):
+        operation(np.array([-1, 0, 1], dtype=object), "expo", 2)
+    with pytest.raises(ValueError, match="Negative exponents"):
+        evaluate({"n": 4, "K": 4, "M": 8, "origin": [-2, -2], "pre": [["expo", 2]]})
+
+    # Nonpositive and boolean moduli are rejected instead of silently skipped, while
+    # negative-divisor % expressions still evaluate normally without power fusion.
+    for bad_mod in (0, -4, True):
+        with pytest.raises(ValueError, match="positive integer"):
+            operation(np.array([3], dtype=object), "pow", 3, modulus=bad_mod)
+        with pytest.raises(ValueError, match="positive integer"):
+            steps(np.array([3], dtype=object), [["pow", 3]], modulus=bad_mod)
+    neg_expr = np.asarray(dsl.expression("z0**2 % -7", {"z0": np.array([3], dtype=object)}))
+    assert int(neg_expr[0]) == (3**2) % -7
+    neg_chan = dsl.channel("4;;^;**2:%-7;gray")
+    assert int(neg_chan.values[0, 3]) == (3**2) % -7
+    fused_expr = np.asarray(dsl.expression("z0**1099511627776 % (2**8)", {"z0": np.array([3], dtype=object)}))
+    assert int(fused_expr[0]) == pow(3, 1 << 40, 256)
+
+    # self preserves arbitrary-precision object arrays for scalar inputs.
+    id_scalar = operation(5, "self", 0)
+    assert id_scalar.dtype == object and int(id_scalar) == 5
+    neg_wide = operation((1 << 63) + 1, "self", 1)
+    assert neg_wide.dtype == object and int(neg_wide) == -((1 << 63) + 1)
+    scalar_res = evaluate({"n": 4, "K": 4, "M": 8, "expression": "5", "post": [["self", 0]]})
+    assert np.all(scalar_res.values == 5)
+
+
+def test_indexed_research_previews_and_plotting_edge_cases():
+    from io import BytesIO
+
+    from PIL import Image
+    from ruglab.indexed import combination_table
+    from ruglab.previews import PreviewPanel, preview_grid
+
+    # combination_table preserves negative values instead of wrapping via negative indexing.
+    operands = np.array([0, 1, 2], dtype=object)
+    table = combination_table(operands, operands, "subtract")
+    assert table.expand().tolist() == [[0, -1, -2], [1, 0, -1], [2, 1, 0]]
+
+    # minimum_post_modulus validates targets and handles target=1 / target>side cleanly.
+    spec = {"n": 8, "K": 8, "M": 8, "combine": "xor"}
+    assert minimum_post_modulus(spec, 1) == 1
+    assert minimum_post_modulus(spec, (1, 1)) == 1
+    assert minimum_post_modulus(spec, 16) is None
+    for bad_target in ((4,), (4, 4, 4), (0, 4), (3, 4), True, (True, 4)):
+        with pytest.raises(ValueError, match="Targets must be"):
+            minimum_post_modulus(spec, bad_target)
+
+    # preview_grid omits the 22px header strip when transposed column headings are blank.
+    panel = PreviewPanel(Image.new("RGB", (64, 64), "white"), "a")
+    blank_png = preview_grid([("", [panel])], pixels=64, transpose=True)
+    titled_png = preview_grid([("A", [panel])], pixels=64, transpose=True)
+    assert Image.open(BytesIO(titled_png)).height - Image.open(BytesIO(blank_png)).height == 22
+
+    # colorize rejects unknown modes instead of silently falling through.
+    result = evaluate(spec)
+    with pytest.raises(ValueError, match="Color mode"):
+        colorize(result, mode="invalid")

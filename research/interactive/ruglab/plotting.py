@@ -32,6 +32,8 @@ def _colormap(name):
 def colorize(result, mode="values", cmap=None):
     from .diagnostics import ranks
 
+    if mode not in ("values", "anchored", "order"):
+        raise ValueError("Color mode must be values, anchored, or order")
     if mode == "order":
         a = ranks(result)
         a = a / max(1, int(a.max()))

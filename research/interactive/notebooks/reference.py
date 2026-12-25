@@ -128,7 +128,7 @@ plt.show()
 selected = presets["squared_and"]
 result = evaluate(selected)
 display(summary(result))
-sampling_gallery(selected, cols=7, width=28)
+sampling_gallery(selected, cols=3, width=12)
 plt.show()
 # %%
 stages(result)

@@ -91,7 +91,9 @@ def preview_grid(rows, pixels=384, *, transpose=False, wrap_after=0):
         _heading_lines(heading, band_width - 2 * padding, heading_font) if heading else [] for heading, _ in rows
     ]
     heading_height = 0 if transpose else 22 * max(map(len, row_headings), default=0) + 8
-    column_headings = [_heading_lines(heading, pixels, heading_font) for heading, _ in rows] if transpose else []
+    column_headings = (
+        [_heading_lines(heading, pixels, heading_font) if heading else [] for heading, _ in rows] if transpose else []
+    )
     column_heading_height = 22 * max(map(len, column_headings), default=0)
     line_height = 18
     captions = [

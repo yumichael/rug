@@ -67,15 +67,19 @@ def minimum_post_modulus(spec, target, power=1, max_cells=262144):
         raise ValueError("Full-torus check exceeds max_cells; use an analytical rule or explicitly raise the limit")
     if isinstance(s["combine"], list) or "expression" in s:
         raise ValueError("This helper handles one basic combiner and one post-power")
-    if power < 1:
+    if isinstance(power, bool) or not isinstance(power, int) or power < 1:
         raise ValueError("power must be positive")
+    if isinstance(target, bool):
+        raise ValueError("Targets must be a positive power of two or a pair of them")
     targets = (target, target) if isinstance(target, int) else tuple(target)
-    if any(R < 1 or R & (R - 1) for R in targets):
-        raise ValueError("Targets must be positive powers of two")
+    if len(targets) != 2 or any(isinstance(R, bool) or not isinstance(R, int) or R < 1 or R & (R - 1) for R in targets):
+        raise ValueError("Targets must be a positive power of two or a pair of them")
+    if max(targets) > side:
+        return None
     r = evaluate({**s, "shape": [side, side], "post": [], "M": 1})
     # Targets are in x, y order. Transpose the row-major grid to match.
     table = r.stages["z0"].T.tolist()
-    lower, upper = 1, math.inf
+    lower, upper = 0, math.inf
     for axis, period in enumerate(targets):
         # The target shift must vanish, while its half-shift must stay visible.
         upper = min(upper, _shift_depth(table, period, axis, power))
