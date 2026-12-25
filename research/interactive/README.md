@@ -182,7 +182,7 @@ K and M are explicit in the JSON frontend. The old viewer's inferred `n * lowbit
 
 ## Exact arithmetic and diagnostics
 
-The engine uses arbitrary-precision Python integers in NumPy object arrays. Modular exponentiation and polynomial reduction are fused where mathematically equivalent, including the DSL's polynomial steps followed by an explicit modulus. This supports large exponents and moduli exceeding 64 bits. Floating-point conversion occurs only for display. `clear_cache()` releases the bounded cache of basic stages; begin with 64–128-cell previews and render large candidates individually.
+The engine uses arbitrary-precision Python integers in NumPy object arrays. Modular exponentiation and polynomial reduction are fused in native pre/post steps where mathematically equivalent; in the DSL, steps run literally in order and large modular powers use explicit `power_mod(exp, modulus)`. This supports large exponents and moduli exceeding 64 bits. Floating-point conversion occurs only for display. `clear_cache()` releases the bounded cache of basic stages; begin with 64–128-cell previews and render large candidates individually.
 
 `signature(result,"shift")` and `signature(result,"order")` use exact anchored residues. `duplicates` groups matching signatures on the same supplied window. Order coloring spaces the value groups evenly, making equal anchored order signatures visually comparable without asserting that numerical spacing is identical.
 

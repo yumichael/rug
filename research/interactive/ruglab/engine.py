@@ -7,7 +7,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from .operations import POLYNOMIAL_OPERATIONS, combine, step_op, steps
+from .operations import combine, steps
 from .sampling import coordinates
 from .specs import resolve
 
@@ -68,8 +68,7 @@ def evaluate(spec):
             )
         from .dsl import expression
 
-        post_safe = all(step_op(item) in POLYNOMIAL_OPERATIONS for item in s["post"])
-        z = expression(s["expression"], {**stages, "z": z}, modulus=s["M"] if post_safe else None)
+        z = expression(s["expression"], {**stages, "z": z})
     out = steps(z, s["post"], modulus=s["M"], width=(s["M"] - 1).bit_length())
     out = np.broadcast_to(np.asarray(out, dtype=object), tuple(s["shape"]))
     return Result(out, s["M"], s, dict(stages), s.get("color", "gray"))
