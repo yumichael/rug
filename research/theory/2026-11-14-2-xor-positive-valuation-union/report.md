@@ -102,7 +102,7 @@ For $C=8,16,32$, $V=1$ and the whole positive-valuation union is already the sha
 
 There are two stabilization thresholds to distinguish. The existing conditional theorem says each individual row becomes cyclic already at $v\ge\max(1,c-5)$. Cross-valuation equality begins one row later, at $V=\max(1,c-4)$. The last cyclic row before the tail and the tail have the same count but different class sets whenever $C\ge64$.
 
-The dedicated `xor_valuation_catalogue` already uses the latter cutoff through `xor_valuation_tail(C)`. The broader polynomial gallery’s label “even sum tail” instead selects $v=\max(5,c-5)$ in the inspected code. At $C\ge1024$, that selects the last distinct cyclic row before the shared tail. Its conditional draws remain valid and uniform within that row, but the label must not be used to deduplicate the whole positive-valuation union. This research leaves gallery behavior unchanged.
+Both the dedicated `xor_valuation_catalogue` (through `xor_valuation_tail(C)`) and the broader polynomial gallery’s “even sum tail” stratum (through `max(5, xor_valuation_tail(C))`) select this shared-tail cutoff $V=\max(1,c-4)$ at every domain.
 
 ## 4. The uniform union sampler
 

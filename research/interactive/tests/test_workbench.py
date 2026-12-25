@@ -835,3 +835,54 @@ def test_shared_xor_tail_is_later_than_cyclic_structure(domain):
     if tail > 1:
         # At tail-1 the polynomial space is already cyclic, yet is a different family.
         assert classes(tail - 1).isdisjoint(classes(tail))
+
+
+def test_even_power_and_even_sum_tail_strata_cover_expected_valuations():
+    from ruglab.post_polynomials import draw_post_polynomial, xor_valuation_tail
+
+    # At C=256, all 256 draws of ("even power", 1) visit all 256 distinct even-power shift classes
+    # across valuations v=1..4 (exponents 2, 4, 6, 8, 10, 12, 14, 16) with M = C << nu_2(p).
+    domain = 256
+    inputs = range(1, domain, 2)
+    seen = set()
+    exponents = set()
+    for draw in range(256):
+        coeffs, modulus = draw_post_polynomial(domain, "even power", 1, seed=0, draw=draw)
+        power = len(coeffs) - 1
+        valuation = (power & -power).bit_length() - 1
+        assert modulus == domain << valuation
+        exponents.add(power)
+        table = tuple(sum(c * pow(z, d, modulus) for d, c in enumerate(coeffs)) % modulus for z in inputs)
+        seen.add((modulus, table))
+    assert exponents == {2, 4, 6, 8, 10, 12, 14, 16}
+    assert len(seen) == 256
+
+    # "even sum tail" uses the true shared normalized tail xor_valuation_tail(C) at large domains.
+    for size_domain in (1024, 2048, 4096):
+        _, modulus = draw_post_polynomial(size_domain, "even sum tail", 5, seed=0, draw=0)
+        v_used = (modulus // size_domain).bit_length() - 1
+        assert v_used == xor_valuation_tail(size_domain)
+
+    # Invalid inputs raise ValueError cleanly instead of crashing or looping forever.
+    for bad_args, expected_error in (
+        ((4, "odd power", 0, 0, 0), "at least 8"),
+        ((6, "odd power", 0, 0, 0), "at least 8"),
+        ((8, "even only", 0, 0, 0), "positive valuation offset"),
+        ((16, "even only", 0, 0, 0), "positive valuation offset"),
+        ((16, "even sum", 0, 0, 0), "positive valuation"),
+        ((16, "unknown", 0, 0, 0), "Unknown post-polynomial family"),
+    ):
+        with pytest.raises(ValueError, match=expected_error):
+            draw_post_polynomial(*bad_args)
+    for family in (
+        "odd power",
+        "even power",
+        "monomial",
+        "odd sum",
+        "even sum",
+        "even sum tail",
+        "even only",
+        "any powers",
+    ):
+        with pytest.raises(ValueError, match="nonnegative"):
+            draw_post_polynomial(16, family, -1, 0, 0)

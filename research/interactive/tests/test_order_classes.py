@@ -191,3 +191,26 @@ def test_order_gallery_caption_shows_phase_instead_of_zero_percentage(family):
         )
     captions = [panel.caption for _, panels in render.call_args.args[0] for panel in panels]
     assert captions and all("offset " in text and "zero" not in text for text in captions)
+
+
+def test_head_powers_large_domains_and_order_guards():
+    from ruglab._orders.odd_pre import OddPreSpace
+
+    # At N=8192 (r=13), q=14 is already in the tail (14 >= 13 + 1), while q=16 is still a head power (16 < 13 + 4).
+    assert head_powers(8192) == (2, 4, 6, 8, 10, 12, 16)
+    assert tail_power(8192) == 18
+    assert tail_power(1 << 60) == 66
+
+    with pytest.raises(ValueError, match="power-of-two side"):
+        head_powers(6)
+    with pytest.raises(ValueError, match="positive t and w"):
+        OddPreSpace(0, 1, True)
+    with pytest.raises(ValueError, match="positive t and w"):
+        OddPreSpace(1, 0, True)
+
+    # Wide K >= 2**62 in Basic.indices falls back to object dtype without int64 overflow.
+    wide = Basic(8, 1 << 60, (), "add")
+    assert wide.K == 1 << 63
+    indices = wide.indices
+    assert indices.shape == (8, 8)
+    assert int(indices.max()) == len(wide.nodes) - 1
