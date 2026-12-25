@@ -93,8 +93,9 @@ def combination_table(left, right, combiner):
     """Index a Cartesian table, using Python integers for wide operands."""
     a, b = left[:, None], right[None, :]
     values = combine(combiner, a, b) if a.dtype == object or b.dtype == object else combined_pairs(a, b, combiner)
+    minimum = int(values.min())
     maximum = int(values.max())
-    if maximum < min(values.size, 1 << 20):
+    if minimum >= 0 and maximum < min(values.size, 1 << 20):
         values = values.astype(np.intp, copy=False)
         # Small output ranges can be indexed directly without sorting pairs.
         present = np.zeros(maximum + 1, dtype=bool)
