@@ -1,4 +1,4 @@
-"""The five-section symbols DSL, evaluated through an explicit AST registry."""
+"""The five-section symbols DSL, evaluated on NumPy arrays through an explicit AST registry."""
 
 import ast
 import math
@@ -8,7 +8,6 @@ from typing import Any
 import numpy as np
 
 from .engine import Result
-from .operations import combine, operation
 from .sampling import LEGACY_SAMPLINGS, legacy_sample
 
 BIN = {
@@ -16,6 +15,7 @@ BIN = {
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
     ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
     ast.BitXor: operator.xor,
     ast.BitAnd: operator.and_,
     ast.BitOr: operator.or_,
@@ -25,19 +25,11 @@ BIN = {
     ast.Div: operator.truediv,
 }
 
-
-def _has_float(value: object) -> bool:
-    if isinstance(value, (float, np.floating)):
-        return True
-    if isinstance(value, np.ndarray):
-        if value.dtype.kind == "f":
-            return True
-        if value.dtype == object:
-            return any(isinstance(item, (float, np.floating)) for item in value.flat)
-    return False
+_UINT64_MOD_LIMIT = 1 << 32
+_INT64_DYADIC_LIMIT = 1 << 63
 
 
-def expression(text, variables):
+def expression(text: str, variables: dict[str, Any]) -> Any:
     tree = ast.parse(text, mode="eval")
 
     def visit(node: ast.AST) -> Any:
@@ -51,34 +43,8 @@ def expression(text, variables):
             f = {ast.USub: operator.neg, ast.UAdd: operator.pos, ast.Invert: operator.invert}.get(type(node.op))
             if f:
                 return f(visit(node.operand))
-        if isinstance(node, ast.BinOp):
-            a, b = visit(node.left), visit(node.right)
-            if isinstance(node.op, ast.Pow):
-                if isinstance(b, np.ndarray) and b.ndim == 0:
-                    b = b.item()
-                if np.ndim(b):
-                    raise ValueError("The exponent must be scalar")
-                return operation(np.asarray(a, dtype=object), "pow", b)
-            if type(node.op) in BIN:
-                return BIN[type(node.op)](a, b)
-            raise ValueError("Unsupported expression operator")
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
-            args = [visit(v) for v in node.args]
-            if node.func.id == "abs":
-                return abs(args[0])
-            if node.func.id in (
-                "and",
-                "or",
-                "xor",
-                "add",
-                "mult",
-                "clmul",
-                "absdiff",
-                "gcd",
-                "min",
-                "max",
-            ):
-                return combine(node.func.id, *args)
+        if isinstance(node, ast.BinOp) and type(node.op) in BIN:
+            return BIN[type(node.op)](visit(node.left), visit(node.right))
         raise ValueError("Unsupported DSL expression: " + ast.dump(node))
 
     return visit(tree.body)
@@ -92,67 +58,119 @@ def _scalar(value: object, role: str) -> int | float | np.integer | np.floating:
     return value
 
 
+def _int_scalar(value: object, role: str) -> int:
+    scalar = _scalar(value, role)
+    if not isinstance(scalar, (int, np.integer)):
+        raise ValueError(f"{role} must be an integer")
+    return int(scalar)
+
+
+def _power_mod(values: object, exponent: int, modulus: int) -> np.ndarray:
+    if exponent < 0:
+        raise ValueError("power_mod requires a nonnegative integer exponent")
+    if modulus < 1:
+        raise ValueError("power_mod requires a positive integer modulus")
+    arr = np.asarray(values)
+    if arr.dtype.kind == "f" or (
+        arr.dtype == object and not all(isinstance(v, (int, np.integer)) and not isinstance(v, bool) for v in arr.flat)
+    ):
+        raise ValueError("power_mod requires integer values")
+    if modulus == 1:
+        return np.zeros_like(arr, dtype=np.int64)
+    if arr.dtype != object and (modulus & (modulus - 1)) == 0 and modulus <= _INT64_DYADIC_LIMIT:
+        mask = np.uint64(modulus - 1)
+        base = arr.astype(np.uint64) & mask
+        result = np.ones_like(base)
+        power = exponent
+        while power > 0:
+            if power & 1:
+                result = (result * base) & mask
+            base = (base * base) & mask
+            power >>= 1
+        return result.astype(np.int64)
+    if arr.dtype != object and modulus <= _UINT64_MOD_LIMIT:
+        mod_i64 = np.int64(modulus)
+        mod_u64 = np.uint64(modulus)
+        base = np.remainder(arr.astype(np.int64, copy=False), mod_i64).astype(np.uint64)
+        result = np.ones_like(base)
+        power = exponent
+        while power > 0:
+            if power & 1:
+                result = (result * base) % mod_u64
+            base = (base * base) % mod_u64
+            power >>= 1
+        return result.astype(np.int64)
+    exact = np.asarray(np.frompyfunc(lambda x: pow(int(x), exponent, modulus), 1, 1)(arr), dtype=object)
+    return exact.astype(np.int64) if modulus <= _INT64_DYADIC_LIMIT else exact
+
+
 def _step_source(step: str, variable: str) -> str:
-    if step[0] in "*%&|^/+-" or step.startswith("**"):
+    if step == "~":
+        return "~" + variable
+    if step[0] in "*%&|^/+-" or step.startswith(("<<", ">>")):
         return variable + step
-    if step[-1] in "*%&|^/+-":
+    if step[-1] in "*%&|^/+-" or step.endswith(("<<", ">>")):
         return step + variable
     return step
 
 
-def channel(text):
+def channel(text: str) -> Result:
     sections = text.split(";")
     if len(sections) != 5:
         raise ValueError("DSL needs n;pre;combine;post;color")
     size, pre, comb, post, color = sections
-    n = int(_scalar(expression(size, {}), "DSL size"))
+    n = _int_scalar(expression(size, {}), "DSL size")
     if not 1 <= n <= 8192:
         raise ValueError("DSL size must be between 1 and 8192")
-    s = np.arange(n, dtype=object)
-    variables = {"n": n, "s": s, "l": None}
+    s = np.arange(n, dtype=np.int64)
+    variables: dict[str, Any] = {"n": n, "s": s, "l": None}
 
-    def apply(z, part, variable):
+    def apply(z: Any, part: str, variable: str) -> Any:
         variables[variable] = z
         try:
             call = ast.parse(part, mode="eval").body
         except SyntaxError:
             call = None
-        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name):
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and not call.keywords:
             name = call.func.id
             args = [expression(ast.unparse(a), variables) for a in call.args]
         else:
             name = call.id if isinstance(call, ast.Name) else None
             args = []
         if name in LEGACY_SAMPLINGS:
+            if args:
+                raise ValueError(f"{name} takes no arguments")
             return legacy_sample(z, name)
         if name in ("map01", "map01cyclic"):
-            if not variables["l"]:
+            if args:
+                raise ValueError(f"{name} takes no arguments")
+            if variables["l"] is None:
                 raise ValueError("map01 requires an earlier %modulus")
-            values = Result(z, variables["l"], {}).normalized()
-            return values if name == "map01" else np.nextafter(np.sin(values * math.tau) * 0.5 + 0.5, 0.0)
+            values = np.asarray(z, dtype=float) / variables["l"]
+            return values if name == "map01" else np.sin(values * math.tau) * 0.5 + 0.5
         if name == "binary":
-            return (z >= args[0]) * np.nextafter(1.0, 0.0)
+            if len(args) != 1:
+                raise ValueError("binary requires one threshold argument")
+            return np.asarray(z >= args[0], dtype=float)
         if name == "discrete":
-            levels = _scalar(args[0], "Level count")
+            if len(args) != 1:
+                raise ValueError("discrete requires one level count")
+            levels = _int_scalar(args[0], "Level count")
             if levels < 2:
                 raise ValueError("discrete needs at least two levels")
-            return np.floor(np.asarray(z, dtype=float) * np.nextafter(float(levels), 0)) / (levels - 1)
+            return np.minimum(levels - 1, np.floor(np.asarray(z, dtype=float) * levels)) / (levels - 1)
         if name == "power_mod":
-            power = _scalar(args[0], "Exponent")
-            modulus = _scalar(args[1], "Modulus")
-            if not isinstance(modulus, (int, np.integer)) or int(modulus) < 1:
-                raise ValueError("power_mod requires a positive integer modulus")
-            return operation(z, "pow", power, modulus=int(modulus))
-        if name in ("gray", "bitrev", "rotl", "inv"):
-            arg = _scalar(args[0], "Bit-operation argument") if args else 1
-            return operation(z, name, arg, width=(n - 1).bit_length())
+            if len(args) != 2:
+                raise ValueError("power_mod requires exponent and modulus")
+            power = _int_scalar(args[0], "Exponent")
+            modulus = _int_scalar(args[1], "Modulus")
+            return _power_mod(z, power, modulus)
         value = expression(_step_source(part, variable), variables)
-        if part.startswith("%"):
-            divisor = _scalar(expression(part[1:], variables), "Modulus")
-            variables["l"] = int(divisor) if isinstance(divisor, (int, np.integer)) and int(divisor) != 0 else None
+        if variable == "z" and part.startswith("%"):
+            variables["l"] = _scalar(expression(part[1:], variables), "Modulus")
         return value
 
-    def apply_steps(value, source, variable):
+    def apply_steps(value: Any, source: str, variable: str) -> Any:
         for item in (v for v in source.split(":") if v):
             value = apply(value, item, variable)
         return value
@@ -163,14 +181,14 @@ def channel(text):
     variables.update(x=x, y=y)
     z = apply_steps(expression("x" + comb + "y", variables), post, "z")
     arr = np.asarray(z)
-    floating = _has_float(arr)
-    if floating:
-        arr = arr.astype(float)
-    return Result(arr, None if floating else variables["l"], {"dsl": text}, colors=color)
+    floating = arr.dtype.kind == "f"
+    l_value = variables["l"]
+    modulus = int(l_value) if (not floating and isinstance(l_value, (int, np.integer)) and int(l_value) != 0) else None
+    return Result(arr, modulus, {"dsl": text}, colors=color)
 
 
-def render(specs):
-    from .plotting import colorize
+def render(specs: list[str] | tuple[str, ...]) -> np.ndarray:
+    from .plotting import colorize, convert_color
 
     results = [channel(s) for s in specs]
     if len(results) == 1:
@@ -179,6 +197,4 @@ def render(specs):
         raise ValueError("Use one colormap channel or three RGB/HSV/HSL channels")
     space = "".join(r.colors for r in results).lower()
     values = np.stack([r.normalized() for r in results], axis=-1)
-    from .plotting import convert_color
-
     return convert_color(values, space)

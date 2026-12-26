@@ -120,22 +120,40 @@ def test_bit_operations(name, arg):
 def test_dsl_reference_and_power_mod():
     text = "16;;^;diag1:power_mod(1048576,33554432):*7:+3:%33554432:map01;gray"
     r = dsl.channel(text)
+    wrap = dsl.channel("16;;^;diag1:**1048576:*7:+3:%33554432:map01;gray")
     expected = np.empty((8, 8))
     for i in range(8):
         for j in range(8):
             z = ((7 + i - j) % 16) ^ ((-8 + i + j) % 16)
             expected[i, j] = ((pow(z, 1048576, 33554432) * 7 + 3) % 33554432) / 33554432
     assert np.array_equal(r.values, expected)
+    assert np.array_equal(wrap.values, expected)
     assert dsl.render([text]).shape == (8, 8, 3)
 
 
 def test_dsl_pre_and_colors():
+    import colorsys
+
+    from ruglab.plotting import convert_color
+
     r = dsl.channel("8;**2:%8;+;**2:%32:map01;gray")
     for i in range(8):
         for j in range(8):
             assert r.values[i, j] == ((i * i % 8 + j * j % 8) ** 2 % 32) / 32
     for color in ("RGB", "HSV", "HSL"):
         assert dsl.render([f"8;;^;%8:map01;{c}" for c in color]).shape == (8, 8, 3)
+    grid = np.array(
+        [
+            [
+                [h, s, lum]
+                for h in (0.0, 0.1, 0.25, 0.5, 0.75, 1.0)
+                for s in (0.0, 0.5, 1.0)
+                for lum in (0.0, 0.25, 0.5, 0.75, 1.0)
+            ]
+        ]
+    )
+    expected_rgb = np.asarray([colorsys.hls_to_rgb(h, lum, s) for h, s, lum in grid.reshape(-1, 3)]).reshape(grid.shape)
+    assert np.allclose(convert_color(grid, "hsl"), expected_rgb)
 
 
 def test_dsl_rejects_unknown_execution():
@@ -534,8 +552,10 @@ def test_nonpolynomial_expression_does_not_reduce_before_division():
     z = r.stages["z0"]
     assert np.array_equal(r.values, ((z + 8) // 2) % 8)
     assert np.array_equal(evaluate({"n": 8, "expression": "7"}).values, np.full((8, 8), 7))
-    with pytest.raises(ValueError, match="Integer operations require integer arguments"):
-        dsl.expression("z**0.5", {"z": np.arange(8, dtype=object)})
+    with pytest.raises(ValueError, match="Native expressions use integer arithmetic"):
+        evaluate({"n": 8, "expression": "z0**0.5"})
+    with pytest.raises(ValueError, match="Negative powers"):
+        evaluate({"n": 8, "expression": "z0**-1"})
 
 
 def test_native_rejects_fractional_arithmetic():
@@ -933,14 +953,16 @@ def test_operations_precision_lookup_fallback_and_validation():
             operation(np.array([3], dtype=object), "pow", 3, modulus=bad_mod)
         with pytest.raises(ValueError, match="positive integer"):
             steps(np.array([3], dtype=object), [["pow", 3]], modulus=bad_mod)
-    neg_expr = np.asarray(dsl.expression("z0**2 % -7", {"z0": np.array([3], dtype=object)}))
+    neg_expr = np.asarray(dsl.expression("z0**2 % -7", {"z0": np.array([3], dtype=np.int64)}))
     assert int(neg_expr[0]) == (3**2) % -7
     neg_chan = dsl.channel("4;;^;**2:%-7;gray")
+    assert neg_chan.values.dtype == np.int64
     assert int(neg_chan.values[0, 3]) == (3**2) % -7
     assert neg_chan.modulus == -7
     assert dsl.render(["4;;^;**2:%-7;gray"]).max() > 0
     assert dsl.channel("4;;^;**2:%-7:map01;gray").values[0, 3] == pytest.approx(((3**2) % -7) / -7)
     mod_pow = dsl.channel("4;;^;power_mod(1099511627776,2**8);gray")
+    assert mod_pow.values.dtype == np.int64
     assert int(mod_pow.values[0, 3]) == pow(3, 1 << 40, 256)
 
     # self preserves arbitrary-precision object arrays for scalar inputs.
@@ -985,7 +1007,7 @@ def test_indexed_research_previews_and_plotting_edge_cases():
         colorize(result, mode="invalid")
 
 
-def test_engine_dsl_fusion_float_object_and_legacy_sampling_fixes():
+def test_engine_dsl_int64_and_legacy_sampling_fixes():
     from ruglab.sampling import legacy_sample
 
     # Native expression does not prematurely reduce modulo M before non-polynomial post steps.
@@ -998,34 +1020,77 @@ def test_engine_dsl_fusion_float_object_and_legacy_sampling_fixes():
     with pytest.raises(ValueError, match="at least one combiner"):
         evaluate({"n": 4, "K": 4, "M": 4, "combine": []})
 
-    # Compound ** exponents and cross-step exponents evaluate literally without modular fusion.
-    z2 = {"z0": np.array([2], dtype=object)}
-    z3 = {"z0": np.array([3], dtype=object)}
+    # Native expressions keep arbitrary-precision integers, abs, and named combiners.
+    wide = evaluate(
+        {"n": 4, "K": 4, "M": 1 << 80, "combine": ["xor", "add"], "expression": "clmul(z0, z1) + abs(z0 - z1) ** 3"}
+    )
+    assert wide.values.dtype == object
+    assert int(wide.values[3, 2]) == clmul(3 ^ 2, 3 + 2) + abs((3 ^ 2) - (3 + 2)) ** 3
+
+    # DSL evaluates literally on int64/float64 arrays with 2**64 wraparound for dyadic powers.
+    z2 = {"z0": np.array([2], dtype=np.int64)}
+    z3 = {"z0": np.array([3], dtype=np.int64)}
     assert int(np.asarray(dsl.expression("z0 ** (8 + 8) % 16", z2))[0]) == 0
     assert int(np.asarray(dsl.expression("z0 ** (5 + 6) % 10", z3))[0]) == 7
-    with pytest.raises(ValueError, match="Negative powers"):
+    with pytest.raises(ValueError, match="negative integer powers"):
         dsl.expression("z0 ** (1 - 2) % 16", z2)
     assert int(dsl.channel("4;2:+5:**s:%5;+;+0;gray").values[0, 0]) == 2 * ((7**7) % 5)
 
-    # Float arithmetic and float moduli evaluate literally.
-    z1 = {"z": np.array([1], dtype=object)}
-    z2_var = {"z": np.array([2], dtype=object)}
-    assert float(np.asarray(dsl.expression("((z + 2) * 0.5) % 2", z1))[0]) == pytest.approx(1.5)
-    assert float(np.asarray(dsl.expression("(z + 1) % 2.5", z2_var))[0]) == pytest.approx(0.5)
+    # Large dyadic post-powers wrap in int64 cleanly without fusion; unary ~ and shifts work.
+    royal = dsl.channel("32;;^;diag1:**128038:*7679:+905:%8192:map01cyclic:binary(0.97);viridis")
+    assert royal.values.shape == (16, 16)
+    assert set(royal.values.ravel()).issubset({0.0, 1.0})
+    assert int(dsl.channel("4;;^;~;gray").values[0, 3]) == ~3
+    assert int(dsl.channel("4;;^;<<2;gray").values[0, 3]) == 12
+    assert int(dsl.channel("4;;^;>>1;gray").values[0, 3]) == 1
+
+    # Float arithmetic, float powers, and float moduli evaluate literally without integer truncation.
     assert float(dsl.channel("4;;^;+2:*0.5:%2;gray").values[0, 1]) == pytest.approx(1.5)
     assert float(dsl.channel("4;;^;+1:%2.5;gray").values[0, 2]) == pytest.approx(0.5)
+    assert float(dsl.channel("8;;^;%8:/8:**2;gray").values[0, 4]) == pytest.approx(0.25)
+    assert float(dsl.channel("8;;^;**0.5;gray").values[0, 4]) == pytest.approx(2.0)
+    assert float(dsl.channel("8;;^;%8.0:map01;gray").values[0, 4]) == pytest.approx(0.5)
+    assert float(dsl.channel("8;;^;/2:%8:map01;gray").values[0, 3]) == pytest.approx(1.5 / 8)
+    assert float(dsl.channel("16;;^;%16:+16:map01:%2;gray").values[0, 5]) == pytest.approx((21 / 16) % 2)
 
-    # Bare-name non-polynomial DSL steps see exact unreduced inputs.
-    assert int(dsl.channel("16;;^;+8:bitrev:%8;gray").values[0, 0]) == 1
-    assert int(dsl.channel("16;;^;+16:gray:%8;gray").values[0, 8]) == 4
-    assert float(dsl.channel("16;;^;%16:+16:map01:%2;gray").values[0, 5]) == pytest.approx(0.3125)
+    # Pre-section % does not set l for post-section map01; extra native bit ops are not DSL steps.
+    with pytest.raises(ValueError, match="earlier %modulus"):
+        dsl.channel("8;%4;^;map01;gray")
+    for non_dsl in ("8;;^;bitrev;gray", "8;;^;gray;gray", "8;;^;clmul(z,1);gray"):
+        with pytest.raises(ValueError, match="Unsupported DSL expression"):
+            dsl.channel(non_dsl)
 
-    # Non-integer / non-positive moduli are rejected in power_mod.
-    for bad_dsl in ("4;;^;power_mod(3,0);gray", "4;;^;power_mod(3,-2);gray", "4;;^;power_mod(3,2.5);gray"):
-        with pytest.raises(ValueError, match="positive integer modulus"):
+    # map01cyclic, binary, and discrete produce clean [0, 1] endpoints without nextafter.
+    cyc = dsl.channel("4;;^;%4:map01cyclic;gray")
+    assert float(cyc.values[0, 1]) == pytest.approx(1.0, abs=1e-15)
+    assert float(cyc.values[0, 1]) == 1.0
+    bin_chan = dsl.channel("4;;^;%4:map01:binary(0.5);gray")
+    assert set(bin_chan.values.ravel()) == {0.0, 1.0}
+    disc_from_cyc = dsl.channel("4;;^;%4:map01cyclic:discrete(4);gray")
+    assert float(disc_from_cyc.values[0, 1]) == 1.0
+    assert set(np.round(disc_from_cyc.values.ravel(), 6)).issubset({0.0, round(1 / 3, 6), round(2 / 3, 6), 1.0})
+
+    # power_mod handles dyadic, prime (<=2**32), huge prime (>2**32), exp=0, and mod=1; rejects bad args.
+    prime_small = dsl.channel("8;;^;power_mod(100,1000000007);gray")
+    assert prime_small.values.dtype == np.int64
+    assert int(prime_small.values[0, 5]) == pow(5, 100, 1_000_000_007)
+    big_prime = 10**12 + 39
+    prime_large = dsl.channel(f"8;;^;power_mod(100,{big_prime});gray")
+    assert prime_large.values.dtype == np.int64
+    assert int(prime_large.values[0, 5]) == pow(5, 100, big_prime)
+    assert int(dsl.channel("4;;^;power_mod(0,1);gray").values[0, 3]) == 0
+    assert int(dsl.channel("4;;^;power_mod(0,7);gray").values[0, 3]) == 1
+    for bad_dsl, pattern in (
+        ("4;;^;power_mod(3,0);gray", "positive integer modulus"),
+        ("4;;^;power_mod(3,-2);gray", "positive integer modulus"),
+        ("4;;^;power_mod(3,2.5);gray", "Modulus must be an integer"),
+        ("4;;^;power_mod(-1,5);gray", "nonnegative integer exponent"),
+        ("4;;^;/2:power_mod(2,5);gray", "integer values"),
+    ):
+        with pytest.raises(ValueError, match=pattern):
             dsl.channel(bad_dsl)
 
-    # Floating-point object arrays in DSL clear modulus instead of rendering solid black.
+    # Floating-point arrays in DSL clear modulus and render consistently with map01.
     frac_chan = dsl.channel("8;;^;%8:/8;gray")
     assert frac_chan.modulus is None
     assert frac_chan.values.dtype.kind == "f"
@@ -1037,4 +1102,4 @@ def test_engine_dsl_fusion_float_object_and_legacy_sampling_fixes():
 
     # Unknown legacy_sample names raise ValueError instead of falling through to diag1.
     with pytest.raises(ValueError, match="Unknown legacy sampling"):
-        legacy_sample(np.zeros((4, 4), dtype=object), "unknown")
+        legacy_sample(np.zeros((4, 4), dtype=np.int64), "unknown")
