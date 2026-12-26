@@ -77,7 +77,8 @@ class Result:
         a = self.values
         modulus = self.modulus
         if modulus:
-            a = (a - int(a.flat[0])) % modulus if anchored else a % modulus
+            exact = a if a.dtype == object else np.asarray(a, dtype=object)
+            a = (exact - int(exact.flat[0])) % modulus if anchored else exact % modulus
             return np.asarray(np.frompyfunc(lambda x: float(int(x) / modulus), 1, 1)(a), dtype=float)
         if anchored:
             raise ValueError("Anchoring requires a declared modulus")

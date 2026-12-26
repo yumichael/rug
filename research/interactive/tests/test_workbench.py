@@ -154,6 +154,9 @@ def test_dsl_pre_and_colors():
     )
     expected_rgb = np.asarray([colorsys.hls_to_rgb(h, lum, s) for h, s, lum in grid.reshape(-1, 3)]).reshape(grid.shape)
     assert np.allclose(convert_color(grid, "hsl"), expected_rgb)
+    # Match colorsys.hls_to_rgb without clipping out-of-range HSL channels.
+    out_of_range = np.array([[[0.0, 2.0, 0.5]]])
+    assert np.allclose(convert_color(out_of_range, "hsl"), np.array([[colorsys.hls_to_rgb(0.0, 0.5, 2.0)]]))
 
 
 def test_dsl_rejects_unknown_execution():
@@ -1086,9 +1089,22 @@ def test_engine_dsl_int64_and_legacy_sampling_fixes():
         ("4;;^;power_mod(3,2.5);gray", "Modulus must be an integer"),
         ("4;;^;power_mod(-1,5);gray", "nonnegative integer exponent"),
         ("4;;^;/2:power_mod(2,5);gray", "integer values"),
+        ("4;(-1)**0.5;+;power_mod(2,5);gray", "integer values"),
+        ("4;;^;%0:map01;gray", "Modulus must be nonzero"),
+        ("4;;^;%0.0:map01;gray", "Modulus must be nonzero"),
     ):
         with pytest.raises(ValueError, match=pattern):
             dsl.channel(bad_dsl)
+
+    # Unsigned >= 2**63 bases, huge (>2**1024) exact normalization, and anchored int64 subtraction stay exact.
+    assert int(dsl.channel("1;[2**63];|;power_mod(1,3);gray").values[0, 0]) == (2**63) % 3
+    huge_map = dsl.channel("4;;^;power_mod(1024,2**1025):%(2**1025):map01;gray")
+    assert float(huge_map.values[0, 2]) == pytest.approx(0.5)
+    near_max = dsl.channel("4;;^;%5:+9223372036854775806;gray")
+    assert near_max.normalized(anchored=True)[0, 2] == pytest.approx(1 / 5)
+    from ruglab.diagnostics import anchored as anchored_diag
+
+    assert int(anchored_diag(near_max)[0, 2]) == 1
 
     # Floating-point arrays in DSL clear modulus and render consistently with map01.
     frac_chan = dsl.channel("8;;^;%8:/8;gray")

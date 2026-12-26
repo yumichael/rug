@@ -28,7 +28,7 @@ def _hsl_to_rgb(hsl):
     r = np.where(sat == 0, lightness, channel(hue + 1.0 / 3.0))
     g = np.where(sat == 0, lightness, channel(hue))
     b = np.where(sat == 0, lightness, channel(hue - 1.0 / 3.0))
-    return np.clip(np.stack([r, g, b], axis=-1), 0.0, 1.0)
+    return np.stack([r, g, b], axis=-1)
 
 
 def convert_color(a, space):

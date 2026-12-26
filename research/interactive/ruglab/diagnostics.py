@@ -8,7 +8,8 @@ import numpy as np
 def anchored(result):
     if result.modulus is None:
         raise ValueError("Declare an integer modulus for exact diagnostics")
-    return (result.values - int(result.values.flat[0])) % result.modulus
+    exact = result.values if result.values.dtype == object else np.asarray(result.values, dtype=object)
+    return (exact - int(exact.flat[0])) % result.modulus
 
 
 def ranks(result):

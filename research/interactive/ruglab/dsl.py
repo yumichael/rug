@@ -71,7 +71,7 @@ def _power_mod(values: object, exponent: int, modulus: int) -> np.ndarray:
     if modulus < 1:
         raise ValueError("power_mod requires a positive integer modulus")
     arr = np.asarray(values)
-    if arr.dtype.kind == "f" or (
+    if arr.dtype.kind not in ("i", "u", "O") or (
         arr.dtype == object and not all(isinstance(v, (int, np.integer)) and not isinstance(v, bool) for v in arr.flat)
     ):
         raise ValueError("power_mod requires integer values")
@@ -89,9 +89,11 @@ def _power_mod(values: object, exponent: int, modulus: int) -> np.ndarray:
             power >>= 1
         return result.astype(np.int64)
     if arr.dtype != object and modulus <= _UINT64_MOD_LIMIT:
-        mod_i64 = np.int64(modulus)
         mod_u64 = np.uint64(modulus)
-        base = np.remainder(arr.astype(np.int64, copy=False), mod_i64).astype(np.uint64)
+        if arr.dtype.kind == "u":
+            base = np.remainder(arr.astype(np.uint64, copy=False), mod_u64)
+        else:
+            base = np.remainder(arr.astype(np.int64, copy=False), np.int64(modulus)).astype(np.uint64)
         result = np.ones_like(base)
         power = exponent
         while power > 0:
@@ -144,9 +146,14 @@ def channel(text: str) -> Result:
         if name in ("map01", "map01cyclic"):
             if args:
                 raise ValueError(f"{name} takes no arguments")
-            if variables["l"] is None:
+            divisor = variables["l"]
+            if divisor is None:
                 raise ValueError("map01 requires an earlier %modulus")
-            values = np.asarray(z, dtype=float) / variables["l"]
+            arr = np.asarray(z)
+            if arr.dtype == object or (isinstance(divisor, int) and abs(divisor) >= (1 << 1024)):
+                values = np.asarray(np.asarray(arr, dtype=object) / divisor, dtype=float)
+            else:
+                values = np.asarray(arr / divisor, dtype=float)
             return values if name == "map01" else np.sin(values * math.tau) * 0.5 + 0.5
         if name == "binary":
             if len(args) != 1:
@@ -165,9 +172,14 @@ def channel(text: str) -> Result:
             power = _int_scalar(args[0], "Exponent")
             modulus = _int_scalar(args[1], "Modulus")
             return _power_mod(z, power, modulus)
-        value = expression(_step_source(part, variable), variables)
+        divisor = None
         if variable == "z" and part.startswith("%"):
-            variables["l"] = _scalar(expression(part[1:], variables), "Modulus")
+            divisor = _scalar(expression(part[1:], variables), "Modulus")
+            if divisor == 0:
+                raise ValueError("Modulus must be nonzero")
+        value = expression(_step_source(part, variable), variables)
+        if divisor is not None:
+            variables["l"] = divisor
         return value
 
     def apply_steps(value: Any, source: str, variable: str) -> Any:
