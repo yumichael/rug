@@ -90,7 +90,7 @@ The geometry and pattern-settings resolvers implement the [app specification](v2
 
 The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). The ordered color channels are `(Red, Green, Blue)` for `rgb`, `(Hue, Saturation, Value)` for `hsv`, `(Hue, Saturation, Lightness)` for `hsl`, and `(Hue, Chroma, Lightness)` for `oklch`. Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The `oklch` color-space record also contains a `gamutMapping` object with `mode` (`oklab-clip` or `raw-clip`), `lightnessPull` ($s\in[0,1]$, default 0), and `anchorMix` ($t\in[0,1]$, default 0). The renderer's versioned control schema defines the exact allowed values.
 
-For `oklch` rendering, convert OKLCH to linear sRGB using Björn Ottosson's standard OKLab matrices and apply the IEC 61966-2-1 sRGB transfer function after gamut mapping. Under `raw-clip`, clamp linear sRGB channels directly to $[0,1]$. Under `oklab-clip`, leave colors whose linear sRGB coordinates already lie in $[0,1]^3$ unchanged (which includes all neutral colors with $C_1=0$ and $L_1\in[0,1]$). For out-of-gamut colors ($C_1>0$), project along constant hue $H$ from $(L_1,C_1)$ toward the achromatic anchor $(L_0,0)$ onto the sRGB gamut boundary, following Ottosson's sRGB gamut-clipping method and cusp lightness $L_{\mathrm{cusp}}(H)$, then convert the boundary intersection point back to linear sRGB and clamp any numerical overshoot to $[0,1]$. With generalized target anchor $L_{\mathrm{anchor}}=(1-t)\cdot 0.5+t\cdot L_{\mathrm{cusp}}(H)$ and pull strength $\alpha=s^2/(1-s)$ (taking $\alpha=\infty$ at $s=1$), set $L_0=L_1$ when $s=0$, set $L_0=L_{\mathrm{anchor}}$ when $s=1$ or when $0<s<1$ and $L_1=L_{\mathrm{anchor}}$, and otherwise compute:
+For `oklch` rendering, convert OKLCH to linear sRGB using Björn Ottosson's [standard OKLab matrices](https://bottosson.github.io/posts/oklab/) and apply the IEC 61966-2-1 sRGB transfer function after gamut mapping. Under `raw-clip`, clamp linear sRGB channels directly to $[0,1]$. Under `oklab-clip`, leave colors whose linear sRGB coordinates already lie in $[0,1]^3$ unchanged (which includes all neutral colors with $C_1=0$ and $L_1\in[0,1]$). For out-of-gamut colors ($C_1>0$), project along constant hue $H$ from $(L_1,C_1)$ toward the achromatic anchor $(L_0,0)$ onto the sRGB gamut boundary, following Ottosson's [sRGB gamut clipping](https://bottosson.github.io/posts/gamutclipping/) method and cusp lightness $L_{\mathrm{cusp}}(H)$, then convert the boundary intersection point back to linear sRGB and clamp any numerical overshoot to $[0,1]$. Pin the exact cusp and boundary-intersection numerical routine and reference test vectors in the renderer tests for `renderVersion: 1`. With generalized target anchor $L_{\mathrm{anchor}}=(1-t)\cdot 0.5+t\cdot L_{\mathrm{cusp}}(H)$ and pull strength $\alpha=s^2/(1-s)$ (taking $\alpha=\infty$ at $s=1$), set $L_0=L_1$ when $s=0$, set $L_0=L_{\mathrm{anchor}}$ when $s=1$ or when $0<s<1$ and $L_1=L_{\mathrm{anchor}}$, and otherwise compute:
 
 $$
 L_d=L_1-L_{\mathrm{anchor}},\qquad k=2\begin{cases}
@@ -154,7 +154,7 @@ The `channelMappings` object uses a `kind` tag to identify the complete realizat
 
 - `independent`: `channels` contains exactly three ordered unphased channel mapping representations.
 - `shared-xor`: `base` is one unphased `xor-polynomial` mapping, and `multipliers` contains three odd integer residues at that base's post-modulus. Multiply the base residues by the respective multipliers modulo the post-modulus before normalization.
-- `shared-partition`: `base` is one versioned equality-class evaluator, and `levels` contains three complete normalized level tables indexed in the same class-ID order (repeated levels within a channel are allowed).
+- `shared-partition`: `base` is one versioned equality-class evaluator, `rawOutputs` is the sorted duplicate-free array of exact raw combiner outputs, and `levels` contains three parallel normalized level arrays in the same `rawOutputs` order (repeated levels within a channel are allowed).
 
 For descriptors with effective `shareBasePattern: true`, use `shared-xor` for the two no-pre-operation XOR families and `shared-partition` for equality samplers. Otherwise use `independent`. Validate the kind against the descriptor and validate each base, multiplier, and level table against the [explicit realization requirements](v2-app.md#state-format).
 
@@ -162,9 +162,9 @@ The individual mapping representations available in the independent variant are:
 
 - `constant`: one normalized channel value.
 - `xor-polynomial`: canonical input modulus, post-modulus, sparse polynomial terms (exponent and coefficient), and exact normalization convention. Use a finite representative of the sampled class.
-- `partition-levels`: an equality-class evaluator with an assigned normalized level table indexed by class ID.
+- `partition-levels`: an equality-class evaluator with a sorted duplicate-free `rawOutputs` array and a parallel normalized level array keyed by exact raw combiner output.
 
-The equality-class evaluator can use a pre-power and twist, symmetric operand-polynomial coordinates, or an equivalent operand function, together with the operand modulus and combiner to identify a class by exact raw output. It can also use a direct indexing formula. Its versioned contract defines how to encode its class IDs and corresponding values.
+The equality-class evaluator can use a pre-power and twist, symmetric operand-polynomial coordinates, or an equivalent operand function, together with the operand modulus and combiner to compute the exact raw output at each coordinate. It can also use a direct indexing formula. Its versioned contract defines how to encode its raw outputs and corresponding values.
 
 Every mathematical mapping or shared base representation has its own `representationVersion`, underlying mathematical domain, and enough parameters to evaluate the unphased mapping in the reference coordinates without consulting the seed. Apply the effective channel negation and phase separately. Represent exact normalized values as numerator and denominator strings, or as a common modulus string and an ordered array of numerator strings. Use an exact modular arithmetic evaluator before converting to floating point for rendering. Explicit level arrays can be large; use an implicit evaluator whenever the underlying mathematics permits it.
 
@@ -206,7 +206,7 @@ The initialization seed is optional recovery metadata; no action counter, genera
 
 ### RNG version 1
 
-Propose SHA-256 for path derivation and ChaCha20 for deterministic counter-based streams. These are precisely specified, portable primitives with no dependence on platform-specific random number generation or global mutable state. The app owns their versioned implementation and test vectors. The seed is not a security credential.
+Use SHA-256 for both path derivation and deterministic counter-based streams, and `xxHash32` for per-pixel raw-value hashing. These are precisely specified, portable primitives with no dependence on platform-specific random number generation or global mutable state. The app owns their versioned implementations and test vectors. The seed is not a security credential.
 
 Derive a 32-byte key from a 128-bit `seed` and a path using SHA-256 over the UTF-8 bytes of the canonical JSON array `["rug-rng-v1", seed, path]`. Use the seed's lowercase 32-digit hexadecimal encoding. The caller supplies a master seed for pattern seed derivation or the applicable stored pattern seed for stream derivation.
 
@@ -216,7 +216,7 @@ For example, the input for deriving the field's first channel seed from an illus
 ["rug-rng-v1","0123456789abcdef0123456789abcdef",["component","field","channel","0"]]
 ```
 
-For seed derivation use the first 16 bytes of the resulting hash. For random streams use the entire hash as the ChaCha20 key. Use the IETF ChaCha20 construction with a 96-bit all-zero nonce, 32-bit block counter starting at zero, and the standard 20 rounds. A path-derived key is dedicated to its stream. Read output bytes in block order; the block counter and byte offset define the stream position. Reject stream exhaustion instead of wrapping the counter. A separate path for a further substream is available whenever a sampler requires more capacity.
+For seed derivation use the first 16 bytes of the resulting hash. For random streams use SHA-256 in counter mode with the entire 32-byte path-derived key: block `counter` (a 32-bit unsigned big-endian integer starting at 0) is the 32-byte digest `SHA-256(key || u32be(counter))`. A path-derived key is dedicated to its stream. Read output bytes in block order; the block counter and byte offset define the stream position. Reject stream exhaustion past $2^{32}$ blocks instead of wrapping the counter. A separate path for a further substream is available whenever a sampler requires more capacity.
 
 Use explicit integer arithmetic, byte order and test vectors for cross-language reproducibility. Do not use `Math.random`, the browser's random generator, or an unversioned library PRNG for a deterministic draw.
 
@@ -228,7 +228,7 @@ From the stored pattern seeds, derive streams with the prefix `["draw", descript
 
 - `"mapping"`: select the mathematical base (polynomial, pre-function and combiner, or symmetric operand function and combiner) using the descriptor with the `shareBasePattern` field omitted. If the effective descriptor contains `shareBasePattern: true`, derive the mapping stream once from the shared base seed. Otherwise derive it separately from each channel seed.
 - `"multiplier"`: for shared no-pre-operation XOR patterns, choose an independent odd multiplier at the sampled post-modulus from each channel seed.
-- `"levels"`: derive the 32-byte hash key used to map exact raw combiner outputs to uniform 53-bit levels in [0, 1) using each channel's own seed.
+- `"levels"`: derive the 32-bit unsigned `xxHash32` seed (first 4 bytes of the path-derived SHA-256 key, unsigned big-endian) used to map exact raw combiner outputs to uniform 32-bit levels in [0, 1) using each channel's own seed.
 - `"phase"`: sample the initial circular value phase using `uniformUnitInterval()` from each channel's own seed, independently of the mapping, multiplier, and levels.
 
 For the multiplier, levels, and phase streams, use the complete effective draw descriptor. Each sampler version defines any further subpaths, their encodings, and their consumption rules. Unneeded streams are left unused.
@@ -257,7 +257,7 @@ Define the following shared primitives over a path stream:
 
 Implement the [sampler targets](v2-app.md#pattern-style) using exact integer arithmetic and the versioned research coordinates. At `domainSize: 2` for `opposite-parity-xor-even`, use the single canonical anchored mapping ($0$ on input 1 and $1/2$ on input 3, matching $H(z)=(z^2-1)\bmod 16$ normalized by 16) directly without consuming `"mapping"` or `"multiplier"` streams. For constant small-domain cases (`domainSize: 1` in any family, and `domainSize: 2` in `opposite-parity-even-pre-powers`, `symmetric-half-square`, and `symmetric-half-diamond`), use unphased channel value 0 directly without consuming `"mapping"` or `"levels"` streams.
 
-For nonconstant equality-sampler draws, compute the exact integer raw combiner output $r$ at each evaluated coordinate and map $r$ directly to a uniform 53-bit level in [0, 1) using a versioned deterministic hash keyed by the 32-byte key derived from the channel's `"levels"` path (for example, SHA-256 over the key and canonical big-endian encoding of $r$, taking the first 53 bits divided by $2^{53}$). This evaluates in constant time per pixel without materializing a class table or tile; rare collisions between distinct raw values are permitted because sufficiently close channel values render identically.
+For nonconstant equality-sampler draws in sampler version 1, compute the exact nonnegative integer raw combiner output $r$ at each evaluated coordinate, encode $r$ as an 8-byte unsigned little-endian integer, compute `xxHash32` over those 8 bytes using the 32-bit unsigned big-endian seed taken from the first 4 bytes of the channel's `"levels"` path-derived SHA-256 key, and divide the unsigned 32-bit digest by $2^{32}$ to obtain an exact IEEE-754 float64 level in $[0,1)$. This evaluates in constant time per pixel without materializing a class table or tile; rare collisions between distinct raw values are permitted, since distinct hashed levels that land sufficiently close in $[0,1)$ already quantize to identical 8-bit colors.
 
 Use the resulting channel levels directly. Evaluate the circular channel transformations using floating-point arithmetic, with a rounded endpoint of 1 interpreted as 0. Numerical differences may be lost to rounding or color conversion.
 
