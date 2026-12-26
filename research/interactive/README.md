@@ -160,7 +160,7 @@ spec = {
 }
 ```
 
-The expression registry supports arithmetic, bitwise operators, `abs`, and named combinations such as `clmul(z0,z1)`. The DSL and native expression evaluator reject unsupported syntax rather than executing arbitrary Python statements. Python modules remain available for extending the operation registry.
+The native expression registry supports integer arithmetic, bitwise operators, `abs`, and named combinations such as `clmul(z0,z1)`. Both the native expression evaluator and the DSL reject unsupported syntax rather than executing arbitrary Python statements. Python modules remain available for extending the operation registry.
 
 ## JSON grids and DSL
 
@@ -176,13 +176,13 @@ grid({"existing example": channels})
 image = dsl.render(channels)
 ```
 
-Supported legacy sampling functions are `diag0`, `diag1`, `diag1m`, `diag1m_1`, `ddiag0`, `ddiag1`, and `skip`. They retain their original array orientation, phase, and size changes; they are not aliases for the native sampling maps. Display transforms include `map01`, `map01cyclic`, `binary(threshold)`, and `discrete(levels)`. Explicit `%modulus` precedes normalization. The supported function subset is implemented in [dsl.py](ruglab/dsl.py); arbitrary functions from the original notebook namespace are not imported.
+Supported legacy sampling functions are `diag0`, `diag1`, `diag1m`, `diag1m_1`, `ddiag0`, `ddiag1`, and `skip`. They retain their original array orientation, phase, and size changes; they are not aliases for the native sampling maps. Display transforms include `map01`, `map01cyclic`, `binary(threshold)`, and `discrete(levels)`, alongside `power_mod(exponent, modulus)` for modular exponentiation. Steps execute literally in order on NumPy `int64` arrays (wrapping modulo $2^{64}$ on `**`, and promoting to `float64` on fractional operations). Post-section `%modulus` sets the normalization divisor used by `map01` and `map01cyclic`. The supported function subset is implemented in [dsl.py](ruglab/dsl.py); arbitrary functions from the original notebook namespace are not imported.
 
-K and M are explicit in the JSON frontend. The old viewer's inferred `n * lowbit(pre_power) * lowbit(post_power)` output range is replaced by the declared M, and the previously unused sampling field now controls evaluation. Integer powers no longer rely on accidental int64 overflow. These corrections can change old previews; reproduce a particular old range or word-width operation explicitly.
+K and M are explicit in the native JSON frontend. The old viewer's inferred `n * lowbit(pre_power) * lowbit(post_power)` output range is replaced by the declared M, and the previously unused sampling field now controls evaluation. These changes can alter old previews; reproduce a particular old range or word-width operation explicitly.
 
 ## Exact arithmetic and diagnostics
 
-The engine uses arbitrary-precision Python integers in NumPy object arrays. Modular exponentiation and polynomial reduction are fused where mathematically equivalent, including the DSL's polynomial steps followed by an explicit modulus. This supports large exponents and moduli exceeding 64 bits. Floating-point conversion occurs only for display. `clear_cache()` releases the bounded cache of basic stages; begin with 64–128-cell previews and render large candidates individually.
+The native engine uses arbitrary-precision Python integers in NumPy object arrays, fusing modular exponentiation and polynomial reduction in native pre/post steps where mathematically equivalent. This supports large exponents and moduli exceeding 64 bits. Floating-point conversion occurs only for display. `clear_cache()` releases the bounded cache of basic stages; begin with 64–128-cell previews and render large candidates individually.
 
 `signature(result,"shift")` and `signature(result,"order")` use exact anchored residues. `duplicates` groups matching signatures on the same supplied window. Order coloring spaces the value groups evenly, making equal anchored order signatures visually comparable without asserting that numerical spacing is identical.
 
