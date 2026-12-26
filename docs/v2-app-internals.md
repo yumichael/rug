@@ -84,24 +84,26 @@ A component consists of `patternStyle` and `colorStyle`. The pattern record cont
 - `placementVersion`: version of the sampling-to-display coordinate mapping, stretch, and centering conventions.
 - `patternRealizationOverrides`: an array of override records associated with their mathematical draw descriptors, defined below.
 
-Use family IDs `opposite-parity-xor-odd`, `opposite-parity-xor-even`, `opposite-parity-even-pre-powers`, `symmetric-zero-square`, `symmetric-half-square`, and `symmetric-half-diamond`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `native` where applicable. Use combiner IDs `or`, `xor`, `add`, and `absdiff` for `opposite-parity-even-pre-powers`, and `and-or`, `xor`, `add`, `absdiff`, `mul`, and `clmul` as applicable for the two symmetric square families (`and-or` evaluates one fixed representative, such as bitwise AND, because operand complementation makes AND and OR identically distributed). Serialize a combiner set in lexicographic order, without duplicates. Store the opposite-parity even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
+Use family IDs `opposite-parity-xor-odd`, `opposite-parity-xor-even`, `opposite-parity-even-pre-powers`, `symmetric-zero-square`, `symmetric-half-square`, and `symmetric-half-diamond`. Use orientation IDs `doubled-horizontal`, `doubled-vertical`, and `native` where applicable. Use combiner IDs `or`, `xor`, `add`, and `absdiff` for `opposite-parity-even-pre-powers`, and `and-or`, `xor`, `add`, `absdiff`, `mul`, and `clmul` as applicable for the two symmetric square families (`and-or` evaluates bitwise AND in sampler version 1 because operand complementation makes AND and OR identically distributed; changing this representative requires a new sampler version). Serialize a combiner set in lexicographic order, without duplicates. Store the opposite-parity even pre-powers family's intended group set as `prePowerGroups`. Use string IDs `head:<d>` (where d is the signed relative depth in canonical decimal notation) and `tail`. For example, relative depth 3 is encoded as `head:3`. Serialize group sets in lexicographic order without duplicates, independently of the UI order.
 
 The geometry and pattern-settings resolvers implement the [app specification](v2-app.md#pattern-style). Serialize the intended settings. Use the resolved mathematical domain and effective settings to construct the draw descriptor. The displayed bounds, shape, availability and fallback indicators are derived values.
 
 The color record contains `renderVersion`, the active `colorSpace` ID (`rgb`, `hsv`, `hsl`, `oklch`), and a `colorSpaces` map with the complete settings for all four according to [Color style](v2-app.md#color-style). The ordered color channels are `(Red, Green, Blue)` for `rgb`, `(Hue, Saturation, Value)` for `hsv`, `(Hue, Saturation, Lightness)` for `hsl`, and `(Hue, Chroma, Lightness)` for `oklch`. Use named ranges, each an object with `min` and `max`. Store color levels separately in each color-space record. The `oklch` color-space record also contains a `gamutMapping` object with `mode` (`oklab-clip` or `raw-clip`), `lightnessPull` ($s\in[0,1]$, default 0), and `anchorMix` ($t\in[0,1]$, default 0). The renderer's versioned control schema defines the exact allowed values.
 
-For `oklch` rendering, convert OKLCH to linear sRGB using Björn Ottosson's standard OKLab matrices and apply the IEC 61966-2-1 sRGB transfer function after gamut mapping. Under `raw-clip`, clamp linear sRGB channels directly to $[0,1]$. Under `oklab-clip`, use Ottosson's sRGB cusp lookup $L_{\mathrm{cusp}}(H)$ and `find_gamut_intersection` with a generalized projection anchor $L_{\mathrm{anchor}}=(1-t)\cdot 0.5+t\cdot L_{\mathrm{cusp}}(H)$ and pull strength $\alpha=s^2/(1-s)$ (with $\alpha=\infty$ at $s=1$). For input lightness $L_1\in[0,1]$ and chroma $C_1\ge 0$, take $L_0=L_1$ when $C_1=0$ or $s=0$, take $L_0=L_{\mathrm{anchor}}$ when $s=1$ or $L_1=L_{\mathrm{anchor}}$, and otherwise compute:
+For `oklch` rendering, convert OKLCH to linear sRGB using Björn Ottosson's standard OKLab matrices and apply the IEC 61966-2-1 sRGB transfer function after gamut mapping. Under `raw-clip`, clamp linear sRGB channels directly to $[0,1]$. Under `oklab-clip`, leave colors whose linear sRGB coordinates already lie in $[0,1]^3$ unchanged (which includes all neutral colors with $C_1=0$ and $L_1\in[0,1]$). For out-of-gamut colors ($C_1>0$), project along constant hue $H$ from $(L_1,C_1)$ toward the achromatic anchor $(L_0,0)$ onto the sRGB gamut boundary, following Ottosson's sRGB gamut-clipping method and cusp lightness $L_{\mathrm{cusp}}(H)$, then convert the boundary intersection point back to linear sRGB and clamp any numerical overshoot to $[0,1]$. With generalized target anchor $L_{\mathrm{anchor}}=(1-t)\cdot 0.5+t\cdot L_{\mathrm{cusp}}(H)$ and pull strength $\alpha=s^2/(1-s)$ (taking $\alpha=\infty$ at $s=1$), set $L_0=L_1$ when $s=0$, set $L_0=L_{\mathrm{anchor}}$ when $s=1$ or when $0<s<1$ and $L_1=L_{\mathrm{anchor}}$, and otherwise compute:
 
 $$
 L_d=L_1-L_{\mathrm{anchor}},\qquad k=2\begin{cases}
 1-L_{\mathrm{anchor}} & L_d>0, \\
-L_{\mathrm{anchor}} & L_d\le 0,
+L_{\mathrm{anchor}} & L_d<0,
 \end{cases}\qquad e_1=\frac{k}{2}+\lvert L_d\rvert+\frac{\alpha C_1}{k},
 $$
 
 $$
 L_0=L_{\mathrm{anchor}}+\mathrm{sgn}(L_d)\frac{k\lvert L_d\rvert}{e_1+\sqrt{\max\bigl(0,\,e_1^2-2k\lvert L_d\rvert\bigr)}}.
 $$
+
+The $L_0$ equation above is the rationalized form of Ottosson's adaptive formula $L_{\mathrm{anchor}}+\tfrac{1}{2}\mathrm{sgn}(L_d)\bigl(e_1-\sqrt{e_1^2-2k\lvert L_d\rvert}\bigr)$, written this way to avoid floating-point cancellation when $\alpha$ is large.
 
 ### Mathematical draw descriptor and overrides
 
@@ -152,7 +154,7 @@ The `channelMappings` object uses a `kind` tag to identify the complete realizat
 
 - `independent`: `channels` contains exactly three ordered unphased channel mapping representations.
 - `shared-xor`: `base` is one unphased `xor-polynomial` mapping, and `multipliers` contains three odd integer residues at that base's post-modulus. Multiply the base residues by the respective multipliers modulo the post-modulus before normalization.
-- `shared-partition`: `base` is one versioned equality-class evaluator, and `levels` contains three complete distinct-value tables indexed in the same class-ID order.
+- `shared-partition`: `base` is one versioned equality-class evaluator, and `levels` contains three complete normalized level tables indexed in the same class-ID order (repeated levels within a channel are allowed).
 
 For descriptors with effective `shareBasePattern: true`, use `shared-xor` for the two no-pre-operation XOR families and `shared-partition` for equality samplers. Otherwise use `independent`. Validate the kind against the descriptor and validate each base, multiplier, and level table against the [explicit realization requirements](v2-app.md#state-format).
 
