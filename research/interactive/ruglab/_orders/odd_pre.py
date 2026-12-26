@@ -34,6 +34,8 @@ class OddPreSpace:
     """All distinct pre-maps at one valuation on a complete odd operand coset."""
 
     def __init__(self, t, w, twists):
+        if t < 1 or w < 1:
+            raise ValueError("OddPreSpace requires positive t and w.")
         self.t = t
         self.w = w
         self.s = w + 2

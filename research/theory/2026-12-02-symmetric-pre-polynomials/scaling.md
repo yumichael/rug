@@ -1,10 +1,10 @@
 # Scaling the symmetric pre-polynomial gallery
 
-The domain is a full Cartesian tile with least horizontal and vertical periods equal to its dyadic side $N$. Each row below uses the deduplicated union of all seven combiners. The precision offsets are measured from the family and center's [minimum pre-modulus](report.md#axis-periods-and-the-minimum-pre-modulus). The sampler supports every nonempty combiner subset and all seven nonmerging strategies within each listed scope. Each full preview centers original coordinate $(0,0)$ and uses `cmr.emergency` with independent rotation.
+The domain is a full Cartesian tile with least horizontal and vertical periods equal to its dyadic side $N$. Each row below uses the deduplicated union of all seven combiners unless noted otherwise. The precision offsets are measured from the family and center's [minimum pre-modulus](report.md#axis-periods-and-the-minimum-pre-modulus). The sampler supports every nonempty combiner subset and all seven nonmerging strategies within each listed scope. Each full preview centers original coordinate $(0,0)$ and uses `cmr.emergency` with independent rotation.
 
 ## Source-only gallery
 
-With all seven combiners selected, the largest source-only coefficient sides at zero, one and two extra bits are $(64,32,16)$ for center zero, $(4096,4096,64)$ for the half center and $(8,4,4)$ for split. Shared integer-valued draws reach 4096 at all three precisions (and at three extra bits, $K=16$). Split integer-valued draws reach $(4096,4096,4)$. The notebook builds and caches its small tables on demand. See [source-only exact scaling](source-scaling.md) for the direct group-orbit constructions, unordered residue orbits, fixed-modulus diamond samplers, and Sidon-set XOR kernel results that establish these bounds without checked-in binary archives.
+With all seven combiners selected, the largest source-only coefficient sides at zero, one and two extra bits are $(64,32,16)$ for center zero, $(4096,4096,64)$ for the half center and $(8,4,\text{none})$ for split (at two extra bits, checking global lattice periods for AND and OR exceeds the default work limit even at side 4). Shared integer-valued draws reach 4096 at all three precisions (and at three extra bits, $K=16$). Split integer-valued draws reach $(4096,4096,4)$. The notebook builds and caches its small tables on demand. See [source-only exact scaling](source-scaling.md) for the direct group-orbit constructions, unordered residue orbits, fixed-modulus diamond samplers, and Sidon-set XOR kernel results that establish these bounds without checked-in binary archives.
 
 ## Experiment with precomputed catalogues
 
@@ -14,24 +14,24 @@ The remaining tables and timings describe the experiment with locally generated 
 | -------------------- | ------ | ----------: | ------------: | -------------: |
 | Integer coefficients | $0$    |          64 |            32 |             16 |
 | Integer coefficients | $-1/2$ |        4096 |           128 |             64 |
-| Integer coefficients | Split  |          32 |            16 |              8 |
+| Integer coefficients | Split  |          32 |    16 (hist.) |      8 (hist.) |
 | Integer-valued       | $0$    |        4096 |          4096 |           4096 |
 | Integer-valued       | $-1/2$ |        4096 |          4096 |           4096 |
 | Integer-valued       | Split  |        4096 |          4096 |           4096 |
 
-Entries are side lengths in cells. Split uses center $0$ vertically and $-1/2$ horizontally. The previous coefficient limits across the three precisions were $(32,16,8)$ for zero, $(64,32,32)$ for the half center and $(8,4,4)$ for split. Both shared integer-valued centers already reached 4096. For split integer-valued draws at two extra bits, all seven combiners previously fit only at side 4.
+Entries are side lengths in cells. Split uses center $0$ vertically and $-1/2$ horizontally. The historical split coefficient archive entries marked `(hist.)` assumed each axis polynomial individually has period $N$, so at one and two extra bits those archives apply only to subsets without AND or OR (with AND or OR selected, the sampler bypasses the archive for the global lattice check, reaching side 4 at one extra bit and exceeding the default work limit at two extra bits). The previous coefficient limits across the three precisions were $(32,16,8)$ for zero, $(64,32,32)$ for the half center and $(8,4,4)$ for split. Both shared integer-valued centers already reached 4096. For split integer-valued draws at two extra bits, all seven combiners previously fit only at side 4.
 
 At the half-centered coefficient minimum, the previous side-64 exhaustive union took 4.75 seconds to construct before painting a panel. Side 128 exceeded the 224-million-cell work budget. The direct construction below gives 1,581,056 partitions at side 128 and 6,772,991,627,100,160 at side 4096. At the split coefficient minimum, sides 16 and 32 give 5,268,168 and 5,010,853,632 partitions respectively.
 
 ### Page cost
 
-The following are seconds for a 64-draw page at each corresponding side in the table above. Each run used a fresh process, all seven combiners, the uniform raw equality strategy with IID levels, and 384-pixel previews. The measurement ends when the saved specs and page PNG are ready. Browser painting and exporting a full-resolution image have separate costs.
+The following are seconds for a 64-draw page at each corresponding side in the table above. Each run used a fresh process, all seven combiners (for the historical split `+1` and `+2` archive runs, using the individual-axis-period archive), the uniform raw equality strategy with IID levels, and 384-pixel previews. The measurement ends when the saved specs and page PNG are ready. Browser painting and exporting a full-resolution image have separate costs.
 
 | Polynomial family    | Center | Minimum $K$ | One extra bit | Two extra bits |
 | -------------------- | ------ | ----------: | ------------: | -------------: |
 | Integer coefficients | $0$    |        0.27 |          0.23 |           0.25 |
 | Integer coefficients | $-1/2$ |       14.48 |          0.30 |           0.24 |
-| Integer coefficients | Split  |        0.31 |          0.30 |           0.23 |
+| Integer coefficients | Split  |        0.31 |  0.30 (hist.) |   0.23 (hist.) |
 | Integer-valued       | $0$    |        5.09 |          5.09 |           5.01 |
 | Integer-valued       | $-1/2$ |        4.72 |          5.27 |           4.91 |
 | Integer-valued       | Split  |        5.11 |          4.86 |           5.15 |

@@ -37,9 +37,8 @@ def partition(indices):
 
 
 def order_signature(labels, indices):
-    lookup = np.empty(len(labels), dtype=np.int64)
-    lookup[np.argsort(labels)] = np.arange(len(labels))
-    return digest((lookup[indices] - lookup[indices[0, 0]]) % len(labels))
+    unique, lookup = np.unique(labels, return_inverse=True)
+    return digest((lookup[indices] - lookup[indices[0, 0]]) % len(unique))
 
 
 def grouped(items):

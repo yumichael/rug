@@ -1,7 +1,5 @@
 """Fixed-scale previews and color tools, with no display-time arithmetic changes."""
 
-import colorsys
-
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import colors
@@ -11,14 +9,35 @@ from .engine import Result, evaluate
 from .sampling import resample_view
 
 
+def _hsl_to_rgb(hsl):
+    hsl = np.asarray(hsl, dtype=np.float64)
+    hue = hsl[..., 0] % 1.0
+    sat = hsl[..., 1]
+    lightness = hsl[..., 2]
+    q = np.where(lightness < 0.5, lightness * (1.0 + sat), lightness + sat - lightness * sat)
+    p = 2.0 * lightness - q
+
+    def channel(t):
+        t = t % 1.0
+        return np.where(
+            t < 1.0 / 6.0,
+            p + (q - p) * 6.0 * t,
+            np.where(t < 0.5, q, np.where(t < 2.0 / 3.0, p + (q - p) * (4.0 - 6.0 * t), p)),
+        )
+
+    r = np.where(sat == 0, lightness, channel(hue + 1.0 / 3.0))
+    g = np.where(sat == 0, lightness, channel(hue))
+    b = np.where(sat == 0, lightness, channel(hue - 1.0 / 3.0))
+    return np.stack([r, g, b], axis=-1)
+
+
 def convert_color(a, space):
     if space == "rgb":
         return a
     if space == "hsv":
         return colors.hsv_to_rgb(a)
     if space == "hsl":
-        flat = np.asarray([colorsys.hls_to_rgb(h, l, s) for h, s, l in a.reshape(-1, 3)])
-        return flat.reshape(a.shape)
+        return _hsl_to_rgb(a)
     raise ValueError("Color space must be RGB, HSV, or HSL")
 
 
@@ -32,6 +51,8 @@ def _colormap(name):
 def colorize(result, mode="values", cmap=None):
     from .diagnostics import ranks
 
+    if mode not in ("values", "anchored", "order"):
+        raise ValueError("Color mode must be values, anchored, or order")
     if mode == "order":
         a = ranks(result)
         a = a / max(1, int(a.max()))

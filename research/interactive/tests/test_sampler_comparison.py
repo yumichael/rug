@@ -300,23 +300,14 @@ def test_isometric_high_precision_witness_has_global_isometric_polynomial():
 
 
 @pytest.mark.parametrize("size", [8, 16, 32, 64, 128])
-def test_isometric_tail_reduction_covers_extra_valuations_odd_parts_and_twists(size):
+def test_isometric_tail_has_no_full_period_merged_partitions(size):
     from ruglab._orders.core import Basic, nu
     from ruglab.sampler_comparison import minimum_bits
 
     group = power_groups(size)[-1]
-    entries, _ = base_pool(size, group, 4096)
-    raw_keys = {canonical_partition(e.basic.indices).tobytes() for e in entries}
+    assert len(isometric_equalities(size, group, 4096)) == 1
+    assert isometric_order_extras(size, group, 4096, 50000) == ()
 
-    def signature(basic, values):
-        field = np.asarray(values)[basic.indices]
-        if canonical_partition(field).tobytes() in raw_keys:
-            return None
-        _, ranks = np.unique(values, return_inverse=True)
-        ranks = (ranks - ranks[basic.anchor]) % (int(ranks.max()) + 1)
-        return ranks[basic.indices].astype(np.uint32).tobytes()
-
-    expected = {signature(b, v) for b, v, _ in isometric_order_extras(size, group, 4096, 50000)}
     r = size.bit_length() - 1
     for w in range(1, max(1, r - 4) + 4):
         for u in (1, 3, 5):
@@ -324,16 +315,53 @@ def test_isometric_tail_reduction_covers_extra_valuations_odd_parts_and_twists(s
                 u += 2
             for Q in ((), (3, -2, 1)):
                 basic = Basic(size, (1 << w) * u, Q, "or")
+                k_bits = basic.K.bit_length() - 1
                 upper = max(int(nu(a - b)) for i, a in enumerate(basic.nodes) for b in basic.nodes[:i])
-                for m in range(minimum_bits(basic), upper + 1):
-                    modulus = 1 << m
-                    bits, generators = isometric_coordinates(basic.nodes, modulus)
-                    assert sum(bits) < 14
-                    for coefficients in product(*(range(1 << b) for b in bits)):
-                        values = [
-                            (z - basic.nodes[0] + sum(c * g[i] for c, g in zip(coefficients, generators, strict=True)))
-                            % modulus
-                            for i, z in enumerate(basic.nodes)
-                        ]
-                        key = signature(basic, values)
-                        assert key is None or key in expected
+                # Every merging modulus <= K/2 collapses the top-bit half-period toggle.
+                assert upper == k_bits - 1
+                assert minimum_bits(basic) == k_bits
+
+
+def test_comparison_recipe_validation_and_repeat_shapes():
+    from ruglab.exploration import odd_odd_catalogue, symmetric_pre_catalogue
+
+    group = power_groups(64)[0]
+    for bad_offsets in ((), (-1,), (0, -2), (True,)):
+        with pytest.raises(ValueError, match="isometry offsets"):
+            ComparisonRecipe(group, "isometric_window", 0, 0, isometry_offsets=bad_offsets)
+    with pytest.raises(ValueError, match="isometry precision offsets"):
+        sampler_comparison_catalogue(isometry_offsets=(True,))
+
+    # One-shot iterables must be materialized before validation so builders and for_size see them.
+    gen_cat = sampler_comparison_catalogue(
+        size=16,
+        draws=1,
+        strategies=(s for s in ("equality_iid", "isometric_window")),
+        isometry_offsets=(v for v in (0, 1)),
+    )
+    assert gen_cat.dimensions["strategy"] == ("equality_iid", "isometric_window")
+    assert gen_cat.build(power_groups(16)[0], "equality_iid", 0).isometry_offsets == (0, 1)
+    assert gen_cat.for_size is not None
+    resized = gen_cat.for_size(8)
+    assert resized.build(power_groups(8)[0], "isometric_window", 0).isometry_offsets == (0, 1)
+
+    odd_cat = odd_odd_catalogue(draws=1, strategies=(s for s in ("equality_iid",)))
+    assert odd_cat.dimensions["strategy"] == ("equality_iid",)
+    sym_cat = symmetric_pre_catalogue(
+        draws=1,
+        strategies=(s for s in ("equality_iid",)),
+        extra_pre_bits=(b for b in (0, 2)),
+    )
+    assert sym_cat.dimensions["strategy"] == ("equality_iid",)
+    assert sym_cat.dimensions["extra_pre_bits"] == (0, 2)
+
+    cat = sampler_comparison_catalogue(size=64, draws=1)
+    for strategy in ("equality_iid", "polynomial_orders"):
+        recipe = cat.build(group, strategy, 0)
+        assert sample_field(recipe, 64, "checkerboard_opposite").repeat_shape == "diamond"
+        assert sample_field(recipe, 64, "doubled_checkerboard_opposite").repeat_shape == "square"
+    tail_2 = power_groups(2)[0]
+    assert (
+        sample_field(ComparisonRecipe(tail_2, "equality_iid", 0, 0), 2, "checkerboard_opposite").repeat_shape
+        == "constant"
+    )

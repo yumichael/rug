@@ -73,7 +73,7 @@ def check_fields(size):
                     assert any(np.array_equal(lower, np.roll(lower, half, axis)) for axis in (0, 1))
                     if coset_size is not None:
                         assert len(np.unique(values)) == coset_size, (base, p, M)
-                        if not (c == "absdiff" and p > 1):
+                        if not (name == ODD_ODD and c == "absdiff" and p > 1):
                             assert all((x - values[0, 0]) % (M // coset_size) == 0 for x in values.flat)
                     if name == CHECKERBOARD or c in ODD_COSETS:
                         candidates = postpowers(base)

@@ -913,7 +913,7 @@ def fixed_diamond_group_counts(size, center, modulus, combiners, max_cells):
     rows = _reflection_indices(size, center)
     sy = tuple(map(int, _orbit_half_shift(rows)))
     by_groups = defaultdict(int)
-    xor_selected = "xor" in combiners and center == "-1/2"
+    xor_selected = "xor" in combiners and (center == "-1/2" or size == 2)
     if xor_selected:
         _, _, (_, _, _, weighted) = _xor_diamond_fixed_population(sy, modulus.bit_length() - 1, max_cells, False)
         for groups, _, count in weighted:
@@ -933,7 +933,7 @@ def fixed_diamond_draw(recipe, size, modulus, orders, rng):
     combiners = recipe.combiners
     choices = []
     total = 0
-    xor_selected = "xor" in combiners and recipe.center == "-1/2"
+    xor_selected = "xor" in combiners and (recipe.center == "-1/2" or size == 2)
     if xor_selected:
         count, mass, data = _xor_diamond_fixed_population(sy, modulus.bit_length() - 1, recipe.max_cells, orders)
         if count:

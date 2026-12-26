@@ -137,6 +137,8 @@ def minimum_post_exponent(table: list[list[int]], periods: tuple[int, int],
 
 def polynomial_period_feasible(table: list[list[int]], R: int) -> bool:
     """Unbounded integer post-polynomials, including minimum-modulus policy."""
+    if R == 1:
+        return True
     parent = {x: x for row in table for x in row}
     def root(x):
         while parent[x] != x:

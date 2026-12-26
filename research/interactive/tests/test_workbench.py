@@ -117,25 +117,46 @@ def test_bit_operations(name, arg):
     assert all(0 <= v < 16 for v in r.values.flat)
 
 
-def test_dsl_reference_and_fusion():
-    text = "16;;^;diag1:**1048576:*7:+3:%33554432:map01;gray"
+def test_dsl_reference_and_power_mod():
+    text = "16;;^;diag1:power_mod(1048576,33554432):*7:+3:%33554432:map01;gray"
     r = dsl.channel(text)
+    wrap = dsl.channel("16;;^;diag1:**1048576:*7:+3:%33554432:map01;gray")
     expected = np.empty((8, 8))
     for i in range(8):
         for j in range(8):
             z = ((7 + i - j) % 16) ^ ((-8 + i + j) % 16)
             expected[i, j] = ((pow(z, 1048576, 33554432) * 7 + 3) % 33554432) / 33554432
     assert np.array_equal(r.values, expected)
+    assert np.array_equal(wrap.values, expected)
     assert dsl.render([text]).shape == (8, 8, 3)
 
 
 def test_dsl_pre_and_colors():
+    import colorsys
+
+    from ruglab.plotting import convert_color
+
     r = dsl.channel("8;**2:%8;+;**2:%32:map01;gray")
     for i in range(8):
         for j in range(8):
             assert r.values[i, j] == ((i * i % 8 + j * j % 8) ** 2 % 32) / 32
     for color in ("RGB", "HSV", "HSL"):
         assert dsl.render([f"8;;^;%8:map01;{c}" for c in color]).shape == (8, 8, 3)
+    grid = np.array(
+        [
+            [
+                [h, s, lum]
+                for h in (0.0, 0.1, 0.25, 0.5, 0.75, 1.0)
+                for s in (0.0, 0.5, 1.0)
+                for lum in (0.0, 0.25, 0.5, 0.75, 1.0)
+            ]
+        ]
+    )
+    expected_rgb = np.asarray([colorsys.hls_to_rgb(h, lum, s) for h, s, lum in grid.reshape(-1, 3)]).reshape(grid.shape)
+    assert np.allclose(convert_color(grid, "hsl"), expected_rgb)
+    # Match colorsys.hls_to_rgb without clipping out-of-range HSL channels.
+    out_of_range = np.array([[[0.0, 2.0, 0.5]]])
+    assert np.allclose(convert_color(out_of_range, "hsl"), np.array([[colorsys.hls_to_rgb(0.0, 0.5, 2.0)]]))
 
 
 def test_dsl_rejects_unknown_execution():
@@ -534,8 +555,10 @@ def test_nonpolynomial_expression_does_not_reduce_before_division():
     z = r.stages["z0"]
     assert np.array_equal(r.values, ((z + 8) // 2) % 8)
     assert np.array_equal(evaluate({"n": 8, "expression": "7"}).values, np.full((8, 8), 7))
-    with pytest.raises(ValueError, match="Integer operations require integer arguments"):
-        dsl.expression("z**0.5", {"z": np.arange(8, dtype=object)})
+    with pytest.raises(ValueError, match="Native expressions use integer arithmetic"):
+        evaluate({"n": 8, "expression": "z0**0.5"})
+    with pytest.raises(ValueError, match="Negative powers"):
+        evaluate({"n": 8, "expression": "z0**-1"})
 
 
 def test_native_rejects_fractional_arithmetic():
@@ -835,3 +858,264 @@ def test_shared_xor_tail_is_later_than_cyclic_structure(domain):
     if tail > 1:
         # At tail-1 the polynomial space is already cyclic, yet is a different family.
         assert classes(tail - 1).isdisjoint(classes(tail))
+
+
+def test_even_power_and_even_sum_tail_strata_cover_expected_valuations():
+    from ruglab.post_polynomials import draw_post_polynomial, xor_valuation_tail
+
+    # At C=256, all 256 draws of ("even power", 1) visit all 256 distinct even-power shift classes
+    # across valuations v=1..4 (exponents 2, 4, 6, 8, 10, 12, 14, 16) with M = C << nu_2(p).
+    domain = 256
+    inputs = range(1, domain, 2)
+    seen = set()
+    exponents = set()
+    for draw in range(256):
+        coeffs, modulus = draw_post_polynomial(domain, "even power", 1, seed=0, draw=draw)
+        power = len(coeffs) - 1
+        valuation = (power & -power).bit_length() - 1
+        assert modulus == domain << valuation
+        exponents.add(power)
+        table = tuple(sum(c * pow(z, d, modulus) for d, c in enumerate(coeffs)) % modulus for z in inputs)
+        seen.add((modulus, table))
+    assert exponents == {2, 4, 6, 8, 10, 12, 14, 16}
+    assert len(seen) == 256
+
+    # "even sum tail" uses the true shared normalized tail xor_valuation_tail(C) at large domains.
+    for size_domain in (1024, 2048, 4096):
+        _, modulus = draw_post_polynomial(size_domain, "even sum tail", 5, seed=0, draw=0)
+        v_used = (modulus // size_domain).bit_length() - 1
+        assert v_used == xor_valuation_tail(size_domain)
+
+    # Invalid inputs raise ValueError cleanly instead of crashing or looping forever.
+    for bad_args, expected_error in (
+        ((4, "odd power", 0, 0, 0), "at least 8"),
+        ((6, "odd power", 0, 0, 0), "at least 8"),
+        ((8, "even only", 0, 0, 0), "positive valuation offset"),
+        ((16, "even only", 0, 0, 0), "positive valuation offset"),
+        ((16, "even sum", 0, 0, 0), "positive valuation"),
+        ((16, "unknown", 0, 0, 0), "Unknown post-polynomial family"),
+    ):
+        with pytest.raises(ValueError, match=expected_error):
+            draw_post_polynomial(*bad_args)
+    for family in (
+        "odd power",
+        "even power",
+        "monomial",
+        "odd sum",
+        "even sum",
+        "even sum tail",
+        "even only",
+        "any powers",
+    ):
+        with pytest.raises(ValueError, match="nonnegative"):
+            draw_post_polynomial(16, family, -1, 0, 0)
+
+
+def test_operations_precision_lookup_fallback_and_validation():
+    from ruglab.operations import PACKED_LOOKUP_MIN_ENTRIES, lookup_step, operation, pack_lookup_column, steps
+
+    # binary returns dtype=object so subsequent wide arithmetic does not overflow int64.
+    spec = {"n": 4, "K": 4, "M": 16, "post": [["binary", 1], ["mult", 1 << 62], ["mod", 17]]}
+    result = evaluate(spec)
+    assert result.values.dtype == object
+    expected = ((15 * (1 << 62)) % 17) % 16
+    assert int(result.values[0, 1]) == expected
+    for big_m in (1 << 63, (1 << 63) + 1, 1 << 64, (1 << 64) + 1):
+        big = evaluate({"n": 4, "K": 4, "M": big_m, "post": [["binary", 1]]})
+        assert big.values.dtype == object
+        assert int(big.values[0, 1]) == ((1 << (big_m - 1).bit_length()) - 1) % big_m
+
+    # pack_lookup_column rejects out-of-range values and preserves exact uint64 lists;
+    # lookup_step preserves mixed-width integer lists and falls back to hex lookup above uint64.
+    for bad_values in ([], [-1, 0], [0, 1 << 64]):
+        with pytest.raises(ValueError, match="Packed lookup columns"):
+            pack_lookup_column(bad_values)
+    max_u64 = (1 << 64) - 1
+    packed = pack_lookup_column([0, max_u64])
+    assert packed[0] == 8
+    mixed_step = lookup_step([0, (1 << 63) + 1], [0, max_u64])
+    assert mixed_step == ["lookup", {"0": "0x0", str((1 << 63) + 1): hex(max_u64)}]
+    assert operation(np.array([0, (1 << 63) + 1], dtype=object), mixed_step[0], mixed_step[1]).tolist() == [0, max_u64]
+    wide_keys = np.arange(PACKED_LOOKUP_MIN_ENTRIES, dtype=np.int64)
+    wide_outputs = np.array([1 << 64 if i == 0 else i for i in range(PACKED_LOOKUP_MIN_ENTRIES)], dtype=object)
+    step = lookup_step(wide_keys, wide_outputs)
+    assert step[0] == "lookup"
+    recovered = operation(np.array([0, 1, 5], dtype=object), step[0], step[1])
+    assert recovered.tolist() == [1 << 64, 1, 5]
+
+    # expo rejects negative exponents instead of returning floats.
+    with pytest.raises(ValueError, match="Negative exponents"):
+        operation(np.array([-1, 0, 1], dtype=object), "expo", 2)
+    with pytest.raises(ValueError, match="Negative exponents"):
+        evaluate({"n": 4, "K": 4, "M": 8, "origin": [-2, -2], "pre": [["expo", 2]]})
+
+    # Nonpositive and boolean moduli are rejected instead of silently skipped, while
+    # negative-divisor % expressions still evaluate normally without power fusion.
+    for bad_mod in (0, -4, True):
+        with pytest.raises(ValueError, match="positive integer"):
+            operation(np.array([3], dtype=object), "pow", 3, modulus=bad_mod)
+        with pytest.raises(ValueError, match="positive integer"):
+            steps(np.array([3], dtype=object), [["pow", 3]], modulus=bad_mod)
+    neg_expr = np.asarray(dsl.expression("z0**2 % -7", {"z0": np.array([3], dtype=np.int64)}))
+    assert int(neg_expr[0]) == (3**2) % -7
+    neg_chan = dsl.channel("4;;^;**2:%-7;gray")
+    assert neg_chan.values.dtype == np.int64
+    assert int(neg_chan.values[0, 3]) == (3**2) % -7
+    assert neg_chan.modulus == -7
+    assert dsl.render(["4;;^;**2:%-7;gray"]).max() > 0
+    assert dsl.channel("4;;^;**2:%-7:map01;gray").values[0, 3] == pytest.approx(((3**2) % -7) / -7)
+    mod_pow = dsl.channel("4;;^;power_mod(1099511627776,2**8);gray")
+    assert mod_pow.values.dtype == np.int64
+    assert int(mod_pow.values[0, 3]) == pow(3, 1 << 40, 256)
+
+    # self preserves arbitrary-precision object arrays for scalar inputs.
+    id_scalar = operation(5, "self", 0)
+    assert id_scalar.dtype == object and int(id_scalar) == 5
+    neg_wide = operation((1 << 63) + 1, "self", 1)
+    assert neg_wide.dtype == object and int(neg_wide) == -((1 << 63) + 1)
+    scalar_res = evaluate({"n": 4, "K": 4, "M": 8, "expression": "5", "post": [["self", 0]]})
+    assert np.all(scalar_res.values == 5)
+
+
+def test_indexed_research_previews_and_plotting_edge_cases():
+    from io import BytesIO
+
+    from PIL import Image
+    from ruglab.indexed import combination_table
+    from ruglab.previews import PreviewPanel, preview_grid
+
+    # combination_table preserves negative values instead of wrapping via negative indexing.
+    operands = np.array([0, 1, 2], dtype=object)
+    table = combination_table(operands, operands, "subtract")
+    assert table.expand().tolist() == [[0, -1, -2], [1, 0, -1], [2, 1, 0]]
+
+    # minimum_post_modulus validates targets and handles target=1 / target>side cleanly.
+    spec = {"n": 8, "K": 8, "M": 8, "combine": "xor"}
+    assert minimum_post_modulus(spec, 1) == 1
+    assert minimum_post_modulus(spec, (1, 1)) == 1
+    assert minimum_post_modulus(spec, 16) is None
+    for bad_target in ((4,), (4, 4, 4), (0, 4), (3, 4), True, (True, 4)):
+        with pytest.raises(ValueError, match="Targets must be"):
+            minimum_post_modulus(spec, bad_target)
+
+    # preview_grid omits the 22px header strip when transposed column headings are blank.
+    panel = PreviewPanel(Image.new("RGB", (64, 64), "white"), "a")
+    blank_png = preview_grid([("", [panel])], pixels=64, transpose=True)
+    titled_png = preview_grid([("A", [panel])], pixels=64, transpose=True)
+    assert Image.open(BytesIO(titled_png)).height - Image.open(BytesIO(blank_png)).height == 22
+
+    # colorize rejects unknown modes instead of silently falling through.
+    result = evaluate(spec)
+    with pytest.raises(ValueError, match="Color mode"):
+        colorize(result, mode="invalid")
+
+
+def test_engine_dsl_int64_and_legacy_sampling_fixes():
+    from ruglab.sampling import legacy_sample
+
+    # Native expression does not prematurely reduce modulo M before non-polynomial post steps.
+    mod_res = evaluate({"n": 4, "K": 16, "M": 8, "combine": ["add"], "expression": "z0 + 4", "post": [["mod", 5]]})
+    assert int(mod_res.values[3, 3]) == 0
+    bin_res = evaluate({"n": 4, "K": 16, "M": 8, "combine": ["add"], "expression": "z0 + 4", "post": [["binary", 8]]})
+    assert int(bin_res.values[3, 3]) == 7
+
+    # Empty combine list raises ValueError cleanly instead of KeyError.
+    with pytest.raises(ValueError, match="at least one combiner"):
+        evaluate({"n": 4, "K": 4, "M": 4, "combine": []})
+
+    # Native expressions keep arbitrary-precision integers, abs, and named combiners.
+    wide = evaluate(
+        {"n": 4, "K": 4, "M": 1 << 80, "combine": ["xor", "add"], "expression": "clmul(z0, z1) + abs(z0 - z1) ** 3"}
+    )
+    assert wide.values.dtype == object
+    assert int(wide.values[3, 2]) == clmul(3 ^ 2, 3 + 2) + abs((3 ^ 2) - (3 + 2)) ** 3
+
+    # DSL evaluates literally on int64/float64 arrays with 2**64 wraparound for dyadic powers.
+    z2 = {"z0": np.array([2], dtype=np.int64)}
+    z3 = {"z0": np.array([3], dtype=np.int64)}
+    assert int(np.asarray(dsl.expression("z0 ** (8 + 8) % 16", z2))[0]) == 0
+    assert int(np.asarray(dsl.expression("z0 ** (5 + 6) % 10", z3))[0]) == 7
+    with pytest.raises(ValueError, match="negative integer powers"):
+        dsl.expression("z0 ** (1 - 2) % 16", z2)
+    assert int(dsl.channel("4;2:+5:**s:%5;+;+0;gray").values[0, 0]) == 2 * ((7**7) % 5)
+
+    # Large dyadic post-powers wrap in int64 cleanly without fusion; unary ~ and shifts work.
+    royal = dsl.channel("32;;^;diag1:**128038:*7679:+905:%8192:map01cyclic:binary(0.97);viridis")
+    assert royal.values.shape == (16, 16)
+    assert set(royal.values.ravel()).issubset({0.0, 1.0})
+    assert int(dsl.channel("4;;^;~;gray").values[0, 3]) == ~3
+    assert int(dsl.channel("4;;^;<<2;gray").values[0, 3]) == 12
+    assert int(dsl.channel("4;;^;>>1;gray").values[0, 3]) == 1
+
+    # Float arithmetic, float powers, and float moduli evaluate literally without integer truncation.
+    assert float(dsl.channel("4;;^;+2:*0.5:%2;gray").values[0, 1]) == pytest.approx(1.5)
+    assert float(dsl.channel("4;;^;+1:%2.5;gray").values[0, 2]) == pytest.approx(0.5)
+    assert float(dsl.channel("8;;^;%8:/8:**2;gray").values[0, 4]) == pytest.approx(0.25)
+    assert float(dsl.channel("8;;^;**0.5;gray").values[0, 4]) == pytest.approx(2.0)
+    assert float(dsl.channel("8;;^;%8.0:map01;gray").values[0, 4]) == pytest.approx(0.5)
+    assert float(dsl.channel("8;;^;/2:%8:map01;gray").values[0, 3]) == pytest.approx(1.5 / 8)
+    assert float(dsl.channel("16;;^;%16:+16:map01:%2;gray").values[0, 5]) == pytest.approx((21 / 16) % 2)
+
+    # Pre-section % does not set l for post-section map01; extra native bit ops are not DSL steps.
+    with pytest.raises(ValueError, match="earlier %modulus"):
+        dsl.channel("8;%4;^;map01;gray")
+    for non_dsl in ("8;;^;bitrev;gray", "8;;^;gray;gray", "8;;^;clmul(z,1);gray"):
+        with pytest.raises(ValueError, match="Unsupported DSL expression"):
+            dsl.channel(non_dsl)
+
+    # map01cyclic, binary, and discrete produce clean [0, 1] endpoints without nextafter.
+    cyc = dsl.channel("4;;^;%4:map01cyclic;gray")
+    assert float(cyc.values[0, 1]) == pytest.approx(1.0, abs=1e-15)
+    assert float(cyc.values[0, 1]) == 1.0
+    bin_chan = dsl.channel("4;;^;%4:map01:binary(0.5);gray")
+    assert set(bin_chan.values.ravel()) == {0.0, 1.0}
+    disc_from_cyc = dsl.channel("4;;^;%4:map01cyclic:discrete(4);gray")
+    assert float(disc_from_cyc.values[0, 1]) == 1.0
+    assert set(np.round(disc_from_cyc.values.ravel(), 6)).issubset({0.0, round(1 / 3, 6), round(2 / 3, 6), 1.0})
+
+    # power_mod handles dyadic, prime (<=2**32), huge prime (>2**32), exp=0, and mod=1; rejects bad args.
+    prime_small = dsl.channel("8;;^;power_mod(100,1000000007);gray")
+    assert prime_small.values.dtype == np.int64
+    assert int(prime_small.values[0, 5]) == pow(5, 100, 1_000_000_007)
+    big_prime = 10**12 + 39
+    prime_large = dsl.channel(f"8;;^;power_mod(100,{big_prime});gray")
+    assert prime_large.values.dtype == np.int64
+    assert int(prime_large.values[0, 5]) == pow(5, 100, big_prime)
+    assert int(dsl.channel("4;;^;power_mod(0,1);gray").values[0, 3]) == 0
+    assert int(dsl.channel("4;;^;power_mod(0,7);gray").values[0, 3]) == 1
+    for bad_dsl, pattern in (
+        ("4;;^;power_mod(3,0);gray", "positive integer modulus"),
+        ("4;;^;power_mod(3,-2);gray", "positive integer modulus"),
+        ("4;;^;power_mod(3,2.5);gray", "Modulus must be an integer"),
+        ("4;;^;power_mod(-1,5);gray", "nonnegative integer exponent"),
+        ("4;;^;/2:power_mod(2,5);gray", "integer values"),
+        ("4;(-1)**0.5;+;power_mod(2,5);gray", "integer values"),
+        ("4;;^;%0:map01;gray", "Modulus must be nonzero"),
+        ("4;;^;%0.0:map01;gray", "Modulus must be nonzero"),
+    ):
+        with pytest.raises(ValueError, match=pattern):
+            dsl.channel(bad_dsl)
+
+    # Unsigned >= 2**63 bases, huge (>2**1024) exact normalization, and anchored int64 subtraction stay exact.
+    assert int(dsl.channel("1;[2**63];|;power_mod(1,3);gray").values[0, 0]) == (2**63) % 3
+    huge_map = dsl.channel("4;;^;power_mod(1024,2**1025):%(2**1025):map01;gray")
+    assert float(huge_map.values[0, 2]) == pytest.approx(0.5)
+    near_max = dsl.channel("4;;^;%5:+9223372036854775806;gray")
+    assert near_max.normalized(anchored=True)[0, 2] == pytest.approx(1 / 5)
+    from ruglab.diagnostics import anchored as anchored_diag
+
+    assert int(anchored_diag(near_max)[0, 2]) == 1
+
+    # Floating-point arrays in DSL clear modulus and render consistently with map01.
+    frac_chan = dsl.channel("8;;^;%8:/8;gray")
+    assert frac_chan.modulus is None
+    assert frac_chan.values.dtype.kind == "f"
+    assert frac_chan.values.max() == pytest.approx(0.875)
+    assert np.allclose(dsl.render(["8;;^;%8:/8;gray"]), dsl.render(["8;;^;%8:map01;gray"]))
+    disc_chan = dsl.channel("8;;^;%8:/8:discrete(4);gray")
+    assert disc_chan.modulus is None
+    assert set(np.round(disc_chan.values.ravel(), 6)) == {0.0, round(1 / 3, 6), round(2 / 3, 6), 1.0}
+
+    # Unknown legacy_sample names raise ValueError instead of falling through to diag1.
+    with pytest.raises(ValueError, match="Unknown legacy sampling"):
+        legacy_sample(np.zeros((4, 4), dtype=np.int64), "unknown")

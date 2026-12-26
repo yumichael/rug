@@ -352,6 +352,294 @@
   ],
   "favorite_reductions": [
     {
+      "file": "big1.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 922500,
+      "equivalent_power": 900,
+      "v": 2,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big1.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 427372,
+      "equivalent_power": 44,
+      "v": 2,
+      "bases_checked": 32
+    },
+    {
+      "file": "big1.json",
+      "region": "main",
+      "domain": 128,
+      "power": 149446,
+      "equivalent_power": 6,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big1.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 427372,
+      "equivalent_power": 44,
+      "v": 2,
+      "bases_checked": 32
+    },
+    {
+      "file": "big2.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 1040881,
+      "equivalent_power": 497,
+      "v": 0,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big2.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 942010,
+      "equivalent_power": 26,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "big2.json",
+      "region": "main",
+      "domain": 128,
+      "power": 366058,
+      "equivalent_power": 42,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big2.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 942010,
+      "equivalent_power": 26,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "big3-another.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 917860,
+      "equivalent_power": 356,
+      "v": 2,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big3-another.json",
+      "region": "inner",
+      "domain": 128,
+      "power": 388846,
+      "equivalent_power": 46,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3-another.json",
+      "region": "main",
+      "domain": 256,
+      "power": 636792,
+      "equivalent_power": 376,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3-another.json",
+      "region": "outer",
+      "domain": 128,
+      "power": 388846,
+      "equivalent_power": 46,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3-another2.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 181506,
+      "equivalent_power": 1282,
+      "v": 1,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big3-another2.json",
+      "region": "inner",
+      "domain": 128,
+      "power": 163462,
+      "equivalent_power": 6,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3-another2.json",
+      "region": "main",
+      "domain": 256,
+      "power": 892264,
+      "equivalent_power": 360,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3-another2.json",
+      "region": "outer",
+      "domain": 128,
+      "power": 163462,
+      "equivalent_power": 6,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 516,
+      "equivalent_power": 516,
+      "v": 2,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big3.json",
+      "region": "inner",
+      "domain": 128,
+      "power": 712656,
+      "equivalent_power": 464,
+      "v": 4,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3.json",
+      "region": "main",
+      "domain": 256,
+      "power": 322860,
+      "equivalent_power": 44,
+      "v": 2,
+      "bases_checked": 64
+    },
+    {
+      "file": "big3.json",
+      "region": "outer",
+      "domain": 128,
+      "power": 712656,
+      "equivalent_power": 464,
+      "v": 4,
+      "bases_checked": 64
+    },
+    {
+      "file": "big4.json",
+      "region": "field",
+      "domain": 4096,
+      "power": 624899,
+      "equivalent_power": 259,
+      "v": 0,
+      "bases_checked": 2048
+    },
+    {
+      "file": "big4.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 483658,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "big4.json",
+      "region": "main",
+      "domain": 128,
+      "power": 42276,
+      "equivalent_power": 36,
+      "v": 2,
+      "bases_checked": 64
+    },
+    {
+      "file": "big4.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 483658,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "bigbig1.json",
+      "region": "field",
+      "domain": 8192,
+      "power": 2120611,
+      "equivalent_power": 931,
+      "v": 0,
+      "bases_checked": 4096
+    },
+    {
+      "file": "bigbig1.json",
+      "region": "inner",
+      "domain": 256,
+      "power": 2625944,
+      "equivalent_power": 408,
+      "v": 3,
+      "bases_checked": 128
+    },
+    {
+      "file": "bigbig1.json",
+      "region": "main",
+      "domain": 512,
+      "power": 2049732,
+      "equivalent_power": 196,
+      "v": 2,
+      "bases_checked": 256
+    },
+    {
+      "file": "bigbig1.json",
+      "region": "outer",
+      "domain": 256,
+      "power": 2625944,
+      "equivalent_power": 408,
+      "v": 3,
+      "bases_checked": 128
+    },
+    {
+      "file": "biglong1.json",
+      "region": "field",
+      "domain": 8192,
+      "power": 3146527,
+      "equivalent_power": 799,
+      "v": 0,
+      "bases_checked": 4096
+    },
+    {
+      "file": "biglong1.json",
+      "region": "inner",
+      "domain": 128,
+      "power": 1765352,
+      "equivalent_power": 232,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
+      "file": "biglong1.json",
+      "region": "main",
+      "domain": 256,
+      "power": 4116968,
+      "equivalent_power": 488,
+      "v": 3,
+      "bases_checked": 128
+    },
+    {
+      "file": "biglong1.json",
+      "region": "outer",
+      "domain": 128,
+      "power": 1765352,
+      "equivalent_power": 232,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
       "file": "fav1.json",
       "region": "field",
       "domain": 2048,
@@ -1072,6 +1360,222 @@
       "bases_checked": 32
     },
     {
+      "file": "fav26-better.json",
+      "region": "field",
+      "domain": 2048,
+      "power": 42133,
+      "equivalent_power": 149,
+      "v": 0,
+      "bases_checked": 1024
+    },
+    {
+      "file": "fav26-better.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 140456,
+      "equivalent_power": 40,
+      "v": 3,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav26-better.json",
+      "region": "main",
+      "domain": 128,
+      "power": 53048,
+      "equivalent_power": 56,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav26-better.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 140456,
+      "equivalent_power": 40,
+      "v": 3,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav26.json",
+      "region": "field",
+      "domain": 2048,
+      "power": 82885,
+      "equivalent_power": 453,
+      "v": 0,
+      "bases_checked": 1024
+    },
+    {
+      "file": "fav26.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 140456,
+      "equivalent_power": 40,
+      "v": 3,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav26.json",
+      "region": "main",
+      "domain": 128,
+      "power": 53048,
+      "equivalent_power": 56,
+      "v": 3,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav26.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 140456,
+      "equivalent_power": 40,
+      "v": 3,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav27.json",
+      "region": "field",
+      "domain": 2048,
+      "power": 44866,
+      "equivalent_power": 834,
+      "v": 1,
+      "bases_checked": 1024
+    },
+    {
+      "file": "fav27.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 69322,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav27.json",
+      "region": "main",
+      "domain": 128,
+      "power": 209818,
+      "equivalent_power": 26,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav27.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 69322,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav28-another.json",
+      "region": "field",
+      "domain": 2048,
+      "power": 166597,
+      "equivalent_power": 197,
+      "v": 0,
+      "bases_checked": 1024
+    },
+    {
+      "file": "fav28-another.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 35722,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav28-another.json",
+      "region": "main",
+      "domain": 128,
+      "power": 2686,
+      "equivalent_power": 62,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav28-another.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 35722,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav28.json",
+      "region": "field",
+      "domain": 1024,
+      "power": 48762,
+      "equivalent_power": 122,
+      "v": 1,
+      "bases_checked": 512
+    },
+    {
+      "file": "fav28.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 35722,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav28.json",
+      "region": "main",
+      "domain": 128,
+      "power": 2686,
+      "equivalent_power": 62,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav28.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 35722,
+      "equivalent_power": 10,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav29.json",
+      "region": "field",
+      "domain": 2048,
+      "power": 172508,
+      "equivalent_power": 476,
+      "v": 2,
+      "bases_checked": 1024
+    },
+    {
+      "file": "fav29.json",
+      "region": "inner",
+      "domain": 64,
+      "power": 173822,
+      "equivalent_power": 30,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
+      "file": "fav29.json",
+      "region": "main",
+      "domain": 128,
+      "power": 213538,
+      "equivalent_power": 34,
+      "v": 1,
+      "bases_checked": 64
+    },
+    {
+      "file": "fav29.json",
+      "region": "outer",
+      "domain": 64,
+      "power": 173822,
+      "equivalent_power": 30,
+      "v": 1,
+      "bases_checked": 32
+    },
+    {
       "file": "fav3.json",
       "region": "field",
       "domain": 1024,
@@ -1324,7 +1828,7 @@
       "bases_checked": 32
     }
   ],
-  "favorite_bases_checked": 30000,
+  "favorite_bases_checked": 58608,
   "spatial_period_checks": 675,
   "spatial_periods": [
     {

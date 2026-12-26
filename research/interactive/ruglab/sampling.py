@@ -87,7 +87,12 @@ def resample_view(values, sampling="full"):
     return values[row - col + offset, row + col]
 
 
+LEGACY_SAMPLINGS = ("diag0", "diag1", "diag1m", "diag1m_1", "ddiag0", "ddiag1", "skip")
+
+
 def legacy_sample(z, name):
+    if name not in LEGACY_SAMPLINGS:
+        raise ValueError("Unknown legacy sampling: " + str(name))
     n = z.shape[0]
     if z.shape != (n, n) or n % 2:
         raise ValueError("Legacy sampling requires an even square")

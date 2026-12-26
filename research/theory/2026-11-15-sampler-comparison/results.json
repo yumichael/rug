@@ -202,8 +202,7 @@
       "base_descriptions": 1,
       "raw_partitions": 1,
       "isometric_representative_powers": [
-        10,
-        12
+        10
       ],
       "isometric_equalities": 1,
       "isometric_extra_orders": 0,
@@ -277,9 +276,7 @@
       "base_descriptions": 1,
       "raw_partitions": 1,
       "isometric_representative_powers": [
-        10,
-        12,
-        24
+        10
       ],
       "isometric_equalities": 1,
       "isometric_extra_orders": 0,

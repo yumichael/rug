@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path.cwd().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 GATE = ROOT / 'research/interactive/scripts/lint_staged_python.py'
 CHECK_IMPORTS = runpy.run_path(str(GATE))['check_imports']
 

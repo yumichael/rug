@@ -385,18 +385,7 @@ def minimum_bits(basic):
 
 
 def isometric_bases(size, group, max_bases, *, combiners=ORDER_COMBINERS):
-    if not group.tail:
-        return base_pool(size, group, max_bases, combiners=combiners)[1]
-    # At low (merging) precision all twists and odd exponent parts are
-    # absorbed by global post-isometries. Valuations stabilize at r-4.
-    r = size.bit_length() - 1
-    powers = []
-    for w in range(1, max(1, r - 4) + 1):
-        u = 1
-        while (1 << w) * u < r + w:
-            u += 2
-        powers.append((1 << w) * u)
-    return tuple(Basic(size, q, (), combiners[0]) for q in powers)
+    return base_pool(size, group, max_bases, combiners=combiners)[1]
 
 
 def _choice_bytes(choices):
@@ -726,7 +715,11 @@ class ComparisonRecipe:
         selected = set(self.combiners)
         if not selected or selected.difference(ORDER_COMBINERS):
             raise ValueError("Choose a nonempty subset of the checkerboard comparison combiners.")
+        offsets = tuple(self.isometry_offsets)
+        if not offsets or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in offsets):
+            raise ValueError("Choose a nonempty tuple of nonnegative integer isometry offsets.")
         object.__setattr__(self, "combiners", tuple(c for c in ORDER_COMBINERS if c in selected))
+        object.__setattr__(self, "isometry_offsets", offsets)
 
 
 def group_levels(strategy, counts, rng, concentration):

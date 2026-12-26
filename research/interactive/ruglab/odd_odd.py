@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import factorial
 from random import Random
+from sys import getsizeof
 
 import numpy as np
 
@@ -89,9 +90,22 @@ def pre_spaces(period, *, product_tail=False):
     return tuple(OddPreSpace(t, w, True) for w in range(1, final_w + 1))
 
 
-@byte_lru(48, 24 << 20, lambda table: table.nbytes)
+def _table_bytes(table):
+    # Object label arrays also own Python integers, each bounded by the sorted maximum.
+    payload = (
+        table.labels.size * getsizeof(int(table.labels[-1]))
+        if table.labels.dtype == object and table.labels.size
+        else 0
+    )
+    return table.nbytes + payload
+
+
+@byte_lru(48, 24 << 20, _table_bytes)
 def code_table(period, shift, combiner):
-    values = 1 + shift * np.arange(period, dtype=np.int64)
+    if (1 + shift * (period - 1)).bit_length() <= 31:
+        values = 1 + shift * np.arange(period, dtype=np.int64)
+    else:
+        values = np.array([1 + shift * i for i in range(period)], dtype=object)
     return combination_table(values, values, combiner)
 
 

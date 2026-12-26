@@ -97,11 +97,21 @@ def _anchored_power(power, multiplier):
 @lru_cache(maxsize=256)
 def draw_post_polynomial(domain, family, valuation, seed, draw):
     """Return anchored coefficients and modulus for one draw within a stratum."""
+    if domain < 8 or domain & (domain - 1):
+        raise ValueError("Choose a power-of-two coordinate domain of at least 8")
+    if valuation < 0:
+        raise ValueError("Valuation must be nonnegative")
     if family in ("odd power", "even power", "monomial"):
         if family == "odd power":
             power_valuation, powers = 0, domain // 8
         elif family == "even power":
-            power_valuation, powers = 1, max(1, domain // 32)
+            powers = max(1, domain // 32)
+            multipliers = domain // 8
+            index = _cyclic_index(powers * multipliers, seed, family, valuation, draw)
+            exponent_index, multiplier_index = divmod(index, multipliers)
+            power = 2 * (exponent_index + 1)
+            power_valuation = (power & -power).bit_length() - 1
+            return _anchored_power(power, 2 * multiplier_index + 1), domain << power_valuation
         else:
             power_valuation = valuation
             # One exponent per odd-affine family: at positive v the odd part
@@ -113,8 +123,14 @@ def draw_post_polynomial(domain, family, valuation, seed, draw):
         power = (2 * exponent_index + 1) << power_valuation
         return _anchored_power(power, 2 * multiplier_index + 1), domain << power_valuation
 
+    if family not in ("odd sum", "even sum", "even sum tail", "even only", "any powers"):
+        raise ValueError("Unknown post-polynomial family: " + str(family))
     if family == "even sum tail":
-        valuation = max(5, domain.bit_length() - 6)
+        valuation = max(5, xor_valuation_tail(domain))
+    if family == "even only" and valuation < 1:
+        raise ValueError("Even-only post-polynomials require a positive valuation offset")
+    if family == "even sum" and valuation < 1:
+        raise ValueError("Even-sum post-polynomials require a positive valuation")
     modulus = domain << valuation
     if family in ("even sum", "even sum tail") and valuation >= max(1, domain.bit_length() - 6):
         # At stabilization the whole anchored space has one cyclic generator.

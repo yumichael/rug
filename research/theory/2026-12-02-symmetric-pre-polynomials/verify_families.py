@@ -5,7 +5,7 @@ from itertools import product
 from pathlib import Path
 
 import numpy as np
-from ruglab import evaluate
+from ruglab import evaluate, periods
 from ruglab import coefficient_orbits
 from ruglab.coefficient_orbits import _catalogue, affine_axis
 from ruglab.exploration import PeriodTargetError, sample_field, symmetric_pre_catalogue
@@ -14,6 +14,7 @@ from ruglab.odd_odd import ODD_COMBINERS
 from ruglab.residue_orbits import _records
 from ruglab.symmetric_pre import (
     MAX_CELLS,
+    OPERAND_FUNCTION_STRATEGIES,
     SYMMETRIC_STRATEGIES,
     _canonical_tables,
     _residue_tables,
@@ -86,14 +87,22 @@ def check_coefficients(side, center, extra):
 
 
 def check_gallery(archives=False):
-    bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (32, 16, 8)}
+    bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (32, 4, None)}
     if not archives:
-        bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (8, 4, 4)}
+        bounds = {"0": (64, 32, 16), "-1/2": (4096, 4096, 64), "split": (8, 4, None)}
     catalogue = symmetric_pre_catalogue()
     for center, family, extra in product(bounds, ("integer_coefficients", "integer_valued"), range(3)):
         side = 4096 if family == "integer_valued" else bounds[center][extra]
         if not archives and family == "integer_valued" and center == "split" and extra == 2:
             side = 4
+        if side is None:
+            try:
+                sample_field(catalogue.build(center, family, extra, "equality_equal", 0), 4, "full")
+            except PeriodTargetError as error:
+                assert str(error).startswith("Computational limit."), error
+                print(f"{center} {family} +{extra}: exceeds work limit at side 4 as expected.", flush=True)
+                continue
+            raise AssertionError(f"Recheck upper bound for {center} {family} +{extra}")
         for exponent in range(1 if center == "0" else 2, side.bit_length() - 1):
             smaller = 1 << exponent
             field = sample_field(catalogue.build(center, family, extra, "equality_equal", 0), smaller, "full")
@@ -107,21 +116,35 @@ def check_gallery(archives=False):
             assert not np.array_equal(tile[: side // 2], tile[side // 2 :])
             assert not np.array_equal(tile[:, : side // 2], tile[:, side // 2 :])
             assert len(np.unique(field.values.labels)) == field.distinct_values
-            counts.add(field.spec["symmetric_pre_sample"]["raw_partitions"])
-            # Replay a crop at the origin independently through the native evaluator.
-            crop = min(side // 2, 8)
-            native = evaluate({**field.spec, "origin": [0, 0], "shape": [crop, crop]})
-            selected = tile[side // 2 : side // 2 + crop, side // 2 : side // 2 + crop]
-            assert np.array_equal(field.values.labels[selected], native.values)
+            info = field.spec["symmetric_pre_sample"]
+            if strategy in OPERAND_FUNCTION_STRATEGIES:
+                assert "raw_partitions" not in info
+            else:
+                counts.add(info["raw_partitions"])
+            # Replay the full tile on small sides, or an origin crop on large sides, through the native evaluator.
+            if side <= 64:
+                native = evaluate(field.spec)
+                assert np.array_equal(field.values.expand(), native.values)
+                axes = field.spec.get("pre_axes")
+                if axes is not None:
+                    torus = evaluate({**field.spec, "origin": [0, 0], "shape": [axes["y"][0][1], axes["x"][0][1]]})
+                else:
+                    torus = native
+                assert periods(torus, certified_torus=True) == (side, side)
+            else:
+                crop = min(side // 2, 8)
+                native = evaluate({**field.spec, "origin": [0, 0], "shape": [crop, crop]})
+                selected = tile[side // 2 : side // 2 + crop, side // 2 : side // 2 + crop]
+                assert np.array_equal(field.values.labels[selected], native.values)
         assert len(counts) == 1
         if side < 4096:
             try:
                 sample_field(catalogue.build(center, family, extra, "equality_equal", 0), 2 * side, "full")
-            except PeriodTargetError:
-                pass
+            except PeriodTargetError as error:
+                assert str(error).startswith("Computational limit."), error
             else:
                 raise AssertionError(f"Recheck upper bound for {center} {family} +{extra}")
-        print(f"{center} {family} +{extra}: all seven strategies at side {side}.", flush=True)
+        print(f"{center} {family} +{extra}: all {len(SYMMETRIC_STRATEGIES)} strategies at side {side}.", flush=True)
 
 
 def check_archive_witnesses():

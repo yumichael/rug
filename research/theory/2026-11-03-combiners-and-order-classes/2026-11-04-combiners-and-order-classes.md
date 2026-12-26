@@ -99,7 +99,7 @@ The script verifies these minima using the half-period and full-period shifts on
 
 ### 2.2 A table test for minimum-period precision
 
-Suppose a table modulo $M$ already has the exact requested periods. It is at minimum-period precision if and only if **at least one** of the two half-period translations changes every cell by either zero or $M/2$, with a nonzero change somewhere.
+Suppose a table modulo $M$ already has the exact requested nontrivial periods (each $>1$). It is at minimum-period precision if and only if **at least one** of the two half-period translations changes every cell by either zero or $M/2$, with a nonzero change somewhere.
 
 **Proof.** Each half-period must change some value modulo $M$. The minimum exponent is $m$ precisely when the larger of their difference depths is $m-1$. A depth of $m-1$ says exactly that every difference is zero or $M/2$, with at least one $M/2$. The other half-period need only have some nonzero difference. This explains why the condition says “at least one axis,” not both.
 
@@ -111,7 +111,7 @@ There is a complete finite test for arbitrary integer post-polynomials, even whe
 
 Join two input groups whenever cells related by a requested full-period translation encounter those groups. Take the transitive closure. Every admissible post-operation must be constant on each resulting component. Next examine each forbidden half-period translation.
 
-**Theorem.** Some integer post-polynomial attains both exact requested periods if and only if, on each axis, at least one half-period pair belongs to different components. The same criterion applies to even-only post-polynomials when the scalar basic input is nonnegative. A realization can also be required to use minimum-period precision.
+**Theorem.** For requested periods $>1$ on both axes, some integer post-polynomial attains both exact requested periods if and only if, on each axis, at least one half-period pair belongs to different components. (An axis with requested period $1$ imposes no half-period constraint.) The same criterion applies to even-only post-polynomials when the scalar basic input is nonnegative. A realization can also be required to use minimum-period precision.
 
 **Proof of necessity.** Full-period invariance forces the component identifications, so a half-period entirely inside components cannot be broken by any pointwise post-operation.
 
@@ -203,13 +203,13 @@ AND does not reveal the odd operand when the even operand is zero, nor is bitwis
 
 The distinction is real. With target period eight, $P=x^2$ first has a nonconstant basic AND table at $K=32$, with periods 16. Replacing it by $P=2x^4-x^2$, a member of the same family, gives periods eight already at $K=16$. For the latter, pre-inputs two and three have residues 12 and 9 modulo 16, whose AND is 8; ordinary squared-pre AND is zero at that modulus. These finite examples show that preserving the pre-function's periods does not preserve the minimum after AND.
 
-Nevertheless, the pure-power minimum in Section 3.3 is exactly the **least common sufficient K for the whole polynomial family**, under the no-shrinking policy. Individual members can use smaller values, but none needs a larger one to retain the domain.
+Nevertheless, the pure-power minimum in Section 3.4 is exactly the **least common sufficient K for the whole polynomial family**, under the no-shrinking policy. Individual members can use smaller values, but none needs a larger one to retain the domain.
 
 **Proof.** An isometry $f$ maps each complete congruence class $a\pmod{2^h}$ bijectively onto $f(a)\pmod{2^h}$ at every higher modulus. It preserves the class's size and its difference valuations. The odd pre-values therefore still fill $1\pmod{2^{w+2}}$.
 
 For $q\ge4$, even inputs of the form $2t$ with $t$ odd have raw powers filling $2^q\pmod{2^{q+w+2}}$. After $f$, bit $q$ remains set because valuation is preserved, and every individual bit at position $q+w+2$ or higher is still attainable. Thus every position in the pure-power set $J_q$ remains usable by AND. For $q=2$, the even input four gives $f(16)\equiv16\pmod{32}$, guaranteeing position four. Even inputs twice an odd integer fill $4\pmod{32}$ before $f$, so every position from five upward is still attainable afterward. Again all of $J_2$ survives.
 
-At the selected pure-power critical position $j_\ast$, a half-period shift preserves the even branch's low bits and toggles that odd-branch bit, by the isometry lemma. Choose an even operand with that bit set to obtain the required AND witness on both axes. Hence every member retains periods at least $R$ at the pure-power minimum. No smaller modulus can work for the whole family, because its member $Q=0$ already requires this one.
+At the selected pure-power critical position $j_\ast$, the shift $2^{j_\ast-w}$ (half of the basic period $2^{j_\ast+1-w}\ge R$) preserves the even branch's low $j_\ast+1$ bits and toggles bit $j_\ast$ of the odd branch, by the isometry lemma. Choose an even operand with that bit set to obtain the required AND witness on both axes. Hence every member retains periods at least $R$ at the pure-power minimum. No smaller modulus can work for the whole family, because its member $Q=0$ already requires this one.
 
 This yields a consistent pre-modulus for all seven combiners and this entire pre-polynomial family. To find an individual member's smaller AND minimum, the same table test only needs to search up to this proved family bound. The common AND choice may give some members basic periods larger than the target; post-processing still undergoes its separate exact-period test.
 
@@ -334,7 +334,7 @@ If minimum-period precision is also imposed, retain only tables satisfying Secti
 
 ### 5.4 An unbounded-power theorem for odd-valued basic tables
 
-The precision cap can be removed for an important class: **every reachable basic value is odd**. This includes pure even pre-powers, and the shared family of Section 3, with OR, XOR, ADD, and ABSDIFF, on the opposite-parity checkerboard and the two mixed-parity Cartesian selections. On the whole grid and same-parity selections these combiners also encounter even values. Fix the selected pre-modulus and target periods.
+The precision cap can be removed for an important class: **every reachable basic value is odd**. This includes pure even pre-powers, and the shared family of Section 3, with OR, XOR, ADD, and ABSDIFF, on the opposite-parity checkerboard and the two mixed-parity Cartesian selections. On the whole grid and same-parity selections these combiners also encounter even values. Fix the selected pre-modulus and target periods (both $>1$).
 
 For odd post-powers, every shift depth is independent of the power: $\nu_2(a^p-b^p)=\nu_2(a-b)$ for odd $a,b,p$. Thus either all odd powers are inadmissible or all use one minimum exponent $m_0$. Their tables are covered by the finite odd exponent cycle modulo $2^{m_0}$.
 
@@ -467,7 +467,7 @@ $$
 (0,896,256,384),\qquad(0,896,512,640).
 $$
 
-They have the same ascending order of cell groups, different shift signatures, and the same exact periods four. The second half-input difference is 512 in both, so this modulus is minimal. Thus the old arbitrary-polynomial shift counts and coefficient sampler cannot generally be reused as uniform order counts and sampling weights. Section 7 supplies a complete alternative in principle.
+They have the same ascending order of cell groups, different shift signatures, and the same exact periods four. In the first polynomial the $(3,7)$ half-input difference is 512, and in the second the $(1,5)$ half-input difference is 512; since each pair is the sole half-period edge on one checkerboard axis, Section 2.2 shows that this modulus is minimal for both. Thus the old arbitrary-polynomial shift counts and coefficient sampler cannot generally be reused as uniform order counts and sampling weights. Section 7 supplies a complete alternative in principle.
 
 ## 7. Unbounded post-polynomials: a finite theoretical classification of orders
 
@@ -537,7 +537,7 @@ The interpolation degree bound is below $n$ for ordinary scalar polynomials and 
 
 ### 7.5 Exactly when the unrestricted polynomial shift space is finite
 
-Under the same fixed-basic-table and minimum-period policy, the full shift-class set is infinite **if and only if** an attainable pattern has at least three distinct output groups.
+Under the same fixed-basic-table and minimum-period policy (with at least one requested period $>1$), the full shift-class set is infinite **if and only if** an attainable pattern has at least three distinct output groups.
 
 **Proof.** With only two groups, minimum-period precision forces their normalized values to be zero and one half. There are finitely many ways to partition finitely many input groups into those two groups, so shift and order classification coincide on this set.
 

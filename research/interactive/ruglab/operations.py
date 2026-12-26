@@ -52,19 +52,38 @@ def combine(name, a, b):
     return elementwise(functions[name], a, b)
 
 
+def _exact_array(values):
+    if isinstance(values, np.ndarray) and (values.dtype == object or np.issubdtype(values.dtype, np.integer)):
+        return values
+    return np.asarray(values, dtype=object)
+
+
 def pack_lookup_column(values):
-    width = np.min_scalar_type(int(values.max())).itemsize
-    data = values.astype(f"<u{width}", copy=False).tobytes()
+    array = _exact_array(values)
+    if not array.size:
+        raise ValueError("Packed lookup columns cannot be empty.")
+    low, high = int(array.min()), int(array.max())
+    if low < 0 or high >= 1 << 64:
+        raise ValueError("Packed lookup columns require unsigned 64-bit integers.")
+    width = np.min_scalar_type(high).itemsize
+    data = array.astype(f"<u{width}", copy=False).tobytes()
     return [width, b64encode(data).decode("ascii")]
 
 
 def lookup_step(keys, outputs, packed_keys=None):
     """Serialize a sorted nonnegative lookup, packing large tables for gallery pages."""
-    if len(keys) < PACKED_LOOKUP_MIN_ENTRIES:
-        return ["lookup", {str(key): hex(int(value)) for key, value in zip(keys, outputs, strict=True)}]
-
-    key_column = list(packed_keys) if packed_keys is not None else pack_lookup_column(keys)
-    return ["lookup_packed", [key_column, pack_lookup_column(outputs)]]
+    keys_array, outputs_array = _exact_array(keys), _exact_array(outputs)
+    if len(keys_array) != len(outputs_array):
+        raise ValueError("Lookup keys and outputs must have the same length.")
+    if len(keys_array) >= PACKED_LOOKUP_MIN_ENTRIES:
+        try:
+            key_column = list(packed_keys) if packed_keys is not None else pack_lookup_column(keys_array)
+            output_column = pack_lookup_column(outputs_array)
+        except ValueError:
+            pass
+        else:
+            return ["lookup_packed", [key_column, output_column]]
+    return ["lookup", {str(key): hex(int(value)) for key, value in zip(keys_array, outputs_array, strict=True)}]
 
 
 def _packed_lookup(values, arg):
@@ -86,9 +105,18 @@ def _packed_lookup(values, arg):
     return outputs[positions].astype(object)
 
 
+def _positive_modulus(modulus):
+    if modulus is None:
+        return None
+    if isinstance(modulus, bool) or not isinstance(modulus, (int, np.integer)) or int(modulus) < 1:
+        raise ValueError("modulus must be a positive integer")
+    return int(modulus)
+
+
 def operation(
     values, name, arg: SupportsInt | SupportsIndex | str | Sequence | np.ndarray | dict = 0, *, width=None, modulus=None
 ) -> np.ndarray:
+    modulus = _positive_modulus(modulus)
     if name == "lookup_packed":
         return _packed_lookup(values, arg)
     if name == "lookup":
@@ -102,7 +130,7 @@ def operation(
         out = np.zeros_like(values, dtype=object)
         for coefficient in reversed(arg):
             out = out * values + int(coefficient)
-            if modulus:
+            if modulus is not None:
                 out %= modulus
         return out
     if name == "self" and isinstance(arg, str):
@@ -115,9 +143,16 @@ def operation(
     if name == "pow":
         if arg < 0:
             raise ValueError("Negative powers are not integer operations")
-        return elementwise(lambda x: pow(int(x), arg, modulus) if modulus else pow(int(x), arg), values)
+        return elementwise(lambda x: pow(int(x), arg, modulus) if modulus is not None else pow(int(x), arg), values)
     if name == "expo":
-        return elementwise(lambda x: pow(arg, int(x), modulus) if modulus else pow(arg, int(x)), values)
+
+        def _expo(x):
+            exponent = int(x)
+            if exponent < 0:
+                raise ValueError("Negative exponents are not integer operations")
+            return pow(arg, exponent, modulus) if modulus is not None else pow(arg, exponent)
+
+        return elementwise(_expo, values)
     if name == "add":
         return values + arg
     if name == "mult":
@@ -129,13 +164,15 @@ def operation(
     if name == "xor0":
         return elementwise(lambda x: (x ^ arg) if x and arg else 0, values)
     if name == "binary":
-        if width is None:
-            raise ValueError("binary requires a bit width")
-        return (values >= arg) * ((1 << width) - 1)
+        if width is None or isinstance(width, bool) or width < 0:
+            raise ValueError("binary requires a nonnegative bit width")
+        high = (1 << width) - 1
+        return np.where(_exact_array(values) >= arg, np.array(high, dtype=object), np.array(0, dtype=object))
     if name == "self":
         if arg not in (0, 1):
             raise ValueError("self accepts identity=0 or negative=1")
-        return -values if arg else values.copy()
+        array = np.asarray(values, dtype=object)
+        return np.asarray(-array, dtype=object) if arg else array.copy()
     if name in ("gray", "bitrev", "rotl", "inv"):
         if width is None or width < 1:
             raise ValueError(name + " requires a positive bit width")
@@ -159,6 +196,7 @@ def operation(
 
 
 def steps(values, instructions, *, modulus=None, width=None):
+    modulus = _positive_modulus(modulus)
     # Reduction can pass through ordinary integer polynomial operations only.
     for i, item in enumerate(instructions):
         name, arg = item if not isinstance(item, dict) else (item["op"], item["value"])
@@ -171,11 +209,13 @@ def steps(values, instructions, *, modulus=None, width=None):
             for following in instructions[i + 1 :]:
                 op, val = following if not isinstance(following, dict) else (following["op"], following["value"])
                 if op == "mod":
-                    future = int(val)
+                    candidate = int(val)
+                    if candidate > 0:
+                        future = candidate
                     break
                 if op not in ("add", "mult", "pow", "poly", "self"):
                     break
         values = operation(values, name, arg, width=width, modulus=future)
-        if future:
+        if future is not None:
             values %= future
-    return values % modulus if modulus else values
+    return values % modulus if modulus is not None else values
