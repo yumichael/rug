@@ -961,3 +961,19 @@ Do you still want soft chroma roll-off available in v2, or is hard-boundary Otto
 5. Ok.
 
 Unrelated question I want to visit: What happens when the user multi-edits components, some of which have an option being inapplicable or having no effect, some of which have that option mattering?
+
+---
+
+1. Ok
+2. ~~I'd actually rather leave the choice to the implementer; the spec should enforce a common functional basis, not identical behavior.~~ But yes I agree that writing down a faster hash example would be better.)
+3. Wait, can you explain this?
+4. Sure.
+
+I actually want the spec to completely determine how the implementer formats the save data and generates rugs from the save data, so that each new rug save file can be used across two implementer's implementations of the app and compute the exact same rug.
+
+---
+
+1. Ok
+2. I actually want the spec to completely determine how the implementer formats the save data and generates rugs from the saved data, so that each new rug save file can be used across two implementer's implementations of the app and compute the exact same rug. How far away are we from that? Also why did you recommend specifically a 64-bit hash for the hot path primitive? I had a discussion in the side chat and we came to xxHash32 instead. And in the same chat we considered changing the existing ChaCha20 specification to SHA-256 counter mode instead, saving a need to use an additional primitive.
+3. Wait, can you explain this?
+4. Sure.
