@@ -1122,3 +1122,34 @@ Check if what they're saying makes sense.
 2. Skip deduplication altogether during local startup migration.
 
 Are you ready to make a PR for these edits? You can make your commit along with my notes changes.
+
+---
+
+Review the v2 app spec (two docs) under `docs/`. Getting exact user-facing behavioral contract down is a non-goal of the spec; the spec defines what I care about and leaves the rest to the implementer. It's also fine that the spec depends on the legacy app. Do this review round with fresh eyes, since I have asked you to review previous versions of the spec before.
+
+---
+
+Can you check the following claim by another reviewer? I thought even-power XOR always had diamond symmetry in native mode?
+
+````md
+I found one narrow point worth clarifying before implementation.
+
+### Explicit realizations must support every available orientation
+
+[Internals, line 171](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app-internals.md#L171>) requires spatial compatibility independently of sampler membership. [App, lines 160–170](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app.md#L160>) require orientation changes to preserve the realization.
+
+I verified a concrete edge case with even-power XOR at \(N=8\), using the explicit mapping \(H(z)=(z^2-1)\bmod 64\) on canonical XOR inputs modulo 16.
+
+| Orientation | Tile shape | Horizontal and vertical reflection symmetry |
+|---|---|---|
+| Doubled checkerboard layout | Square | Both |
+| Native | Diamond | Neither |
+
+Both have the expected least axis periods. An importer validating only the current orientation could therefore accept a realization that subsequently makes the centering requirement impossible.
+
+I'd clarify that spatial compatibility must hold **across every orientation available to the family**, including for remembered overrides. The existing requirement arguably implies this already, so I consider it a minor clarification and a useful validation fixture.
+````
+
+---
+
+(Note to self: I don't care about the above situation)
