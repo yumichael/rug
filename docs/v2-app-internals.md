@@ -122,9 +122,9 @@ A draw descriptor is a JSON object containing the effective inputs to the mathem
 
 The `patternFamily` and `samplerVersion` identify the versioned sampler contract. Encode `domainSize` as the resolved reference side length N. Include the effective `shareBasePattern`, `combiners`, and `prePowerGroups` fields only when applicable under the [pattern style rules](v2-app.md#pattern-style). Omitting inapplicable inputs keeps the descriptor identity and RNG streams invariant under changes to their stored values. The descriptor must identify a valid effective draw.
 
-Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
+Define canonical JSON for RNG inputs and descriptor identity: recursively sort object property names lexicographically by ASCII code point, preserve array order, and use JavaScript `JSON.stringify` with no whitespace. Inputs use only ASCII field names and strings, booleans, bounded integers, arrays, and objects; object property names are not integer indices. Normalize combiner and pre-power group sets to sorted duplicate-free arrays before serialization.
 
-The sampler and placement versions share a fixed Native reference coordinate system. The placement evaluator maps display coordinates into that reference system so every pattern is mirror-symmetric horizontally and vertically through the center of the rug.
+The sampler and placement versions share a fixed Native reference coordinate system. The placement evaluator maps display coordinates into that reference system so every pattern is mirror-symmetric horizontally and vertically through the center of the rug, using half-cell (integer-pixel) offsets enabled by the fixed 2× cell size whenever a reflection axis passes through cell centers.
 
 Each entry in `patternRealizationOverrides` contains a `drawDescriptor` and optional `channelNegations`, `channelPhases`, `channelAssignment`, and `channelMappings` fields. For example, an override of the first channel's phase could be stored as:
 
@@ -231,7 +231,7 @@ From the stored pattern seeds, derive streams with the prefix `["draw", descript
 - `"levels"`: derive the 32-bit unsigned `xxHash32` seed (first 4 bytes of the path-derived SHA-256 key, unsigned big-endian) used to map exact raw combiner outputs to uniform 32-bit levels in [0, 1) using each channel's own seed.
 - `"phase"`: sample the initial circular value phase using `uniformUnitInterval()` from each channel's own seed, independently of the mapping, multiplier, and levels.
 
-For the multiplier, levels, and phase streams, use the complete effective draw descriptor. Each sampler version defines any further subpaths, their encodings, and their consumption rules. Unneeded streams are left unused.
+For the multiplier, levels, and phase streams, use the complete effective draw descriptor. Prefer distinct path derivations for distinct logical draws (such as choosing a pre-power group, pre-power, combiner, valuation row, or polynomial coordinate vector) rather than consuming them sequentially from one stream, reserving sequential stream consumption for homogeneous numerical sequences (such as polynomial or twist coefficient vectors) or a single rejection-sampling loop. Each sampler version defines its subpaths, encodings, and consumption rules. Unneeded streams are left unused.
 
 For example, the mapping stream of an opposite-parity even pre-power draw uses the path:
 
