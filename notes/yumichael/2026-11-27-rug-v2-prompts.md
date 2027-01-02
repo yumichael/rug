@@ -977,3 +977,43 @@ I actually want the spec to completely determine how the implementer formats the
 2. I actually want the spec to completely determine how the implementer formats the save data and generates rugs from the saved data, so that each new rug save file can be used across two implementer's implementations of the app and compute the exact same rug. How far away are we from that? Also why did you recommend specifically a 64-bit hash for the hot path primitive? I had a discussion in the side chat and we came to xxHash32 instead. And in the same chat we considered changing the existing ChaCha20 specification to SHA-256 counter mode instead, saving a need to use an additional primitive.
 3. Wait, can you explain this?
 4. Sure.
+
+---
+
+"For an inactive component, calculate its dimensions by running the same construction resolution with that component" ... "Use these hypothetical dimensions for geometry-dependent settings, previews, generation, copying and restoration" What was the purpose of this part again?
+
+~~Exact list of disabled/hidden settings and labels for when they're disabled?~~ I was going to say perhaps to make the list an explicit table and specify whether it's exhaustive or not, but I think that's unnecessary as this spec is small and manageable for now. So never mind this paragraph.
+
+Probably don't cite the exact hash ("(`xxHash32`)") used in choosing equality partition levels in the user-behavior spec.
+
+Regarding the stream consumption in the RNG specification: my understanding is this is when you read sequential values from the RNG, and each next draw depends on how many draws you used up before it, right? If that is the case, I would prefer to avoid this when possible, instead preferring to use path-specified draws. That is, except for the obvious cases where we just need a long numerical sequence of draws. Please let me know in detail with examples how you plan on doing the RNG.
+
+Just wondering, why do you use different endianness for the equality-class levels calculation?
+
+Does the unresolved Copilot review have a point? Check it.
+
+Discuss only now.
+
+---
+
+**2.** Yes, drop it.
+
+**3.** Would it be better to specify exactly these path derivations or just tell the implementer my rule of preferring distinct path derivation whenever reasonably possible?
+
+**4.** We'll keep the endianness logic as it is currently.
+
+**5.** Sure, add it.
+
+Remember my choices, but still discuss only.
+
+---
+
+Can you bring me up to date on the context for the `symmetric-zero-square` operand rejection?
+
+Also, I'm wondering if we should revisit the same-rugs-file-same-render guideline. I mainly wanted this because I wanted multiple agents to be able to implement from the same specs so I can choose the best one to keep, but share the rugs file format so in case I discover a good seed I can keep using that seed no matter on which implementation I discovered it from. But I wonder if this will cause friction in developing the specs. A big benefit of developing using AI from specs is that we can neatly describe the system in terms of what really matters to the user, and perhaps include micromanaged decisions for the sake of app maintainability, and separate those from the decisions that basically don't matter.
+
+---
+
+Ok, let's make same-rugs-file-same-render a non-goal (no need to record this in the specs though), and just go with recording the general RNG path rule.
+
+Anything else before we're ready for another iteration on the PR?
