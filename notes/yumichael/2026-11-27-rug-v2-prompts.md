@@ -1059,3 +1059,66 @@ Only Copy always enables Lock tile size.
 Are you ready?
 
 ---
+
+Review the v2 app spec (two docs) under `docs/`. Getting exact user-facing behavioral contract down is a non-goal of the spec; the spec defines what I care about and leaves the rest to the implementer. It's also fine that the spec depends on the legacy app.
+
+---
+
+I asked another reviewer to review and this is what they found:
+
+````md
+I found **one confirmed mathematical error and one persistence edge case** worth addressing. Otherwise, the two specs are coherent at the level of detail you're aiming for.
+
+### 1. “Share base pattern” misses four unique-base cases
+
+[App spec, line 155](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app.md#L155>)
+
+For opposite-parity even pre-powers, the following additional selections each produce exactly one spatial raw equality partition.
+
+| N | Only selected group | Only selected combiner | Distinct pre-functions | Distinct partitions |
+|---:|---|---|---:|---:|
+| 16 | Pre 2 | XOR | 8 | 1 |
+| 64 | Pre 6 & 8 | XOR | 16 | 1 |
+| 1024 | Pre 10 | XOR | 1,024 | 1 |
+| 2048 | Pre 12 | XOR | 2,048 | 1 |
+
+I verified these by exhaustive enumeration using the repository's `base_pool` research implementation and checked for additional omissions across every supported domain size.
+
+This affects more than checkbox availability. Under the [draw descriptor rules](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app-internals.md#L123>), these cases should omit `shareBasePattern`, which affects deterministic draws and remembered overrides.
+
+**Recommendation:** Add these four cases to the existing list.
+
+### 2. Retiring built-ins can compromise local undo history
+
+[App spec, lines 364–368](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app.md#L364>) · [Internals, line 193](</Users/michaelyu/My Drive (michael.yang2357@gmail.com)/mac/art/rug/docs/v2-app-internals.md#L193>)
+
+Consider this sequence:
+
+1. Save an identical copy of a built-in rug under its original name.
+2. Make unsaved changes to the copy.
+3. Edit the built-in, then revert it.
+4. An app update retires that built-in.
+
+If local workspace migration uses the specified import deduplication rules, the retired built-in gets deduplicated against the user-saved copy. Its undo history now either references a missing slot or risks restoring an old draft over the unrelated copy's draft.
+
+Workspace file imports avoid this problem because they reset edit history. Local upgrades retain that history.
+
+**Recommendation:** Preserve distinct slot identities during local migration whenever retained edit history depends on them. File import deduplication can remain unchanged.
+
+### Other checks
+
+I also checked the construction bounds against direct frame-divisibility tests across 67,990 combinations, examined the small-domain symmetric samplers, and compared the relevant legacy rendering code. I found no additional substantive issues there.
+
+I would leave the remaining implementation discretion intact. Neither the reliance on the legacy app nor the absence of exhaustive interaction rules seems problematic.
+
+No files changed.
+````
+
+Check if what they're saying makes sense.
+
+---
+
+1. Ok, change it.
+2. Skip deduplication altogether during local startup migration.
+
+Are you ready to make a PR for these edits? You can make your commit along with my notes changes.
