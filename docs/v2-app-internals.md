@@ -184,7 +184,7 @@ Schema migrations may rewrite encodings but must retain the RNG, sampler, repres
 
 ### IndexedDB state
 
-Use the same logical rug and slot records for autosave. Keep UI preferences, generation histories and the edit history in separate local stores. Version the database layout independently from the portable file schema.
+Use the same logical rug and slot records for autosave. Keep UI preferences, generation histories and the edit history in separate local stores. Version the database layout independently from the portable file schema. When migrating a local autosaved workspace after an app update retires a built-in, convert each retired built-in to a distinct user-saved slot with a fresh `user:` slot ID without deduplicating it against existing user-saved slots, and remap references to that retired built-in ID in `selectedSlotId` and retained edit history atomically.
 
 Use an exclusive [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) named for the local database. Acquire it before opening IndexedDB and hold it for the lifetime of the app instance. While waiting for the lock, show the single-instance notice and do not load or modify local state. Initialize from the database once the lock is acquired. On supported browsers the lock is released automatically when the owning document unloads. If the lock API is unavailable, do not enable workspace access without an equivalent exclusivity guarantee.
 
