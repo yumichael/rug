@@ -1020,6 +1020,10 @@ Anything else before we're ready for another iteration on the PR?
 
 ---
 
+Review the v2 app spec (two docs) under `docs/` (with fresh eyes).
+
+---
+
 **High-priority contradictions & gaps**
 
 **1.** There was no consistence intended between these different avenues of restoring settings. This isn't a logical contradiction, is it?
@@ -1053,3 +1057,5 @@ Ok, are you ready to make a PR for the edits now?
 Only Copy always enables Lock tile size.
 
 Are you ready?
+
+---
