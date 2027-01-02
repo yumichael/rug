@@ -1017,3 +1017,39 @@ Also, I'm wondering if we should revisit the same-rugs-file-same-render guidelin
 Ok, let's make same-rugs-file-same-render a non-goal (no need to record this in the specs though), and just go with recording the general RNG path rule.
 
 Anything else before we're ready for another iteration on the PR?
+
+---
+
+**High-priority contradictions & gaps**
+
+**1.** There was no consistence intended between these different avenues of restoring settings. This isn't a logical contradiction, is it?
+
+**2.** I don't really get it. Does this ever happen/matter in reality?
+
+**3.** Doesn't seem to matter for normal usage of the app; getting exact user-facing behavioral contract down is a non-goal of the spec.
+
+**4.** Plan to make a note in the spec saying more specific guidelines inside this and the paired internals document take precedence over the delegation to the legacy app. (It's fine if the spec depends on the legacy app.)
+
+**5.** No need.
+
+**The rest**
+
+The others aren't worth addressing.
+
+Discuss.
+
+---
+
+**1.** Actually I do want to specify whether to lock or not in each of these scenarios. Maybe you can remove the "As when copying a pattern, " part; would that clear up everything?
+
+**2.** Ok... I don't care that much about that case, I'll just let the implementer handle it however they see fit.
+
+**4.** Yes, this is what I want.
+
+Ok, are you ready to make a PR for the edits now?
+
+---
+
+Only Copy always enables Lock tile size.
+
+Are you ready?
